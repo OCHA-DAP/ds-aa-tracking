@@ -2426,11 +2426,20 @@ LANDING_CSS = r"""
 @media (min-width: 761px) { .maprow:not(.open) .side { width:0; padding:0; border:0; overflow:hidden; } }
 .maprow.open .side { opacity:1; visibility:visible; transition: opacity .4s .5s; }
 @media (max-width: 760px) {
-  .maprow, .maprow.open { grid-template-columns: 1fr; gap:12px; }
+  .maprow, .maprow.open { gap:12px; }
   .maprow .side, .maprow.open .side { height:auto; max-height:none; opacity:1; visibility:visible; }
   .mapbox.compact .callout, .mapbox.compact .leader { display:none; }
   .mapbox.compact .cdot { r:2.5; }
-  .mapbox.compact .maplegend, .maprow:not(.cview) > .maplegend { display:none; }
+  /* a phone: the legend sits under the map (legendHome), in the world view too: it holds the layer
+     boxes and the fund switch, which nothing else on the page offers (owner, 2026-11-30: "on mobile
+     on the map page, I cannot toggle non-framework/funds") */
+  .mapbox.compact .maplegend { display:none; }
+  /* ... as wide as the map and no wider: its rows wrap (a row that cannot wrap would widen the
+     page's one column, and the page would scroll sideways) */
+  .maprow, .maprow.open { grid-template-columns:minmax(0,1fr); }
+  .maplegend.below { box-sizing:border-box; width:100%; margin-top:0; }
+  .maplegend.below > .layerctl { display:block; margin-right:0; }
+  .maplegend.below .lsub { white-space:normal; flex-wrap:wrap; gap:2px 10px; }
   /* the world in two panels, each about twice the scale (buildOverview) */
   .mapbox.ov { height:auto; }
   .mapbox.ov #map, .mapbox.ov .labelpane { display:none; }   /* the hidden map's callout dots too */
