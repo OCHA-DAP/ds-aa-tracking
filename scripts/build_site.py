@@ -324,6 +324,31 @@ def _quoted(names):
                       + r""")(?=[#?'"`])""")
 
 
+def learning_map_links():
+    """The Learning page links a document's framework to the Map with it selected (D259:
+    index.html#ISO/hazard). A pair the open Map does not carry (a framework at conversation
+    stage, with no layer there) would open the Map with nothing selected, so its link is
+    blanked ('#'): the page shows the framework's name as plain text."""
+    import landing
+    name = "pillar-learning.html"
+    if name not in _PAGES:
+        return
+    on_map = {(c, f["hazard"]) for c, v in landing.OPEN_MAP.get("countries", {}).items() for f in v["fws"]}
+    if not on_map:
+        raise SystemExit("FATAL: the open map's data is empty: cannot tell which frameworks the Learning page may link to")
+    title, body = _PAGES[name]
+    cut = set()
+
+    def keep(m):
+        if (m.group(1), m.group(2)) in on_map:
+            return m.group(0)
+        cut.add(f"{m.group(1)} {m.group(2)}")
+        return "#"
+    _PAGES[name] = (title, re.sub(r'(?<=")index\.html#([A-Z]{3})/([A-Za-z_]+)(?=")', keep, body))
+    if cut:
+        print(f"  learning: no link to the Map for {', '.join(sorted(cut))} (not on the open map)")
+
+
 def public_pages():
     """The public site: the tabs, and the framework pages the map opens (a pipeline framework
     with no layer on the map is not shown there, so its page is not public either)."""
@@ -934,6 +959,7 @@ def main():
     import dashboards
     _DATA["d"] = dashboards.build_all(e, page, tbl)
     _DATA["e"] = e
+    learning_map_links()
     import admin_page
     for t in undescribed(e):   # D154: another writer's new table is editable until it is listed
         print(f"::warning::aa.{t} is neither defined in schema.py nor listed in "

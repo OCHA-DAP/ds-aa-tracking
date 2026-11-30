@@ -632,7 +632,7 @@ table.ldocs tbody tr.sel td.lt { box-shadow:inset 4px 0 0 #1d5aa8; }
 table.ldocs tbody tr:focus-visible { outline:2px solid #2a78d6; outline-offset:-2px; }
 table.ldocs td.lt { width:58%; } .lt-t { font-weight:600; color:#0f2540; } .lt-p { color:#56657a; font-size:12px; margin-left:8px; }
 table.ldocs td.yr, table.ldocs th.yr { text-align:right; white-space:nowrap; }
-table.ldocs td.lk { white-space:nowrap; }
+table.ldocs td.lk { white-space:nowrap; } table.ldocs td.lk .lask { white-space:normal; }
 table.ldocs td.lk a { color:#1d5aa8; text-decoration:none; } table.ldocs td.lk a:hover { text-decoration:underline; }
 .lsort { border:0; background:none; font:inherit; font-weight:700; color:inherit; cursor:pointer; padding:0; text-align:inherit; }
 .lsort:hover { color:#1d5aa8; } .larrow { font-size:9px; } .larrow.off { opacity:.4; }   /* ↕: this column can sort the list too */
@@ -1134,7 +1134,8 @@ function docHTML(d, lead){
     + (f ? `<h4>${esc(tr8('Key facts'))}</h4><ul class='sd-facts'>${f}</ul>` : '')
     + (d.s ? `<h4>${esc(tr8('Summary'))}</h4><p>${esc(d.s)}</p>` : '')
     + (d.pr.length ? `<h4>${esc(tr8('Evidence on'))}</h4>${tagsHTML(d.pr.map(p => PL(p)))}` : '')
-    // each framework opens on the Map (D259); a link that arrives blanked ('#') is plain text
+    // each framework opens on the Map (D259); one the open Map does not carry arrives with its
+    // link blanked ('#', build_site.learning_map_links): plain text then
     + (d.fw.length ? `<h4>${esc(tr8('Framework on the map'))}</h4><div class='sd-fw'>${d.fw.map(([href, label]) => href && href !== '#' ? `<a href='${esc(href)}'>${esc(tr8(label))} →</a>` : `<span>${esc(tr8(label))}</span>`).join('')}</div>` : '');
 }
 function sourceHTML(f){
