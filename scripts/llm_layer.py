@@ -927,19 +927,20 @@ def build(d, e, live, out, snapshot_at):
 
     # ---- llms.txt, llms-full.txt, robots.txt, sitemap.xml
     stamp_line = f"Data snapshot {snapshot_at} UTC; files generated {stamp}." if snapshot_at else f"Files generated {stamp}."
+    learn_on = on("learning")
+    learn_also = "; and the learning documents the Learning page lists" if learn_on else ""
+    open_now = (f"The map at {SITE_URL} and the Learning page at {SITE_URL}pillar-learning.html are open" if learn_on
+                else f"The map at {SITE_URL} is open")
+    theirs = "the map's and the Learning page's" if learn_on else "the map's"
     idx = ["# OCHA anticipatory action — portfolio tracking\n",
            f"> The tracking record of OCHA's anticipatory action (AA) portfolio, as the open pages of {SITE_URL} "
            f"show it: every framework on the map (a country and a hazard), its versions, pre-arranged funding and "
-           f"co-financing, activations and the money they released, and the people reached or targeted"
-           + ("; and the learning documents the Learning page lists" if on("learning") else "") + f". Maintained "
-           f"by the data science team of OCHA's Centre for Humanitarian Data. {stamp_line}\n",
+           f"co-financing, activations and the money they released, and the people reached or targeted{learn_also}. "
+           f"Maintained by the data science team of OCHA's Centre for Humanitarian Data. {stamp_line}\n",
            f"**Caveat.** {CAVEAT}\n",
-           (f"The map at {SITE_URL} and the Learning page at {SITE_URL}pillar-learning.html are open, with no "
-            f"password. " if on("learning") else f"The map at {SITE_URL} is open, with no password. ")
-           + f"The site's other pages are not public yet: at "
+           f"{open_now}, with no password. The site's other pages are not public yet: at "
            f"their addresses a \"Coming soon\" page links to the development version of the site, behind a "
-           f"password. These files carry the data of the open pages, and only theirs (today: the map's"
-           + (" and the Learning page's" if on("learning") else "") + f"); the "
+           f"password. These files carry the data of the open pages, and only theirs (today: {theirs}); the "
            f"data of the other pages will be added as those pages open. They are published openly on purpose: "
            f"they are the interface for programs and AI assistants and need no password. Every file is "
            f"regenerated from the database with each publish (nightly, and whenever the site or its data "
