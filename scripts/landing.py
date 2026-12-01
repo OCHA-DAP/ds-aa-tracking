@@ -2426,11 +2426,17 @@ LANDING_CSS = r"""
 @media (min-width: 761px) { .maprow:not(.open) .side { width:0; padding:0; border:0; overflow:hidden; } }
 .maprow.open .side { opacity:1; visibility:visible; transition: opacity .4s .5s; }
 @media (max-width: 760px) {
-  .maprow, .maprow.open { grid-template-columns: 1fr; gap:12px; }
+  .maprow, .maprow.open { gap:12px; }
   .maprow .side, .maprow.open .side { height:auto; max-height:none; opacity:1; visibility:visible; }
   .mapbox.compact .callout, .mapbox.compact .leader { display:none; }
   .mapbox.compact .cdot { r:2.5; }
-  .mapbox.compact .maplegend, .maprow:not(.cview) > .maplegend { display:none; }
+  /* a phone: the legend sits under the map (legendHome), in the world view too: it holds the layer
+     boxes and the fund switch, which nothing else on the page offers (owner, 2026-11-30: "on mobile
+     on the map page, I cannot toggle non-framework/funds") */
+  .mapbox.compact .maplegend { display:none; }
+  /* ... in a column that its content cannot widen (the legend's own rules are further down, after
+     the rules they override) */
+  .maprow, .maprow.open { grid-template-columns:minmax(0,1fr); }
   /* the world in two panels, each about twice the scale (buildOverview) */
   .mapbox.ov { height:auto; }
   .mapbox.ov #map, .mapbox.ov .labelpane { display:none; }   /* the hidden map's callout dots too */
@@ -2716,6 +2722,16 @@ table.bt .bt-c { text-align:center; min-width:40px; } table.bt td.lbl { width:au
 .layerctl input { margin:0; accent-color:#2171b5; }
 .layerctl .cnt { color:#64748b; }
 .maplegend .dot-hollow { background:#fff !important; border:2.5px solid #2a9d8f; box-sizing:border-box; }
+/* a phone (D260): the legend under the map is as wide as the map and no wider, and its rows wrap.
+   A row that cannot wrap would widen the page's one column, and the page would scroll sideways.
+   These rules come after the legend's general ones because they override them. */
+@media (max-width: 760px) {
+  .maplegend.below { box-sizing:border-box; width:100%; margin-top:0; }
+  .maplegend.below > .layerctl { display:flex; margin-right:0; }
+  .maplegend.below > .lsub { margin-right:0; }
+  .maplegend.below .lsub { white-space:normal; flex-wrap:wrap; gap:2px 10px; }
+  .maplegend.below .layerctl label { white-space:normal; }
+}
 .maphelp { font-size:13px; color:#334155; line-height:1.55; margin:10px 2px 6px; max-width:980px; }
 /* technical support: a hollow teal pin (the glyph takes the teal too) */
 .iconbox.tech { background:#fff !important; border:2px solid #2a9d8f; }
