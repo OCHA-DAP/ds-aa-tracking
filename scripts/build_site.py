@@ -6,16 +6,17 @@ Every ds-aa-tracking table gets a page with its full contents, plus:
 - CERF-mirror page for the new cerf_project* tables not yet fully documented in the KB
 
 site_build/ is laid out as the site is published (scripts/publish.sh), before encryption:
-  site_build/*.html        the OPEN site, served without a password: the map, the Definitions
-                           and Accessibility pages, and a "Coming soon" page in place of every
-                           other public page (owner, 2026-11-01)
+  site_build/*.html        the OPEN site, served without a password: the map, the Learning
+                           page (D261), the Definitions, Accessibility and Privacy pages, and
+                           a "Coming soon" page in place of every other public page (owner,
+                           2026-11-01)
   site_build/dev/*.html    the development site: every public page, encrypted with the site
                            password
   site_build/admin/*.html  the admin site, encrypted with its own password
 Only the open site's pages are served unencrypted; nothing in site_build/ is committed.
 The open layer (scripts/llm_layer.py) is written beside the open site's pages, unencrypted by
 design: llms.txt, robots.txt, sitemap.xml and the data behind the pages the open site serves
-(OPEN_PAGES: today the map's), so fetch-based tools and LLMs can read the open figures.
+(OPEN_PAGES: today the map's and the Learning page's), so fetch-based tools and LLMs can read the open figures.
 """
 
 import html
@@ -181,10 +182,12 @@ ADMIN_DIR = "admin"
 # the development site: every public page, behind the site password, under dev/ (owner,
 # 2026-11-01: "The dev version should be the whole site at a different link, behind the same
 # password as before"). The open site at the root is the map, the two pages it links to for
-# reading it (owner, 2026-11-01: "open accessibility and definitions"), and "Coming soon" for
+# reading it (owner, 2026-11-01: "open accessibility and definitions"), the Learning page (D261;
+# owner, 2026-12-01, on putting main live: "which should put learning live, right?"; its key
+# results signed off by the learning lead, D218), and "Coming soon" for
 # the rest. publish.sh holds the same list and serves no other real page plain.
 DEV_DIR = "dev"
-OPEN_PAGES = ("index.html", "definitions.html", "accessibility.html", "privacy.html")
+OPEN_PAGES = ("index.html", "pillar-learning.html", "definitions.html", "accessibility.html", "privacy.html")
 OPEN_META = '<meta name="aa-site" content="open">'   # publish.sh serves a page unencrypted only with it
 # The open site's page counts (D197; owner, 2026-11-04: "we only need it for the prod site"):
 # every page at the root carries this, no page under dev/ or admin/ does (write_site checks).
@@ -782,7 +785,7 @@ def write_site():
                     raise SystemExit("FATAL: the map gave no body for the open site (page(..., prod_body=))")
                 doc = public_doc(name, title, _OPEN_BODY[name], BANNER, record=False, head=map_alt + COUNT_HEAD,
                                  meta=meta + llms_line)
-            elif name in OPEN_PAGES:            # words only, no figures: the same page as on dev/
+            elif name in OPEN_PAGES:            # the same page as on dev/ (Learning carries its own data, all public)
                 doc = public_doc(name, title, _OPEN_BODY.get(name, body), BANNER, record=False,
                                  head=open_head + COUNT_HEAD, meta=meta + llms_line)
             else:
