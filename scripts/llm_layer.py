@@ -24,8 +24,12 @@ The figures come from the open map's own data (landing.OPEN_MAP): its tiles, its
 targeted, and its withholding (a people-covered figure from an unpublished framework document is
 left out, landing.withheld_on_open_map; the build stops if a live file still carries one).
 
+The Learning page (pillar-learning.html), open since D261:
+- aa-learning.json / .csv the learning documents the page lists (public ones only), with their
+                          links, summaries and key statistics
+
 Held until their pages open (the code stays, nothing is written): aa-portfolio.md and
-aa-funding-annual (Financing), aa-plan-split and aa-partners (Activities), aa-learning (Learning),
+aa-funding-annual (Financing), aa-plan-split and aa-partners (Activities),
 aa-trigger-timelines, aa-trigger-windows and aa-windows (Model), aa-simulated-activations
 (historical activations), and with the framework pages fw-<iso3>-<hazard>.md, the structured reads
 of the framework documents doc-<kb_framework>-<version>.md, their full texts pdf-<sha256>.txt and
@@ -923,15 +927,20 @@ def build(d, e, live, out, snapshot_at):
 
     # ---- llms.txt, llms-full.txt, robots.txt, sitemap.xml
     stamp_line = f"Data snapshot {snapshot_at} UTC; files generated {stamp}." if snapshot_at else f"Files generated {stamp}."
+    learn_on = on("learning")
+    learn_also = "; and the learning documents the Learning page lists" if learn_on else ""
+    open_now = (f"The map at {SITE_URL} and the Learning page at {SITE_URL}pillar-learning.html are open" if learn_on
+                else f"The map at {SITE_URL} is open")
+    theirs = "the map's and the Learning page's" if learn_on else "the map's"
     idx = ["# OCHA anticipatory action — portfolio tracking\n",
            f"> The tracking record of OCHA's anticipatory action (AA) portfolio, as the open pages of {SITE_URL} "
            f"show it: every framework on the map (a country and a hazard), its versions, pre-arranged funding and "
-           f"co-financing, activations and the money they released, and the people reached or targeted. Maintained "
-           f"by the data science team of OCHA's Centre for Humanitarian Data. {stamp_line}\n",
+           f"co-financing, activations and the money they released, and the people reached or targeted{learn_also}. "
+           f"Maintained by the data science team of OCHA's Centre for Humanitarian Data. {stamp_line}\n",
            f"**Caveat.** {CAVEAT}\n",
-           f"The map at {SITE_URL} is open, with no password. The site's other pages are not public yet: at "
+           f"{open_now}, with no password. The site's other pages are not public yet: at "
            f"their addresses a \"Coming soon\" page links to the development version of the site, behind a "
-           f"password. These files carry the data of the open pages, and only theirs (today: the map's); the "
+           f"password. These files carry the data of the open pages, and only theirs (today: {theirs}); the "
            f"data of the other pages will be added as those pages open. They are published openly on purpose: "
            f"they are the interface for programs and AI assistants and need no password. Every file is "
            f"regenerated from the database with each publish (nightly, and whenever the site or its data "

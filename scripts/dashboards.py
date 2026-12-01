@@ -161,6 +161,16 @@ _CERF_AA_CODES_SQL = ("SELECT DISTINCT allocation_code FROM aa.activation_fundin
 # ... of which the framework activations' (ad hoc allocations left out): the Plan page's set, and
 # the map's by default (2026-10-14: the headline figures are framework-based)
 CERF_FW_CODES_SQL = _CERF_AA_CODES_SQL + " AND event_type <> 'adhoc_aa'"
+
+
+def no_placeholder(urls):
+    """Learning documents' links without the source list's placeholder (an Adobe viewer's start
+    page that never led to a document, import_learning.PLACEHOLDER): no link at all, on every
+    page and in every open file (D261; the Learning page said so already, the Map did not)."""
+    from import_learning import PLACEHOLDER
+    return [None if isinstance(u, str) and any(p in u for p in PLACEHOLDER) else u for u in urls]
+
+
 # A post on X/Twitter is not a learning document (two crossed over from the compendium; they
 # belong on the media page): every query of aa.learning_document the site renders adds this,
 # the Learning page's and the map's per-country lists alike (2026-10-23)
@@ -1319,6 +1329,7 @@ def _fetch(e):
                       hazard, premises, key_stat, summary, section, source
                FROM aa.learning_document WHERE NOT internal AND {NOT_SOCIAL_SQL}
                ORDER BY year DESC NULLS LAST, {"month DESC NULLS LAST, " if has_month else ""}title""", e)
+        d["learning"]["url"] = no_placeholder(d["learning"]["url"])
         d["n_internal_docs"] = int(pd.read_sql(
             "SELECT count(*) AS n FROM aa.learning_document WHERE internal", e)["n"].iloc[0])
     except Exception as exc:

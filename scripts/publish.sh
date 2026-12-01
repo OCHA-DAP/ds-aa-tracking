@@ -7,8 +7,8 @@
 # Since D203 the workflow runs this twice, on main (dev/ and admin/) and on the `prod` branch (the
 # open site at the root), puts the two together (scripts/assemble_site.py) and runs the checks
 # below once more on the whole: CHECK_ONLY=<folder> checks a staged folder and stops.
-#   open site    top-level *.html  NO password: the map, Definitions and Accessibility
-#                                  (OPEN_PAGES), and a "Coming soon" page in place of every
+#   open site    top-level *.html  NO password: the map, Learning, Definitions, Accessibility
+#                                  and Privacy (OPEN_PAGES), and a "Coming soon" page in place of every
 #                                  other public page (owner, 2026-11-01)
 #   dev site     dev/*.html        password SITE_PASSWORD: every public page
 #   admin site   admin/*.html      password ADMIN_PASSWORD (no default: it must be set)
@@ -30,7 +30,8 @@
 #   that is not a "Coming soon" page, or is the size of a real page, aborts before anything is uploaded
 # - the OPEN LAYER (scripts/llm_layer.py) is published unencrypted on purpose, at the top level:
 #   llms.txt, robots.txt, sitemap.xml and the data behind the pages the open site serves
-#   (build_site.OPEN_PAGES: today the map's aa-map.md and aa-*.json / aa-*.csv tables), for
+#   (build_site.OPEN_PAGES: today the map's aa-map.md and aa-*.json / aa-*.csv tables, and the
+#   Learning page's aa-learning), for
 #   fetch-based tools and LLMs. The build writes nothing else (the data of the pages not open
 #   yet is not written at all); never a page, never anything from dev/ or admin/.
 # The mock-up of the site on unocha.org (scripts/mock_unocha.py: mock-unocha*.html, unlisted) is
@@ -52,7 +53,7 @@ DEV=dev
 # the real pages served without a password: the same list as build_site.OPEN_PAGES (a page
 # must be in both to go out plain). publish.yml reads this line from the prod branch's copy (D203):
 # keep it on one line, OPEN_PAGES="<names>" with nothing after the closing quote
-OPEN_PAGES=" index.html definitions.html accessibility.html privacy.html "
+OPEN_PAGES=" index.html pillar-learning.html definitions.html accessibility.html privacy.html "
 # the published site's rules, checked on a staged folder ($1): run on every build's own stage, and
 # with CHECK_ONLY=<folder> alone on the site the publish workflow assembles from two builds (D203)
 check_stage() (

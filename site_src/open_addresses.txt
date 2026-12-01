@@ -12,12 +12,12 @@ index.html
 definitions.html
 accessibility.html
 privacy.html
+pillar-learning.html
 # "Coming soon" at the root until each page opens
 pillar-model.html
 pillar-history.html
 pillar-plan.html
 pillar-partners.html
-pillar-learning.html
 dash-funding.html
 media.html
 climate-adaptation.html
@@ -40,3 +40,5 @@ aa-activations.json
 aa-activations.csv
 aa-funds.json
 aa-funds.csv
+aa-learning.json
+aa-learning.csv
