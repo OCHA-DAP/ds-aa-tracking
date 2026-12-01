@@ -225,8 +225,8 @@ HAZARD_LABEL = {"drought": "Drought", "flood": "Floods", "storm": "Tropical cycl
                 "cholera": "Cholera", "other": "Other"}
 # a country's own best key statistics, behind its curated findings: evaluations first
 # the documents that report what was learned (evaluations, monitoring reports such as PDMs, after-
-# action reviews, research, case studies): their hover card lists key results (D218: on the
-# development site, for the learning lead's review before the Learning page opens)
+# action reviews, research, case studies): their hover card lists key results (D218: signed off
+# by the learning lead before the Learning page opened, D261)
 LEARNING_TYPES = {"impact_evaluation", "evaluation", "monitoring_report", "aar", "research", "case_study"}
 TYPE_RANK = {"impact_evaluation": 0, "evaluation": 1, "research": 2, "aar": 3,
              "monitoring_report": 4, "case_study": 5}

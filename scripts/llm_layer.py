@@ -930,7 +930,8 @@ def build(d, e, live, out, snapshot_at):
     idx = ["# OCHA anticipatory action — portfolio tracking\n",
            f"> The tracking record of OCHA's anticipatory action (AA) portfolio, as the open pages of {SITE_URL} "
            f"show it: every framework on the map (a country and a hazard), its versions, pre-arranged funding and "
-           f"co-financing, activations and the money they released, and the people reached or targeted. Maintained "
+           f"co-financing, activations and the money they released, and the people reached or targeted"
+           + ("; and the learning documents the Learning page lists" if on("learning") else "") + f". Maintained "
            f"by the data science team of OCHA's Centre for Humanitarian Data. {stamp_line}\n",
            f"**Caveat.** {CAVEAT}\n",
            (f"The map at {SITE_URL} and the Learning page at {SITE_URL}pillar-learning.html are open, with no "

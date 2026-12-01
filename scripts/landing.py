@@ -1406,6 +1406,8 @@ def assemble(d, e):
            WHERE scope = 'country' AND NOT internal AND {NOT_SOCIAL_SQL}
            ORDER BY year DESC NULLS LAST, title""",
         ["id", "title", "url", "publisher", "year", "doc_type", "country_iso3", "hazard", "key_stat"])
+    from dashboards import no_placeholder
+    learn["url"] = no_placeholder(learn["url"])
     partners = _try(
         """SELECT country_iso3, hazard, version, name, acronym, org_type, roles, agency_parent,
                   amount_usd FROM aa.framework_partner ORDER BY org_type, name""",

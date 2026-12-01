@@ -151,7 +151,8 @@ are kept forever (the year-end official state, for the map's time view).
   (`OPEN_PAGES`; owner, 2026-11-02: "only configure it to put the data live for the one page that
   is actually going live … the map one. we will put the other data live later"): each file has a
   home page (`llm_layer.HOME`) and is written only while that page is open, so opening a page
-  puts its data live with it. Today, the map: at the site root `llms.txt` (the index: what the
+  puts its data live with it. Today, the Learning page (`aa-learning.json` / `.csv`: the documents
+  it lists) and the map: at the site root `llms.txt` (the index: what the
   site is, the caveat, the counting rules, every file, the dictionary of the map's data,
   `scripts/open_map_fields.py`), `aa-map.md` (the map's headline figures as it opens with the
   map's own notes on them, its frameworks, this year's activations), `aa-map-data.json` (the open
