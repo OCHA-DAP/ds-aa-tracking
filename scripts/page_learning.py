@@ -321,7 +321,7 @@ def build_learning(page, d):
     docs = d["learning"]          # public documents only (internal rows never leave _fetch)
     cur = d["current"]
     cnames = {c: _t(n) for c, n in zip(cur["country_iso3"], cur["country_name"])}
-    fw_of = {}                    # iso -> hazards of its frameworks (each has a page)
+    fw_of = {}                    # iso -> hazards of its frameworks (each is on the Map)
     for r in cur.itertuples():
         fw_of.setdefault(r.country_iso3, []).append(r.hazard)
     premise_label = dict(PREMISES)
@@ -340,9 +340,11 @@ def build_learning(page, d):
             "type": r.doc_type, "iso": isos, "hz": hz,
             "pr": [p for p in _aslist(r.premises) if p in premise_label],
             "ks": _t(r.key_stat), "s": _t(r.summary), "ff": [],
-            # the framework pages the document belongs to: its hazard's, or (a document
-            # with no hazard) every framework of the country
-            "fw": [[f"fw-{c.lower()}-{h}.html",
+            # the frameworks the document belongs to: its hazard's, or (a document with no
+            # hazard) every framework of the country. Each links to the Map, which opens with
+            # the framework selected (#ISO/hazard, landing.py's deep link): the Map is open to
+            # everyone, the framework pages are not yet (D259; owner, 2026-11-30)
+            "fw": [[f"index.html#{c}/{h}",
                     i18n.add(f"{cnames.get(c) or c} · {HAZARD_LABEL.get(h, hazard_word(h))}",
                              "{country} · {hazard}", country=i18n.country(c, cnames.get(c) or c),
                              hazard=HAZARD_LABEL.get(h, hazard_word(h)))]
@@ -630,7 +632,7 @@ table.ldocs tbody tr.sel td.lt { box-shadow:inset 4px 0 0 #1d5aa8; }
 table.ldocs tbody tr:focus-visible { outline:2px solid #2a78d6; outline-offset:-2px; }
 table.ldocs td.lt { width:58%; } .lt-t { font-weight:600; color:#0f2540; } .lt-p { color:#56657a; font-size:12px; margin-left:8px; }
 table.ldocs td.yr, table.ldocs th.yr { text-align:right; white-space:nowrap; }
-table.ldocs td.lk { white-space:nowrap; }
+table.ldocs td.lk { white-space:nowrap; } table.ldocs td.lk .lask { white-space:normal; }
 table.ldocs td.lk a { color:#1d5aa8; text-decoration:none; } table.ldocs td.lk a:hover { text-decoration:underline; }
 .lsort { border:0; background:none; font:inherit; font-weight:700; color:inherit; cursor:pointer; padding:0; text-align:inherit; }
 .lsort:hover { color:#1d5aa8; } .larrow { font-size:9px; } .larrow.off { opacity:.4; }   /* ↕: this column can sort the list too */
@@ -683,7 +685,7 @@ table.ldocs tr.lspacer, table.ldocs tr.lspacer:hover td { cursor:default; backgr
 .sd-open { display:inline-block; margin-top:14px; padding:8px 14px; border-radius:6px; background:#1d5aa8; color:#fff; font-size:13px;
   font-weight:600; text-decoration:none; }
 .sd-open:hover { background:#174a8a; }
-.sd-nolink { margin-top:14px; font-size:12.5px; color:#666; font-style:italic; }
+.sd-nolink { margin-top:14px; font-size:12.5px; color:#444; } .sd-nolink a { color:#1d5aa8; }
 .sd-facts { list-style:none; margin:0; padding:0; }
 .sd-facts li { font-size:13.5px; line-height:1.45; padding:7px 0 7px 12px; border-left:3px solid #2a78d6; background:#f3f8ff; margin:0 0 6px;
   border-radius:0 4px 4px 0; color:#1a1a1a; }
@@ -1018,7 +1020,7 @@ function renderTable(fresh){
     + `<td class='lt'><span class='lt-t'>${esc(d.t)}</span>${d.pub ? `<span class='lt-p'>${esc(d.pub)}</span>` : ''}</td>`
     + `<td>${d.cn.length ? esc(cKey(d)) : esc(tr8('Global'))}</td><td>${d.hz ? esc(tr8(LD.hazard[d.hz] || LD.hazard.other)) : '—'}</td>`
     + `<td class='yr'>${d.y == null ? '—' : esc(pubDate(d))}</td>`
-    + `<td class='lk'>${d.u ? `<a href='${esc(d.u)}' target='_blank' rel='noopener'>${esc(tr8('open ↗'))}</a>` : `<span class='lnone' title='${esc(tr8('No public link recorded'))}'>${esc(tr8('none'))}</span>`}</td></tr>`).join('')
+    + `<td class='lk'>${d.u ? `<a href='${esc(d.u)}' target='_blank' rel='noopener'>${esc(tr8('open ↗'))}</a>` : `<a class='lask' href='${askHref(d)}'>${esc(tr8('contact OCHA'))}</a>`}</td></tr>`).join('')
     || `<tr><td colspan='5' class='lnone'>${esc(tr8('No document matches these filters.'))}</td></tr>`;
   const filtered = !!(fC.value || fH.value);
   $('lcount').textContent = filtered ? tr8('{0} of {1} documents', list.length, DOCS.length) : tr8('{0} documents', DOCS.length);
@@ -1117,19 +1119,24 @@ function facts(d, lead){
   if(d.ks) d.ks.split(/;\s+/).forEach(s => { s = s.trim().replace(/\.$/, ''); if(s) out.push(`<li>${esc(s.charAt(0).toUpperCase() + s.slice(1))}.</li>`); });
   return out.join('');
 }
+// a document with no public link (none recorded, or the page it was on is gone): the reader
+// asks OCHA for it (D259; owner, 2026-11-30: "just say contact OCHA for the document")
+const ASK = 'ocha-datascience@un.org';
+const askHref = d => esc('mailto:' + ASK + '?subject=' + encodeURIComponent('Learning document: ' + d.t));
 const tagsHTML = tags => `<div class='sd-tags'>${tags.map(t => `<span class='sd-tag'>${esc(t)}</span>`).join('')}</div>`;
 function docHTML(d, lead){
   const ff = [...d.ff].sort((a, b) => (b === lead.f) - (a === lead.f)), f = facts(d, lead);
   return `<div class='sd-k'>${esc(tr8(d.ty))}${d.y ? ' · ' + esc(pubDate(d)) : ''}</div><h3>${esc(d.t)}</h3>`
     + (d.pub ? `<div class='sd-pub'>${esc(d.pub)}</div>` : '')
     + tagsHTML([...(d.cn.length ? d.cn : ['Global']), ...(d.hz ? [LD.hazard[d.hz] || LD.hazard.other] : [])].map(x => tr8(x)))
-    + (d.u ? `<a class='sd-open' href='${esc(d.u)}' target='_blank' rel='noopener'>${esc(tr8('Open the document ↗'))}</a>` : `<div class='sd-nolink'>${esc(tr8('No public link is recorded for this document.'))}</div>`)
+    + (d.u ? `<a class='sd-open' href='${esc(d.u)}' target='_blank' rel='noopener'>${esc(tr8('Open the document ↗'))}</a>` : `<div class='sd-nolink'>${esc(tr8('Contact OCHA for the document:'))} <a href='${askHref(d)}'>${ASK}</a></div>`)
     + (ff.length ? `<h4>${esc(tr8(ff.length > 1 ? 'Headline findings' : 'Headline finding'))}</h4>${ff.map(i => findingHTML(F[i], ff.length>1 && i === lead.f, false)).join('')}` : '')
     + (f ? `<h4>${esc(tr8('Key facts'))}</h4><ul class='sd-facts'>${f}</ul>` : '')
     + (d.s ? `<h4>${esc(tr8('Summary'))}</h4><p>${esc(d.s)}</p>` : '')
     + (d.pr.length ? `<h4>${esc(tr8('Evidence on'))}</h4>${tagsHTML(d.pr.map(p => PL(p)))}` : '')
-    // a framework page that is not part of this site arrives with its link blanked ('#'): plain text then
-    + (d.fw.length ? `<h4>${esc(tr8('Framework'))}</h4><div class='sd-fw'>${d.fw.map(([href, label]) => href && href !== '#' ? `<a href='${esc(href)}'>${esc(tr8(label))} →</a>` : `<span>${esc(tr8(label))}</span>`).join('')}</div>` : '');
+    // each framework opens on the Map (D259); one the open Map does not carry arrives with its
+    // link blanked ('#', build_site.learning_map_links): plain text then
+    + (d.fw.length ? `<h4>${esc(tr8('Framework on the map'))}</h4><div class='sd-fw'>${d.fw.map(([href, label]) => href && href !== '#' ? `<a href='${esc(href)}'>${esc(tr8(label))} →</a>` : `<span>${esc(tr8(label))}</span>`).join('')}</div>` : '');
 }
 function sourceHTML(f){
   return `<div class='sd-k'>${esc(tr8('Source not in the list below'))}</div><h3>${esc(f.cite)}</h3>`
