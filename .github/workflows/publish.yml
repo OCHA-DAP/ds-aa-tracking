@@ -49,7 +49,7 @@ on:
     types: [kb-updated, data-updated]
   push:
     branches: [main]
-    paths: ["scripts/**", "src/**", "site_src/**", "reference/**", ".github/workflows/publish.yml"]
+    paths: ["scripts/**", "src/**", "site_src/**", "reference/un_clear_map_world.json", ".github/workflows/publish.yml"]
   workflow_call:       # a pull request's check (check.yml): build and check, no deploy
 
 # main's runs queue one at a time (a newer waiting run replaces an older waiting one); a branch's
