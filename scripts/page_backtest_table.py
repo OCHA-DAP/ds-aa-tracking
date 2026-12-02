@@ -132,7 +132,7 @@ name count. Fix a value in the <a href='admin.html#trigger_event'>data admin</a>
 </div>
 <div class='ha-key'>
  <span><span class='c' style='background:#006747;color:#FFFFFF;font-weight:600'>Yes</span>would have triggered</span>
- <span><span class='c' style='color:#737373'>No</span>assessed, not triggered</span>
+ <span><span class='c' style='color:#4D4D4D'>No</span>assessed, not triggered</span>
  <span><span class='c' style='background:repeating-linear-gradient(45deg,#FAF0BB,#FAF0BB 4px,#FFFFFF 4px,#FFFFFF 8px);color:#815017'>no data</span>inside the analysis years, could not be assessed</span>
  <span><span class='c' style='background:#F2F2F2'>&nbsp;</span>outside the analysis years</span>
  <span><span class='c' style='border:1.5px solid #004987;border-radius:8px;min-width:0;font-weight:700;font-size:10.5px'>R</span>the version really activated</span>

@@ -1033,7 +1033,7 @@ table.fwm th button { font:inherit; font-weight:700; color:inherit; background:n
                       cursor:pointer; text-align:inherit; }
 table.fwm th button:hover { color:#005392; }
 table.fwm th button:focus-visible { outline:2px solid #0074B7; outline-offset:2px; border-radius:2px; }
-table.fwm th .ar { color:#737373; font-size:10px; margin-left:3px; }
+table.fwm th .ar { color:#4D4D4D; font-size:10px; margin-left:3px; }
 table.fwm td { line-height:1.35; }
 table.fwm td.num { text-align:right; }
 table.fwm .ln, table.fwm .bs, table.fwm .rec { display:block; }

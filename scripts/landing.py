@@ -259,11 +259,11 @@ UN_WORLD = ROOT / "reference" / "un_clear_map_world.json"
 # line dashed, 4 other line of separation dotted (the Line of Control in Jammu and Kashmir)
 LINE_TYPES = ("1", "2", "3", "4")
 # the notes the UN asks for beside a map that draws these lines (brand.unocha.org, map
-# disclaimers): the line that calls for each, as its type and the two areas it runs between
+# disclaimers): the line that calls for each, as its type and the service's label (None: any line of the type)
 MAP_NOTES = (
-    ("4", ("IND", "PAK"), "Dotted line represents approximately the Line of Control in Jammu and Kashmir agreed upon by India "
+    ("4", None, "Dotted line represents approximately the Line of Control in Jammu and Kashmir agreed upon by India "
           "and Pakistan. The final status of Jammu and Kashmir has not yet been agreed upon by the parties."),
-    ("3", ("SSD", "SDN"), "Final boundary between the Republic of Sudan and the Republic of South Sudan has not yet been determined."),
+    ("3", "SSD_SDN", "Final boundary between the Republic of Sudan and the Republic of South Sudan has not yet been determined."),
 )
 _UN = {}
 
@@ -271,7 +271,8 @@ _UN = {}
 def un_world():
     if "d" not in _UN:
         d = json.loads(UN_WORLD.read_text())
-        if set(d["lines"]) != set(LINE_TYPES) or not d["areas"] or "of" not in d["lines"]["3"]:
+        if (set(d["lines"]) != set(LINE_TYPES) or not d["areas"]
+                or len(d["lines"]["3"].get("of", [])) != len(d["lines"]["3"]["l"])):
             raise SystemExit(f"FATAL: {UN_WORLD.name}: not the file scripts/fetch_un_boundaries.py writes")
         _UN["d"] = d
     return _UN["d"]
@@ -297,8 +298,8 @@ def world_lines():
 
 
 def world_line_sides():
-    """For each dashed line (type 3), in the order of world_lines()["3"]: the two areas it runs
-    between, as codes of the world base where the service's code is one. The page gives the
+    """For each dashed line (type 3), in the order of world_lines()["3"]: the areas on its two
+    sides, as codes of the world base. The page gives the
     line's underlay the colour of the land on its two sides."""
     return un_world()["lines"]["3"]["of"]
 
@@ -306,8 +307,13 @@ def world_line_sides():
 def map_notes():
     """The disclaimer under a world map: the UN's short form, then the note for each special
     line the base draws (as paragraphs marked for translation)."""
-    drawn = {t: {frozenset(p) for p in un_world()["lines"][t].get("of", [])} for t in LINE_TYPES}
-    notes = [n for typ, pair, n in MAP_NOTES if frozenset(pair) in drawn[typ]]
+    ls, notes = un_world()["lines"], []
+    for typ, label, note in MAP_NOTES:
+        # the dotted line's note goes with any dotted line drawn; the Sudan note with its line
+        if ls[typ]["l"] and (label is None or {label, "_".join(reversed(label.split("_")))} & set(ls[typ]["between"])):
+            notes.append(note)
+        elif ls[typ]["l"]:
+            print(f"  ! landing: the UN's file no longer labels a line {label}: its note is not under the maps")
     return (f"<p class='mapdisc'>{T('The boundaries and names shown and the designations used on this map do not imply official endorsement or acceptance by the United Nations.')}"
             + "".join(f" {T(n)}" for n in notes) + f" {T('World boundaries: United Nations Geospatial.')}</p>")
 
@@ -2832,7 +2838,7 @@ table.fwtab th { text-align:left; font-weight:600; color:#4D4D4D; background:#F2
 table.fwtab th.num { max-width:110px; } table.fwtab th.nosort { cursor:default; }
 table.fwtab .sortbtn { background:none; border:0; padding:0; margin:0; font:inherit; color:inherit; text-align:inherit; cursor:pointer; }
 table.fwtab th:hover { color:var(--ocha); }
-table.fwtab th .ar { color:#737373; font-size:10px; margin-left:3px; }
+table.fwtab th .ar { color:#4D4D4D; font-size:10px; margin-left:3px; }
 table.fwtab th.sub { font-weight:500; font-size:11.5px; }
 table.fwtab td { padding:5px 8px; border-bottom:1px solid #F2F2F2; vertical-align:middle; }
 table.fwtab tbody tr:hover td { background:#F2F2F2; }

@@ -28,8 +28,8 @@ What this script does to the data, and nothing else:
   - shapes and lines are simplified to 0.03 degrees and written to 3 decimals; islets under
     0.01 square degrees (about 100 km2) are left out, except an area's three largest pieces; in
     an area smaller than 1 square degree (the small island states) the limit is 0.001;
-  - a line that is not an international boundary (types 2 to 4) is written with the two areas it
-    runs between ("of").
+  - a line that is not an international boundary (types 2 to 4) is written with the areas on
+    its two sides ("of"), found from the shapes; "between" keeps the service's labels.
 """
 
 import datetime as dt
@@ -105,6 +105,30 @@ def merge(geoms):
     return list(m.geoms) if hasattr(m, "geoms") else [m]
 
 
+def sides(line, label, tree, codes):
+    """The two areas a line runs between: at nine points along it, the area found a short step to
+    each side (the commonest on each side). The service's label names the pair, but a line may
+    run inside one area (the Ilemi line lies within South Sudan's shape), and the page colours
+    the line's underlay by the land it crosses. A side with no area (water) takes the label's."""
+    from collections import Counter
+    from shapely.geometry import Point
+    votes = [Counter(), Counter()]
+    for k in range(1, 10):
+        d = line.length * k / 10
+        a, b, m = line.interpolate(max(d - 0.01, 0)), line.interpolate(min(d + 0.01, line.length)), line.interpolate(d)
+        dx, dy = b.x - a.x, b.y - a.y
+        h = (dx * dx + dy * dy) ** 0.5
+        if h:
+            for v, sign in zip(votes, (1, -1)):
+                for i in tree.query(Point(m.x - sign * dy / h * 0.08, m.y + sign * dx / h * 0.08), predicate="intersects"):
+                    v[codes[i]] += 1
+    found = [v.most_common(1)[0][0] if v else None for v in votes]
+    if all(found):
+        return found
+    known = found[0] or found[1]
+    return [known, ([c for c in label if c != known] or [known])[0]] if known else label
+
+
 def main():
     # ---- areas
     feats = pages(AREAS, "iso3cd <> 'ATA'", 25, outFields="iso3cd,romnam,stscod,maplab,isoclr",
@@ -127,6 +151,9 @@ def main():
             continue
         kept[code] = pieces(geom)
         areas[code] = {"n": g["name"], "sts": g["sts"], "p": rings(kept[code])}
+    from shapely.geometry import MultiLineString, MultiPolygon
+    geoms = {c: MultiPolygon(ps).buffer(0) for c, ps in kept.items()}
+    tree, codes = shapely.STRtree(list(geoms.values())), list(geoms)
     # ---- lines: the boundaries by type, each line once (the layer holds every line twice)
     lines = {}
     for typ in (1, 2, 3, 4):
@@ -145,17 +172,14 @@ def main():
             for pair, gs in sorted(by_pair.items()):
                 for part in merge(gs):
                     parts.append(part)
-                    of.append([FOLD.get(c, c) for c in pair.split("_")])
+                    of.append(sides(part, [FOLD.get(c, c) for c in pair.split("_")], tree, codes))
         lines[str(typ)] = {"between": sorted(by_pair),
                            "l": [[[round(x, 3), round(y, 3)] for x, y in p.simplify(TOL).coords] for p in parts]}
-        if of is not None:     # the two areas a line runs between, as the codes of "areas" where the
-            lines[str(typ)]["of"] = of     # service's code is one (the page colours the line's underlay by them)
+        if of is not None:     # the areas on the line's two sides, as codes of "areas" (the page
+            lines[str(typ)]["of"] = of     # colours the line's underlay by them)
     # ---- every edge two areas share is followed by one of the service's lines
-    from shapely.geometry import MultiLineString, MultiPolygon
     drawn = MultiLineString([l for v in lines.values() for l in v["l"]]).buffer(0.12)
-    geoms = {c: MultiPolygon(ps).buffer(0) for c, ps in kept.items()}
-    tree = shapely.STRtree(list(geoms.values()))
-    codes, bare = list(geoms), []
+    bare = []
     for i, j in zip(*tree.query(list(geoms.values()), predicate="intersects")):
         if i < j:
             shared = geoms[codes[i]].buffer(0.02).intersection(geoms[codes[j]].buffer(0.02))
@@ -175,7 +199,7 @@ def main():
           + ", ".join(f"type {k}: {len(v['l'])} lines" for k, v in sorted(lines.items()))
           + f", {OUT.stat().st_size / 1e6:.1f} MB")
     for k in ("2", "3", "4"):
-        print(f"  type {k} between: {', '.join(lines[k]['between'])}")
+        print(f"  type {k} between: {', '.join(lines[k]['between'])}; sides: {lines[k]['of']}")
 
 
 if __name__ == "__main__":
