@@ -125,8 +125,8 @@ CSS = r"""
 .defs { max-width:980px; }
 .defs h2 { margin:22px 0 8px; font-size:17px; }
 .defs dl { margin:0; display:grid; grid-template-columns:minmax(150px, 230px) 1fr; gap:6px 18px; }
-.defs dt { font-weight:600; color:#0f2540; } .defs dd { margin:0; color:#23364d; line-height:1.5; }
-.defs .statushelp { margin:8px 0 18px; } .defs .statushelp summary { font-weight:600; color:#0f2540; }
+.defs dt { font-weight:600; color:#262626; } .defs dd { margin:0; color:#262626; line-height:1.5; }
+.defs .statushelp { margin:8px 0 18px; } .defs .statushelp summary { font-weight:600; color:#262626; }
 @media (max-width:640px){ .defs dl { grid-template-columns:1fr; gap:2px 0; } .defs dd { margin-bottom:8px; } }
 """
 

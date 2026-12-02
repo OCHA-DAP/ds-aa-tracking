@@ -21,14 +21,14 @@ from site_i18n import ATTR, ATTRC, OPT, T, TB, TBC, TBF, TC, TD, TF  # noqa: E40
 import pandas as pd
 
 # validated reference palette (light mode), fixed assignment order
-PAL = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300"]
-FUND_COLORS = {"cerf": "#2a78d6", "cbpf": "#eb6834", "regional_fund": "#1baf7a"}
+PAL = ["#0074B7", "#F58220", "#72BF44", "#CF9220", "#F3859B", "#338C46"]
+FUND_COLORS = {"cerf": "#0074B7", "cbpf": "#F58220", "regional_fund": "#72BF44"}
 # the Financing page's framework × agency table (D200): one blue, light to dark (the reference
 # palette's sequential steps 100, 200, 300, 400, 550, 700), in fixed steps of US$ — a cell below
 # 0.5M, 0.5–1M, 1–2M, 2–3M, 3–5M, 5M or more. Dark text on the four lightest, white on the two
 # darkest (contrast at least 5:1 both ways)
 HEAT_STEPS = [5e5, 1e6, 2e6, 3e6, 5e6]
-HEAT_COLORS = ["#cde2fb", "#9ec5f4", "#6da7ec", "#3987e5", "#1c5cab", "#0d366b"]
+HEAT_COLORS = ["#C5DFEF", "#64BDEA", "#009EDB", "#0074B7", "#004987", "#002E6E"]   # OCHA's blue ramp, in order
 # a fund type in words (chart legends): the type is a code, never shown
 FUND_TYPE_LABEL = {"cerf": "CERF", "cbpf": "Country funds", "regional_fund": "Regional funds"}
 # one colour per kind of organisation on every page (review, 2026-11-10: "make sure entity color
@@ -38,10 +38,10 @@ FUND_TYPE_LABEL = {"cerf": "CERF", "cbpf": "Country funds", "regional_fund": "Re
 # five pass the palette checks as a set (every pair: colour-vision-deficiency dE >= 10.8, normal
 # vision >= 18.4, on white); the two greys are the neutral categories (other, not recorded).
 # Keys: the recipient categories of _recipient_cat
-ORG_COLOR = {"un": "#009edb", "ingo": "#65389f", "nngo": "#ceaa3e", "gov": "#0f8a5f", "rc": "#ed1b2e",
-             "oth": "#3a3f47", "nr": "#d6dae0",
+ORG_COLOR = {"un": "#009EDB", "ingo": "#763F98", "nngo": "#CF9220", "gov": "#338C46", "rc": "#ED1847",
+             "oth": "#4D4D4D", "nr": "#C5DFEF",
              # pre-arranged money whose split among agencies is not decided yet (owner, 2026-11-17)
-             "tbd": "#a9b6c8"}
+             "tbd": "#BFBFBF"}
 HAZARDS = ["drought", "flood", "storm", "cholera"]  # fixed order; rest -> Other
 
 # ---------------------------------------------------------------- codes as words
@@ -188,102 +188,102 @@ def canonical(df, keys):
 
 
 DASH_CSS = """
-td.na { background:#eef1f5; }
+td.na { background:#F2F2F2; }
 .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr)); gap:16px; }   /* min(): never wider than a phone */
 /* a phone: the money flow keeps a readable size and scrolls sideways in its box; the activations table too */
 @media (max-width:760px){ #flow { overflow-x:auto; } #flow svg.sk { min-width:1000px; } }
 table.data.acts { min-width:560px; } table.data.acts td:first-child { white-space:nowrap; }
-.panel { background:#fff; border:1px solid #e0e0e0; border-radius:6px; padding:14px 16px; min-width:0; overflow:hidden; }
+.panel { background:#FFFFFF; border:1px solid #E6E6E6; border-radius:6px; padding:14px 16px; min-width:0; overflow:hidden; }
 .panel h3 { margin:2px 0 10px; font-size:14.5px; }
-.panel .note { color:#666; font-size:11.5px; margin-top:6px; }
+.panel .note { color:#737373; font-size:11.5px; margin-top:6px; }
 /* tiles in even rows, as on the Map (owner, 2026-10-28): as many equal columns as fit */
 .tiles { display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:14px; margin:12px 0; }
-.tile { background:#fff; border:1px solid #e0e0e0; border-radius:6px; padding:12px 18px; min-width:0; }
+.tile { background:#FFFFFF; border:1px solid #E6E6E6; border-radius:6px; padding:12px 18px; min-width:0; }
 @media (max-width:759px) { .tiles { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; } .tile { padding:10px 12px; } }
 .tile .v { font-size:22px; font-weight:700; }
-.tile .l { font-size:12px; color:#666; }
+.tile .l { font-size:12px; color:#737373; }
 .tile .l ul.tb { margin:4px 0 0; padding:0 0 0 15px; } .tile .l ul.tb li { margin:0; }   /* a tile's breakdown, as on the Map */
-.fbar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; background:#fff;
-        border:1px solid #e0e0e0; border-radius:6px; padding:10px 14px; margin:12px 0;
+.fbar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; background:#FFFFFF;
+        border:1px solid #E6E6E6; border-radius:6px; padding:10px 14px; margin:12px 0;
         position:sticky; top:0; z-index:5; }
-.fbar label { font-size:12px; color:#555; }
+.fbar label { font-size:12px; color:#4D4D4D; }
 /* the Financing filter bar stands out (2026-10-16 review: people skip over it) */
-.fbar.hi { background:#eef4fb; border:2px solid #1f69b3; box-shadow:0 2px 6px rgba(31,105,179,.15); }
-.fbar.hi .fbar-t { font-weight:700; font-size:13px; color:#1f69b3; margin-right:4px; }
-.fbar.hi label { font-size:13px; color:#222; }
-.fbar select { padding:4px 8px; border:1px solid #bbb; border-radius:4px; font-size:12.5px; }
+.fbar.hi { background:#E3EDF6; border:2px solid #0074B7; box-shadow:0 2px 6px rgba(31,105,179,.15); }
+.fbar.hi .fbar-t { font-weight:700; font-size:13px; color:#005392; margin-right:4px; }
+.fbar.hi label { font-size:13px; color:#262626; }
+.fbar select { padding:4px 8px; border:1px solid #BFBFBF; border-radius:4px; font-size:12.5px; }
 /* the framework picker (Financing): a list that drops from the filter bar (the bar is sticky,
    so the list anchors to it and stays in view) */
-.fwpick > summary { cursor:pointer; list-style:none; font-size:12.5px; padding:4px 9px; border:1px solid #bbb;
+.fwpick > summary { cursor:pointer; list-style:none; font-size:12.5px; padding:4px 9px; border:1px solid #BFBFBF;
                     border-radius:4px; white-space:nowrap; }
 .fwpick > summary::-webkit-details-marker { display:none; }
-.fwpick.on > summary { border-color:var(--accent); background:#eaf4ff; color:#0b4f8a; font-weight:600; }
+.fwpick.on > summary { border-color:var(--accent); background:#E3EDF6; color:#004987; font-weight:600; }
 .fwpanel { position:absolute; left:10px; top:calc(100% + 4px); width:min(620px, calc(100vw - 40px));
-           max-height:60vh; display:flex; flex-direction:column; background:#fff;
-           border:1px solid #cbd5e1; border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,.18); z-index:20; }
-.fwhead { display:flex; gap:8px; align-items:center; padding:10px 12px; border-bottom:1px solid #e6e9ee; }
-.fwhead input { flex:1; min-width:0; padding:5px 8px; border:1px solid #bbb; border-radius:4px; font-size:12.5px; }
-.fbar .freset { margin-left:auto; padding:4px 10px; border:1px solid #1f69b3; border-radius:4px; background:#fff;
-                 color:#1f69b3; font-size:12.5px; font-weight:600; cursor:pointer; white-space:nowrap; }
-.fbar .freset:hover { background:#1f69b3; color:#fff; }
-.fwhead button, .fwnote button { padding:4px 9px; border:1px solid #bbb; border-radius:4px; background:#f7f8fa;
+           max-height:60vh; display:flex; flex-direction:column; background:#FFFFFF;
+           border:1px solid #C5DFEF; border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,.18); z-index:20; }
+.fwhead { display:flex; gap:8px; align-items:center; padding:10px 12px; border-bottom:1px solid #E6E6E6; }
+.fwhead input { flex:1; min-width:0; padding:5px 8px; border:1px solid #BFBFBF; border-radius:4px; font-size:12.5px; }
+.fbar .freset { margin-left:auto; padding:4px 10px; border:1px solid #0074B7; border-radius:4px; background:#FFFFFF;
+                 color:#005392; font-size:12.5px; font-weight:600; cursor:pointer; white-space:nowrap; }
+.fbar .freset:hover { background:#0074B7; color:#FFFFFF; }
+.fwhead button, .fwnote button { padding:4px 9px; border:1px solid #BFBFBF; border-radius:4px; background:#F2F2F2;
                                  font-size:12px; cursor:pointer; white-space:nowrap; }
 .fwlist { overflow-y:auto; padding:4px 12px 8px; }
-.fwlist label { display:flex; gap:8px; align-items:baseline; padding:2px 0; font-size:12.5px; color:#1a1a1a; cursor:pointer; }
-.fwlist label.grp { font-weight:600; margin-top:8px; padding-bottom:3px; border-bottom:1px solid #eef0f3; }
+.fwlist label { display:flex; gap:8px; align-items:baseline; padding:2px 0; font-size:12.5px; color:#262626; cursor:pointer; }
+.fwlist label.grp { font-weight:600; margin-top:8px; padding-bottom:3px; border-bottom:1px solid #F2F2F2; }
 .fwlist label.off { opacity:.45; }
-.fwlist .nm { flex:1; min-width:0; } .fwlist .st { color:#667; font-size:11.5px; white-space:nowrap; }
+.fwlist .nm { flex:1; min-width:0; } .fwlist .st { color:#737373; font-size:11.5px; white-space:nowrap; }
 .fwlist .amt { min-width:92px; text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
-.fwlist .cap { text-align:right; font-size:11px; color:#5f6470; padding-top:5px; }
-.fwsum { padding:9px 12px; border-top:1px solid #e6e9ee; font-size:12.5px; background:#f7f9fc; border-radius:0 0 8px 8px; }
-.fwnote { font-size:12.5px; color:#0b4f8a; background:#eaf4ff; border:1px solid #c5def5; border-radius:6px;
+.fwlist .cap { text-align:right; font-size:11px; color:#737373; padding-top:5px; }
+.fwsum { padding:9px 12px; border-top:1px solid #E6E6E6; font-size:12.5px; background:#FFFFFF; border-radius:0 0 8px 8px; }
+.fwnote { font-size:12.5px; color:#004987; background:#E3EDF6; border:1px solid #C5DFEF; border-radius:6px;
           padding:7px 12px; margin:0 0 8px; }
 canvas { max-height:300px; }
 .cal { border-collapse:collapse; font-size:11px; }
-.cal td, .cal th { border:1px solid #eee; padding:2px 5px; text-align:center; }
-.cal td.on, table.data tr:hover td.on { background:#1baf7a; }   /* the row hover must not wipe the months */
-.covered { color:#1c6b31; font-weight:600; } .partial { color:#8a5c0a; font-weight:600; }
-.missing { color:#a11; font-weight:600; }
+.cal td, .cal th { border:1px solid #F2F2F2; padding:2px 5px; text-align:center; }
+.cal td.on, table.data tr:hover td.on { background:#72BF44; color:#262626; }   /* the row hover must not wipe the months */
+.covered { color:#006747; font-weight:600; } .partial { color:#815017; font-weight:600; }
+.missing { color:#A71F36; font-weight:600; }
 .doctag { display:inline-block; padding:0 7px; border-radius:9px; font-size:10.5px; font-weight:600;
-          background:#e8e8f8; color:#3b3b8f; margin-left:4px; white-space:nowrap; }
+          background:#E3EDF6; color:#004987; margin-left:4px; white-space:nowrap; }
 .warn-tag { display:inline-block; padding:0 7px; border-radius:9px; font-size:10.5px; font-weight:600;
-            background:#fde3e3; color:#a11; margin-left:6px; }
+            background:#F7DFDF; color:#A71F36; margin-left:6px; }
 ul.doclist { list-style:none; padding:0; margin:6px 0; }
-ul.doclist li { padding:5px 0; border-bottom:1px solid #f0f0f0; font-size:13px; overflow-wrap:anywhere; }   /* long code references */
+ul.doclist li { padding:5px 0; border-bottom:1px solid #F2F2F2; font-size:13px; overflow-wrap:anywhere; }   /* long code references */
 ul.doclist li:last-child { border-bottom:0; }
-ul.doclist .ks { display:block; color:#555; font-size:11.5px; margin-top:2px; }
-ul.doclist .who { color:#666; font-size:12px; }
-.headline { background:#f3f8ff; border-left:3px solid #2a78d6; padding:8px 12px 8px 26px; margin:6px 0 10px;
-            border-radius:4px; }
+ul.doclist .ks { display:block; color:#4D4D4D; font-size:11.5px; margin-top:2px; }
+ul.doclist .who { color:#737373; font-size:12px; }
+.headline { background:#E3EDF6; padding:8px 12px 8px 26px; margin:6px 0 10px;
+            border-radius:8px; }
 .headline li { font-size:13px; margin:3px 0; }
-.headline li .src { color:#666; font-size:11.5px; }
+.headline li .src { color:#737373; font-size:11.5px; }
 .dot { display:inline-block; width:12px; height:12px; border-radius:50%; vertical-align:middle; margin:0 2px; }
-.dot.real { background:#e3322d; box-shadow:0 0 0 2px #fff, 0 0 0 3.5px #e3322d; margin:0 4px; }
-.dot.old { background:#fff; border:2px solid #e3322d; width:10px; height:10px; }
+.dot.real { background:#ED1847; box-shadow:0 0 0 2px #FFFFFF, 0 0 0 3.5px #ED1847; margin:0 4px; }
+.dot.old { background:#FFFFFF; border:2px solid #ED1847; width:10px; height:10px; }
 table.data.hist { width:auto; table-layout:auto; }   /* compact: year | wt1 | wt2, not spread over the panel */
 table.hist td, table.hist th { text-align:center; padding:3px 10px; white-space:nowrap; min-width:44px; }
 table.hist thead th { white-space:normal; max-width:140px; }   /* long window names wrap, never widen the grid */
 table.hist td.yr, table.hist th:first-child { text-align:left; }
-table.hist tbody tr:nth-child(even) { background:#fafbfc; }
-table.hist td.use, table.data tr:hover td.use { background:#fbf6ee; }
+table.hist tbody tr:nth-child(even) { background:#FFFFFF; }
+table.hist td.use, table.data tr:hover td.use { background:#FAF0BB; }
 .usetag { display:inline-block; padding:0 6px; border-radius:8px; font-size:10px; font-weight:600;
-          background:#f6ead3; color:#7a5a17; margin-left:4px; vertical-align:1px; }
-.sw.use, p.legend .sw.use { display:inline-block; width:14px; height:12px; background:#fbf6ee; border:1px solid #eadcc0;
+          background:#FAF0BB; color:#815017; margin-left:4px; vertical-align:1px; }
+.sw.use, p.legend .sw.use { display:inline-block; width:14px; height:12px; background:#FAF0BB; border:1px solid #E6E6E6;
           vertical-align:middle; margin:0 2px; }
-.sw.na, p.legend .sw.na { display:inline-block; width:14px; height:12px; background:#eef1f5; border:1px solid #d5dbe3;
+.sw.na, p.legend .sw.na { display:inline-block; width:14px; height:12px; background:#F2F2F2; border:1px solid #C5DFEF;
           vertical-align:middle; margin:0 2px; }
-p.legend { font-size:12px; color:#555; margin:6px 0 0; }
+p.legend { font-size:12px; color:#4D4D4D; margin:6px 0 0; }
 table.acts { width:100%; table-layout:fixed; }
 table.acts td { white-space:normal; overflow-wrap:anywhere; vertical-align:top; font-size:12.5px; }
-.vchg { background:#fff; border:1px solid #e0e0e0; border-radius:6px; padding:8px 14px; margin:8px 0; }
+.vchg { background:#FFFFFF; border:1px solid #E6E6E6; border-radius:6px; padding:8px 14px; margin:8px 0; }
 .vchg h4 { margin:2px 0 4px; font-size:13px; } .vchg ul { margin:4px 0; padding-left:20px; }
-.vchg li { font-size:13px; margin:2px 0; } .vnote { font-size:12px; color:#555; margin:4px 0; }
-.empty { color:#666; font-size:13px; font-style:italic; padding:8px 0; }
-.blk { margin-top:30px; } .blk > h2 { margin-top:0; padding-bottom:6px; border-bottom:2px solid #e3e8ef; }
-.blk h3.sub { font-size:14px; margin:18px 0 6px; color:#334; }
+.vchg li { font-size:13px; margin:2px 0; } .vnote { font-size:12px; color:#4D4D4D; margin:4px 0; }
+.empty { color:#737373; font-size:13px; font-style:italic; padding:8px 0; }
+.blk { margin-top:30px; } .blk > h2 { margin-top:0; padding-bottom:6px; border-bottom:2px solid #E3EDF6; }
+.blk h3.sub { font-size:14px; margin:18px 0 6px; color:#262626; }
 .partners { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px; }
-.partners .pg { background:#fff; border:1px solid #e0e0e0; border-radius:6px; padding:10px 14px; }
-.partners .pg h4 { margin:0 0 6px; font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:#5f6470; }
+.partners .pg { background:#FFFFFF; border:1px solid #E6E6E6; border-radius:6px; padding:10px 14px; }
+.partners .pg h4 { margin:0 0 6px; font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:#737373; }
 .partners .pg li { font-size:12.5px; margin:2px 0; }
 """
 
@@ -296,9 +296,12 @@ function fundType(fc){ return fc==='cerf' ? 'cerf'
 // a fund as the pages name it ('CERF', 'CBPF AFG'; fund_label in dashboards.py), never its code
 function fundName(x){ return x === 'cerf' ? 'CERF' : x === 'cbpf-unspecified' ? 'CBPF'
   : /^(cbpf|rhpf)(-[a-z]+)+$/.test(x || '') ? x.toUpperCase().replace(/-/g, ' ') : x; }
-Chart.defaults.font.family = "-apple-system,'Segoe UI',Roboto,sans-serif";
-Chart.defaults.color = '#52514e';
-Chart.defaults.borderColor = '#ececec';
+Chart.defaults.font.family = "Roboto, Arial, sans-serif";
+// a chart drawn before the site's own Roboto has loaded is drawn again once it has (a canvas does
+// not redraw by itself when a font arrives)
+if(document.fonts && document.fonts.ready) document.fonts.ready.then(() => Object.values(Chart.instances || {}).forEach(c => c.update('none')));
+Chart.defaults.color = '#4D4D4D';
+Chart.defaults.borderColor = '#F2F2F2';
 Chart.defaults.plugins.legend.labels.boxWidth = 12;
 if(matchMedia('(prefers-reduced-motion: reduce)').matches) Chart.defaults.animation = false;   // charts draw at once for readers who asked for less motion
 // a series switched off by a click on its legend entry is shown faded, not struck through (owner,
@@ -306,7 +309,7 @@ if(matchMedia('(prefers-reduced-motion: reduce)').matches) Chart.defaults.animat
 // taken for the light grey of "not recorded"); a second click brings it back
 (function(){ const gen = Chart.defaults.plugins.legend.labels.generateLabels;
   Chart.defaults.plugins.legend.labels.generateLabels = chart => gen(chart).map(it => !it.hidden ? it
-    : {...it, hidden:false, fontColor:'#8f959c', fillStyle:'#ffffff', strokeStyle:'#a8adb4', lineWidth:1}); })();
+    : {...it, hidden:false, fontColor:'#999999', fillStyle:'#FFFFFF', strokeStyle:'#BFBFBF', lineWidth:1}); })();
 function money(v){ if(v==null) return '';
   return v>=1e9 ? '$'+(v/1e9).toFixed(1)+'B' : v>=1e6 ? '$'+(v/1e6).toFixed(1)+'M'
        : v>=1e3 ? '$'+(v/1e3).toFixed(0)+'k' : '$'+Math.round(v); }
@@ -315,7 +318,7 @@ function money(v){ if(v==null) return '';
 const stackTotals = { id:'stackTotals', afterDatasetsDraw(chart, args, o){
   if(!o || !o.fmt) return;
   const {ctx, scales:{x, y}} = chart, horiz = o.horiz, n = chart.data.labels.length;
-  ctx.save(); ctx.font = '600 10.5px ' + Chart.defaults.font.family; ctx.fillStyle = '#52514e';
+  ctx.save(); ctx.font = '600 10.5px ' + Chart.defaults.font.family; ctx.fillStyle = '#4D4D4D';
   // one total per stack (a label can carry two bars side by side: dataset.stack), drawn over the
   // bar itself; a dataset marked noTotal (a line over the bars) is not part of any sum
   for(let i=0;i<n;i++){ const stacks = {};
@@ -332,7 +335,7 @@ const stackTotals = { id:'stackTotals', afterDatasetsDraw(chart, args, o){
 // instead of drawing empty axes with $0 / $1 ticks
 const emptyNote = { id:'emptyNote', afterDraw(chart){
   const {ctx, chartArea:a} = chart; if(!a) return;
-  ctx.save(); ctx.font = '13px ' + Chart.defaults.font.family; ctx.fillStyle = '#64748b';
+  ctx.save(); ctx.font = '13px ' + Chart.defaults.font.family; ctx.fillStyle = '#737373';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText(tr8('No data in this selection'), (a.left+a.right)/2, (a.top+a.bottom)/2); ctx.restore(); } };
 function mkChart(id, type, labels, datasets, opts={}){
@@ -341,7 +344,7 @@ function mkChart(id, type, labels, datasets, opts={}){
   labels = labels.map(x=>typeof x==='string' ? tr8(x) : x);
   datasets.forEach((d,i)=>{ if(typeof d.label==='string') d.label = tr8(d.label); d.backgroundColor ??= PAL[i%%PAL.length];
     const t = d.type || type;   // a dataset can be a line over the bars
-    d.borderColor ??= (t==='line'? d.backgroundColor : '#fcfcfb');
+    d.borderColor ??= (t==='line'? d.backgroundColor : '#FFFFFF');
     if(t==='bar'){ d.borderWidth=1; d.borderRadius=3; d.maxBarThickness=34; }
     if(t==='line'){ d.borderWidth ??= 2; d.pointRadius ??= 2; d.pointHoverRadius ??= 5; d.tension ??= 0.15; }});
   const el = document.getElementById(id);
@@ -349,7 +352,7 @@ function mkChart(id, type, labels, datasets, opts={}){
   const horiz = opts.extra && opts.extra.indexAxis === 'y';
   const empty = !datasets.some(d=>(d.data||[]).some(v=>v!=null && (typeof v==='object' ? (v.y||v.x) : v)));
   const fmt = v=>opts.count?v:money(v);
-  const valAxis = {stacked:!!opts.stacked, ticks:{callback:fmt}, grid:{color:'#f0f0f0'},
+  const valAxis = {stacked:!!opts.stacked, ticks:{callback:fmt}, grid:{color:'#F2F2F2'},
     ...(opts.totals ? {grace:'10%%'} : {})};
   const catAxis = {stacked:!!opts.stacked, grid:{display:false}, ticks:{autoSkip:!opts.allLabels}};
   const cb = {label:c=>{const v=horiz?c.parsed.x:(c.parsed.y??c.parsed);
@@ -2410,9 +2413,9 @@ def _flow_panel(donors_on, donor_toggle=True, extra=""):
             else f"<input type='checkbox' id='flD'{chk} hidden>")
     return f"""<div class='panel'>
  <div style='display:flex;gap:16px;flex-wrap:wrap;align-items:center;font-size:12.5px;margin-bottom:8px'>
-  <span role='radiogroup' {ATTR('aria-label', 'which money')} style='display:inline-flex;border:1px solid #cbd5e1;border-radius:6px;overflow:hidden'>
+  <span role='radiogroup' {ATTR('aria-label', 'which money')} style='display:inline-flex;border:1px solid #C5DFEF;border-radius:6px;overflow:hidden'>
    <label style='padding:3px 10px;cursor:pointer'><input type='radio' name='flM' value='p'> {T('pre-arranged')}</label>
-   <label style='padding:3px 10px;cursor:pointer;border-left:1px solid #cbd5e1'><input type='radio' name='flM' value='r' checked> {T('released')}</label></span>
+   <label style='padding:3px 10px;cursor:pointer;border-left:1px solid #C5DFEF'><input type='radio' name='flM' value='r' checked> {T('released')}</label></span>
   <label><span id='flYl'>{T('Released in')}</span> <select id='flY'></select></label>
   <span role='group' {ATTR('aria-label', 'columns of the chart, from left to right')} style='display:contents'>
   {dctl}
@@ -2426,7 +2429,7 @@ def _flow_panel(donors_on, donor_toggle=True, extra=""):
   <label>{T('Find')} <input type='search' id='flS' list='flSL' {ATTR('placeholder', 'a donor, country or organisation')} {ATTR('aria-label', 'Find a donor, country or organisation in the flows')} style='width:230px;max-width:100%;font-size:12.5px;padding:3px 6px'></label><datalist id='flSL'></datalist>
   <span id='flTot' class='muted'></span>
  </div>
- <div id='flR' role='status' aria-live='polite' hidden style='font-size:13px;line-height:1.45;background:#f3f7fc;border-left:3px solid var(--accent);border-radius:4px;padding:7px 10px;margin:0 0 8px'></div>
+ <div id='flR' role='status' aria-live='polite' hidden style='font-size:13px;line-height:1.45;background:#F2F2F2;border-radius:8px;padding:7px 10px;margin:0 0 8px'></div>
  <div id='flow'></div><div id='flLeg' class='note' style='display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center'></div><script src="sankey.js"></script>
  <details class='note'><summary style='cursor:pointer'>{T('How the flows are counted')}</summary>{FLOW_NOTE}{extra}</details>
 </div>"""
@@ -2643,14 +2646,14 @@ function mountFlow(cfg){
     flR.textContent = ''; flR.hidden = !text; if(!text) return;
     flR.appendChild(document.createElement('span')).textContent = text + ' ';
     (options || []).forEach(k=>{ const b = flR.appendChild(document.createElement('button'));
-      b.type = 'button'; b.textContent = k; b.style.cssText = 'margin:2px 6px 2px 0;font-size:12.5px;padding:2px 8px;border:1px solid #cbd5e1;border-radius:12px;background:#fff;cursor:pointer;max-width:100%;text-align:left';
+      b.type = 'button'; b.textContent = k; b.style.cssText = 'margin:2px 6px 2px 0;font-size:12.5px;padding:2px 8px;border:1px solid #C5DFEF;border-radius:12px;background:#FFFFFF;cursor:pointer;max-width:100%;text-align:left';
       // the box keeps the focus on a press: leaving it would send 'change' and redraw this line
       // under the pointer, and the click would be lost
       b.addEventListener('mousedown', ev=>ev.preventDefault());
       b.addEventListener('click', ()=>{ const id = choices.get(k); if(id) setPick(id, k, true); }); });
     if(more) flR.appendChild(document.createElement('span')).textContent = more + ' ';
     if(pick){ const b = flR.appendChild(document.createElement('button'));
-      b.type = 'button'; b.textContent = tr8('clear'); b.style.cssText = 'font-size:12px;padding:1px 8px;border:1px solid #cbd5e1;border-radius:4px;background:#fff;cursor:pointer';
+      b.type = 'button'; b.textContent = tr8('clear'); b.style.cssText = 'font-size:12px;padding:1px 8px;border:1px solid #C5DFEF;border-radius:4px;background:#FFFFFF;cursor:pointer';
       b.addEventListener('click', ()=>{ flS.value = ''; setPick('', '', false); }); } }
   function setPick(id, label, byUser){
     pick = id || ''; pickFn = pick ? labelOf.get(pick) : null; pickLabel = pick ? label : ''; ask = ''; drawFlow();
@@ -2729,10 +2732,10 @@ function mountFlow(cfg){
       nodeColor: nd => { const r = flowNode(nd.id); return r ? CAT_COLOR[r.cat] : null; }});
     if(flD.checked && !flF.checked) el.insertAdjacentHTML('beforeend', "<div class='note'><b>" + tr8('A donor’s band here is an attribution, not a recorded payment: its share of each fund’s income that year, applied to where that fund’s money went.') + "</b></div>");
     el.insertAdjacentHTML('beforeend', "<div class='note'>" + tr8('Hover a band or a box to follow the money; click a box to keep it in focus, click again to clear. Funds in their own colour (CERF blue, pooled funds orange, regional funds green); every agency, grantee and recipient in the colour of its category; a band takes the colour of the box it leaves.') + "</div>");
-    if(leg) leg.innerHTML = !F.cats.length ? '' : '<b>' + tr8('Recipients') + '</b>' + F.cats.map(c=>`<span style='display:inline-flex;align-items:center;gap:5px'><span style='width:11px;height:11px;border-radius:2px;background:${CAT_COLOR[c]};display:inline-block${c==='nr' || c==='tbd' ? ';box-shadow:inset 0 0 0 1px #aab2bd' : ''}'></span>${tr8(CAT_LABEL[c])}</span>`).join('');
+    if(leg) leg.innerHTML = !F.cats.length ? '' : '<b>' + tr8('Recipients') + '</b>' + F.cats.map(c=>`<span style='display:inline-flex;align-items:center;gap:5px'><span style='width:11px;height:11px;border-radius:2px;background:${CAT_COLOR[c]};display:inline-block${c==='nr' || c==='tbd' ? ';box-shadow:inset 0 0 0 1px #BFBFBF' : ''}'></span>${tr8(CAT_LABEL[c])}</span>`).join('');
     // the pick's boxes: ringed and their names in bold; the first one focused, as a click would
     if(hit){ const nds = [...el.querySelectorAll('.sk-n')].filter(n=>isPick(n.dataset.id));
-      nds.forEach(n=>{ n.setAttribute('stroke', '#0f2540'); });
+      nds.forEach(n=>{ n.setAttribute('stroke', '#262626'); });
       el.querySelectorAll('.sk-t').forEach(t=>{ if(isPick(t.dataset.id)) t.setAttribute('font-weight', '700'); });
       if(nds.length){ found = nds[0]; found.dispatchEvent(new MouseEvent('click', {bubbles:true})); } }
     flTot.textContent = mode==='p' ? (+flY.value===cy ? tr8('Pre-arranged, in place in {0}: {1} (today)', yLab(flY.value), money(F.total)) : tr8('Pre-arranged, in place in {0}: {1}', yLab(flY.value), money(F.total)))
@@ -2875,7 +2878,7 @@ def build_funding(page, d):
     def _fw_list(xs):
         return ", ".join(f"{T(str(n))} {T(str(h))} ({T(LIFE_LABEL.get(str(lc), str(lc)))})" for n, h, lc in xs)
     gaps_html = ("" if not (gaps or released) else
-                 "<p class='note' style='margin:-4px 0 6px;font-size:12px;color:#555'>"
+                 "<p class='note' style='margin:-4px 0 6px;font-size:12px;color:#4D4D4D'>"
                  + ((TBF("Not in pre-arranged now — <b>{n} current frameworks with no envelope recorded</b>:", n=len(gaps))
                      if len(gaps) > 1 else TB("Not in pre-arranged now — <b>1 current framework with no envelope recorded</b>:"))
                     + " " + _fw_list(gaps) + "." if gaps else "")
@@ -3110,9 +3113,9 @@ def build_funding(page, d):
     ins_html = f"""
 <style>
 .ins th.n, .ins td.n {{ text-align:right; white-space:nowrap; }} .ins th.c, .ins td.c {{ text-align:center; }}
-.ins tfoot td {{ font-weight:600; background:#f7f9fb; }} .ins tfoot tr + tr td {{ font-weight:400; }}
-.ins-m {{ display:inline-block; width:56px; height:6px; background:#e6edf4; border-radius:3px; vertical-align:middle; margin-left:4px; }}
-.ins-m span {{ display:block; height:100%; background:#007ce0; border-radius:3px; }}
+.ins tfoot td {{ font-weight:600; background:#FFFFFF; }} .ins tfoot tr + tr td {{ font-weight:400; }}
+.ins-m {{ display:inline-block; width:56px; height:6px; background:#E3EDF6; border-radius:3px; vertical-align:middle; margin-left:4px; }}
+.ins-m span {{ display:block; height:100%; background:#0077B8; border-radius:3px; }}
 </style>
 <h2>{T("Insurance portfolio")}</h2>
 <p class='meta'>{TB("The anticipatory action frameworks covered by the insurance, " + insurance.PERIOD_TEXT + ", and the CERF money released on their activations since the period began. The <b>loss statement</b> is CERF's notification that a framework is triggered: each activation counted here is one.")}</p>
@@ -3123,7 +3126,7 @@ def build_funding(page, d):
  <div class='tile'><div class='v'>${ins_rel / 1e6:,.1f}M</div><div class='l'>{T("CERF released on those activations since " + since)}</div></div>
  <div class='tile'><div class='v'>{n_uni}</div><div class='l'>{TF("frameworks also in UNICEF policy, in {c} countries", c=n_uni_c)}</div></div>
 </div>
-{"" if ins_n else f"<p class='note' style='margin:-4px 0 6px;font-size:12px;color:#555'>{T('No covered framework has been activated since ' + since + '.')}</p>"}
+{"" if ins_n else f"<p class='note' style='margin:-4px 0 6px;font-size:12px;color:#4D4D4D'>{T('No covered framework has been activated since ' + since + '.')}</p>"}
 <div class='panel ins'><h3>{T("Anticipatory action frameworks covered by the insurance")}</h3>
 <div class='xscroll'><table class='data'><thead><tr><th>{T("Country")}</th><th>{T("Hazard")}</th>
 <th class='n'>{T("Cover limit (US$ million, per season)")}</th><th class='c'>{T("UNICEF")}</th>
@@ -3133,7 +3136,7 @@ def build_funding(page, d):
 <tfoot><tr><td colspan='2'>{TF("OCHA policy: {c} countries, {n} frameworks", c=n_ins_c, n=len(ins))}</td>
 <td class='n'>{ins_cover / 1e6:,.1f}</td><td></td><td class='n'>{ins_n}</td><td class='n'>${ins_rel / 1e6:,.1f}M</td><td></td></tr>
 <tr><td colspan='7'>{TF("UNICEF policy: {c} countries, {n} frameworks", c=n_uni_c, n=n_uni)}</td></tr></tfoot></table></div>
-<p class='note' style='font-size:12px;color:#555'>{T("* Framework can activate up to twice per season. The cover limit shown is the maximum across both activations.")}</p>
+<p class='note' style='font-size:12px;color:#4D4D4D'>{T("* Framework can activate up to twice per season. The cover limit shown is the maximum across both activations.")}</p>
 {how("Released: the CERF money of each covered framework's activations dated from " + insurance.PERIOD_TEXT + ", net of any refund, as on the rest of this page; an amount entered before CERF's records show the allocation is included. An activation known only to the month counts when that month is in the period. Only CERF money is counted, not the Country and Regional Funds'. The cover limit applies to each season, while the released column adds up the whole period, which can span more than one season of a framework. The frameworks and cover limits are those of the insurance annex, copied on " + insurance.UPDATED + ".")}
 </div>"""
 
@@ -3151,32 +3154,32 @@ def build_funding(page, d):
    fixed width, a long name ("WHO (incl. PAHO)") on two lines; the framework column takes the rest */
 .hm thead th:not(.fw), .hm td.c {{ width:76px; min-width:76px; max-width:76px; box-sizing:border-box; }}
 .hm table.data thead th:not(.fw) {{ white-space:normal; line-height:1.2; }}
-.hm th.fw {{ position:sticky; left:0; top:auto; z-index:1; background:#fff; text-align:left;
-             font-weight:400; border-bottom:1px solid #eee; }}
-.hm thead th.fw {{ background:#eef3f8; top:0; z-index:3; border-bottom:2px solid #cbd6e2; }}
+.hm th.fw {{ position:sticky; left:0; top:auto; z-index:1; background:#FFFFFF; text-align:left;
+             font-weight:400; border-bottom:1px solid #F2F2F2; }}
+.hm thead th.fw {{ background:#E3EDF6; top:0; z-index:3; border-bottom:2px solid #C5DFEF; }}
 .hm td.c {{ text-align:center; font-variant-numeric:tabular-nums; padding:3px 6px;
-            border:2px solid #fff; vertical-align:middle; }}
-.hm td.c[title]:hover {{ outline:2px solid #0d366b; outline-offset:-2px; }}
-.hm tr.g td {{ background:#f7f9fb; color:#555; font-weight:600; font-size:12px; }}
-.hm td.none, .hm-key i.none {{ background:repeating-linear-gradient(45deg,#f6f6f6 0 5px,#e4e4e4 5px 7px); }}
-.hm td.none {{ color:#555; font-style:italic; }}
+            border:2px solid #FFFFFF; vertical-align:middle; }}
+.hm td.c[title]:hover {{ outline:2px solid #002E6E; outline-offset:-2px; }}
+.hm tr.g td {{ background:#FFFFFF; color:#4D4D4D; font-weight:600; font-size:12px; }}
+.hm td.none, .hm-key i.none {{ background:repeating-linear-gradient(45deg,#F2F2F2 0 5px,#E6E6E6 5px 7px); }}
+.hm td.none {{ color:#4D4D4D; font-style:italic; }}
 /* the page's row hover (table.data tr:hover td) must not wipe the hatch or the region rows */
-.hm table.data tr:hover td.none {{ background:repeating-linear-gradient(45deg,#f6f6f6 0 5px,#e4e4e4 5px 7px); }}
-.hm table.data tr.g:hover td {{ background:#f7f9fb; }}
-.hm table.data tbody tr:hover th.fw {{ background:#f2f7fc; }}
-.hm-key {{ display:flex; flex-wrap:wrap; gap:4px 12px; align-items:center; font-size:12px; color:#555; margin:0 0 8px; }}
+.hm table.data tr:hover td.none {{ background:repeating-linear-gradient(45deg,#F2F2F2 0 5px,#E6E6E6 5px 7px); }}
+.hm table.data tr.g:hover td {{ background:#FFFFFF; }}
+.hm table.data tbody tr:hover th.fw {{ background:#E3EDF6; }}
+.hm-key {{ display:flex; flex-wrap:wrap; gap:4px 12px; align-items:center; font-size:12px; color:#4D4D4D; margin:0 0 8px; }}
 .hm-key i {{ display:inline-block; width:20px; height:12px; border-radius:2px; vertical-align:-1px; margin-right:4px;
-            border:1px solid #d6dbe1; }}
+            border:1px solid #C5DFEF; }}
 /* a framework's status before its name, as the map's pins: active, being updated (two-tone), in development (dashed) */
 .hm .hm-st, .hm-key i.hm-st {{ display:inline-block; width:11px; height:11px; border-radius:50%; margin-right:6px; vertical-align:-1px;
             box-sizing:border-box; border:0; }}
-.hm .hm-st.a {{ background:#2171b5; }} .hm .hm-st.u {{ background:linear-gradient(135deg,#2171b5 0 50%,#9ecae1 50% 100%); }}
-.hm .hm-st.d {{ background:#9ecae1; border:1.5px dashed #0f2540; width:12px; height:12px; }}
+.hm .hm-st.a {{ background:#0074B7; }} .hm .hm-st.u {{ background:linear-gradient(135deg,#0074B7 0 50%,#64BDEA 50% 100%); }}
+.hm .hm-st.d {{ background:#64BDEA; border:1.5px dashed #262626; width:12px; height:12px; }}
 </style>
 <div class='panel hm'><h3>{T("Pre-arranged by framework and UN agency")}</h3>
 <div class='hm-key'><span>{T("Status:")}</span><span><i class='hm-st a'></i>{T("active")}</span><span><i class='hm-st u'></i>{T("being updated")}</span><span><i class='hm-st d'></i>{T("in development")}</span></div>
 <div class='hm-key'><span>{T("US$ million:")}</span>{heat_key}
- <span><i style='background:#fff'></i>{T("blank: no line for the agency")}</span>
+ <span><i style='background:#FFFFFF'></i>{T("blank: no line for the agency")}</span>
  <span><i class='none'></i>{T("no split by agency recorded for the latest version")}</span></div>
 <div class='xscroll' id='hmBox'><table class='data' id='hmT'></table></div>
 <p class='empty' id='hmX' style='display:none'></p>
@@ -3188,7 +3191,7 @@ def build_funding(page, d):
     panels = f"""
 <div class='fbar hi'>
  <span class='fbar-t'>{T("Filter every figure on this page:")}</span>
- <span style='display:inline-flex;gap:10px;align-items:center;padding-right:10px;border-right:1px solid #9db2c9'>
+ <span style='display:inline-flex;gap:10px;align-items:center;padding-right:10px;border-right:1px solid #64BDEA'>
   <label {ATTR("title", "frameworks active, being updated or in development: their money in every year")}><input type='checkbox' id='fCur' checked> {T("Current frameworks")}</label>
   <label {ATTR("title", "frameworks since retired: adds them to the framework count and the by-status chart; their money (pre-arranged in the years they were live, and released) counts with current frameworks too")}><input type='checkbox' id='fRet'> {T("Retired")}</label>
   <label {ATTR("title", "AA money allocated without a framework: released, or pre-arranged and not yet released")}><input type='checkbox' id='fAdh'> {T("Non-framework allocations")}</label></span>
@@ -3213,10 +3216,10 @@ def build_funding(page, d):
  <div class='tile'><div class='v' id='tCov'>{covered/1e6:,.1f}M</div><div class='l' id='tCovl'>{TF("people covered now — current frameworks, latest figure each ({n} of {m} have one) · not people reached", n=n_cov, m=n_live)}</div></div>
 </div>
 <p class='fwnote' id='fwNote' style='display:none'></p>
-<p class='note' style='margin:-4px 0 6px;font-size:12px;color:#555'>{TF("* {y} is indicative: the figures update daily until the year closes.", y=cy)}</p>
-<p class='note' id='twoNote' style='display:none;margin:-4px 0 6px;font-size:12px;color:#555'>{TB(TWO_ACT_NOTE)}</p>
+<p class='note' style='margin:-4px 0 6px;font-size:12px;color:#4D4D4D'>{TF("* {y} is indicative: the figures update daily until the year closes.", y=cy)}</p>
+<p class='note' id='twoNote' style='display:none;margin:-4px 0 6px;font-size:12px;color:#4D4D4D'>{TB(TWO_ACT_NOTE)}</p>
 {gaps_html}
-<details class='note' style='margin:0 0 14px;font-size:12px;color:#555'><summary style='cursor:pointer;font-size:12.5px'>{T("How these figures are counted")}</summary>
+<details class='note' style='margin:0 0 14px;font-size:12px;color:#4D4D4D'><summary style='cursor:pointer;font-size:12.5px'>{T("How these figures are counted")}</summary>
 <p>{TB(FUND_NOTE_0)} {TB(FUND_NOTE_REPLACED)}</p>
 <p>{TB(FUND_NOTE_1)}</p>
 <p>{TB(FUND_NOTE_PRE_A)}{stale_html}{two_how} {TB(FUND_NOTE_PRE_B)}</p>
@@ -3316,9 +3319,9 @@ def build_funding(page, d):
 const FG = [['cerf','CERF',FUND_COLORS.cerf], ['pooled','Country and Regional Funds',FUND_COLORS.cbpf]];
 // the Map's status colours; 'being updated' hatched in the two blues of its split pin
 const FWC = (()=>{ const c = document.createElement('canvas'); c.width = c.height = 8; const x = c.getContext('2d');
-  x.fillStyle = '#2171b5'; x.fillRect(0, 0, 8, 8); x.fillStyle = '#9ecae1';
+  x.fillStyle = '#0074B7'; x.fillRect(0, 0, 8, 8); x.fillStyle = '#64BDEA';
   x.beginPath(); x.moveTo(8, 0); x.lineTo(8, 8); x.lineTo(0, 8); x.closePath(); x.fill();
-  return {active:'#2171b5', updating:x.createPattern(c, 'repeat'), development:'#9ecae1', retired:'#9e9e9e'}; })();
+  return {active:'#0074B7', updating:x.createPattern(c, 'repeat'), development:'#64BDEA', retired:'#999999'}; })();
 const fgOf = ft => ft==='cerf' ? 'cerf' : 'pooled';
 // the current year as of the build: its figures update daily until it closes, so it is labelled
 // '2026*' (indicative; the footnote under the tiles) on every chart axis, selector and tile
@@ -3538,7 +3541,7 @@ function drawHeat(s, S, geo){
     else ags.forEach(a=>{ const c = f.k + '\t' + a, v = cell[c], td = el('td', 'c');
       if(v){ const b = hmShade(v), p = part[c];
         td.textContent = hmNum(v);
-        td.style.background = HM_COL[b]; td.style.color = b >= 4 ? '#fff' : '#111';
+        td.style.background = HM_COL[b]; td.style.color = b >= 3 ? '#FFFFFF' : '#262626';   // white from the ramp's fourth step (#0074B7) on: 4.5:1 either way
         td.title = name + ' · ' + a + ': ' + M2(v)
           + (p.cerf && p.pooled ? ' (' + tr8('CERF {0} · Country and Regional Funds {1}', M2(p.cerf), M2(p.pooled)) + ')' : ''); }
       tr.appendChild(td); });
@@ -3598,7 +3601,7 @@ function draw(){
         cofWhoX.textContent = tr8('No pre-arranged co-financing in place today in this selection.'); }
       else {
         const ch = mkChart('cofWho','bar',keys,[{label:tr8('in place today ({0})', yLab(CY)), data:keys.map(k=>g[k]),
-          backgroundColor:keys.map(k=>k==='not recorded' ? '#b9c3cf' : PAL[3])}],
+          backgroundColor:keys.map(k=>k==='not recorded' ? '#BFBFBF' : PAL[3])}],
           {allLabels:true, totals:true, extra:{indexAxis:'y'}});
         // the frameworks behind a bar, and what each line says (the kind of money, the channel)
         ch.options.plugins.tooltip.callbacks.afterBody = items=>{ const w = keys[items[0].dataIndex];
@@ -3658,11 +3661,11 @@ function drawUN(s, A){
   uT.textContent = '$'+(sub/1e6).toLocaleString('en-US', {minimumFractionDigits:1, maximumFractionDigits:1})+'M';
   uTl.textContent = tr8('sub-granted in total · {0} partners', pids.size) + (s.rg ? ` · ${tr8(s.rg)}` : '');
   const tot = r => r.local + r.intl + r.untyped, pc = (r, k) => tot(r) ? 100*r[k]/tot(r) : 0;
-  const parts = [['local','local and national actors','#1baf7a'], ['intl','international NGOs','#9aa3c7'], ['untyped','partner not yet typed','#d9d9d6']];
+  const parts = [['local','local and national actors','#72BF44'], ['intl','international NGOs','#64BDEA'], ['untyped','partner not yet typed','#E6E6E6']];
   const ch = mkChart('c10','bar',yl.map(yLab), parts.map(([k,lab,col])=>({label:lab, backgroundColor:col, data:L.map(r=>pc(r,k))})), {stacked:true});
   const localLabel = { id:'localLabel', afterDatasetsDraw(c){ const {ctx, scales:{x, y}} = c;
     if(!c.isDatasetVisible(0)) return;
-    ctx.save(); ctx.font = '600 11px ' + Chart.defaults.font.family; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.save(); ctx.font = '600 11px ' + Chart.defaults.font.family; ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
     L.forEach((r,i)=>{ const v = pc(r,'local'); if(v >= 8) ctx.fillText(Math.round(v)+'%', x.getPixelForValue(i), y.getPixelForValue(v)+15); });
     ctx.restore(); } };
   ch.config.plugins.push(localLabel);
@@ -3907,7 +3910,7 @@ def _partners_block(pt, sg, c, h, version):
 # Drive folder with the trigger-validation material (rendered only when set)
 TRIGGER_VALIDATION_URL = ""
 MONTH_ABBR = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-ACT_RED = "#e3322d"
+ACT_RED = "#ED1847"
 
 
 def _m(v):
@@ -4424,7 +4427,7 @@ def _activation_blocks(d, c, h, version, umap):
     """(Historical activations grid, Actual activations table) for one framework."""
     import html as _h
     esc = lambda s: _h.escape(str(s))   # noqa: E731
-    col = PAL[HAZARDS.index(h)] if h in HAZARDS else "#64748b"
+    col = PAL[HAZARDS.index(h)] if h in HAZARDS else "#737373"
     sim = d["sim"][(d["sim"]["country_iso3"] == c) & (d["sim"]["hazard"] == h)].copy()
     sim["version"] = sim["version"].astype(str)
     fvm = d["fv_meta"][(d["fv_meta"]["country_iso3"] == c) & (d["fv_meta"]["hazard"] == h)]
@@ -5032,7 +5035,7 @@ function drawSplit(){{   // again on a language switch (the two placeholders, th
     return Object.keys(g).sort((a,b)=>g[b]-g[a]).map(x=>({{label:lab(x), v:g[x]}})); }};
   const AG = bars('a'), SE = bars('s');
   document.getElementById('pAg').innerHTML = hbarsSVG(AG, {{width:460, fmt:money, labelW:130, colorBy:'a', label:tr8('budget by agency')}});
-  document.getElementById('pSe').innerHTML = hbarsSVG(SE, {{width:460, fmt:money, labelW:130, color:'#64748b', label:tr8('budget by sector')}});
+  document.getElementById('pSe').innerHTML = hbarsSVG(SE, {{width:460, fmt:money, labelW:130, color:'#737373', label:tr8('budget by sector')}});
   const L = {{}}; SPLIT.forEach(r=>{{ const k='a:'+lab(r.a)+'|s:'+lab(r.s); L[k]=(L[k]||0)+r.v; }});
   document.getElementById('pSk').innerHTML = sankeySVG({{
     columns:[AG.map(x=>({{id:'a:'+x.label,label:x.label}})), SE.map(x=>({{id:'s:'+x.label,label:x.label}}))],
@@ -5103,29 +5106,29 @@ def _trigger_line(x, w=lambda s: s):
 
 # ------------------------------------------------------------------ entry form
 FORM_CSS = """
-.form-card { background:#fff; border:1px solid #dfe4ea; border-radius:8px;
+.form-card { background:#FFFFFF; border:1px solid #E3EDF6; border-radius:8px;
   padding:16px 20px; margin:14px 0; }
 .form-card h3 { margin:0 0 4px; font-size:14.5px; }
-.form-card .hint { color:#667; font-size:11.5px; margin:0 0 10px; }
+.form-card .hint { color:#737373; font-size:11.5px; margin:0 0 10px; }
 .frow { display:flex; gap:12px; flex-wrap:wrap; margin:8px 0; }
 .frow label { display:flex; flex-direction:column; gap:3px; font-size:11.5px;
-  color:#556; font-weight:600; }
-.frow input, .frow select, .frow textarea { padding:6px 9px; border:1px solid #bbb;
+  color:#4D4D4D; font-weight:600; }
+.frow input, .frow select, .frow textarea { padding:6px 9px; border:1px solid #BFBFBF;
   border-radius:5px; font-size:13px; font-family:inherit; min-width:160px; }
 .frow textarea { min-width:420px; min-height:52px; }
 .months { display:flex; gap:4px; }
 .months span { width:26px; height:26px; display:grid; place-items:center;
-  border:1px solid #ccc; border-radius:5px; font-size:11px; cursor:pointer;
+  border:1px solid #BFBFBF; border-radius:5px; font-size:11px; cursor:pointer;
   user-select:none; }
-.months span.on { background:#1baf7a; color:#fff; border-color:#1baf7a; }
-.rep { border-left:3px solid #e3e8ef; padding:2px 0 2px 12px; margin:8px 0; }
-button.small { padding:4px 10px; border:1px solid #bbb; border-radius:5px;
-  background:#fff; cursor:pointer; font-size:12px; }
-button.primary { padding:8px 18px; border:0; border-radius:6px; background:#1f2a44;
-  color:#fff; font-size:14px; cursor:pointer; }
-#payload { background:#0f1520; color:#c7e3d4; padding:14px; border-radius:8px;
+.months span.on { background:#27833A; color:#FFFFFF; border-color:#27833A; }
+.rep { background:#F2F2F2; border-radius:8px; padding:8px 12px; margin:8px 0; }
+button.small { padding:4px 10px; border:1px solid #BFBFBF; border-radius:5px;
+  background:#FFFFFF; cursor:pointer; font-size:12px; }
+button.primary { padding:8px 18px; border:0; border-radius:6px; background:#004987;
+  color:#FFFFFF; font-size:14px; cursor:pointer; }
+#payload { background:#262626; color:#CEE3A0; padding:14px; border-radius:8px;
   font-size:11.5px; overflow-x:auto; display:none; }
-.dummy-banner { background:#fdf1dc; border:1px solid #eeddb0; color:#6b4b06;
+.dummy-banner { background:#FAF0BB; border:1px solid #F8E66B; color:#815017;
   border-radius:6px; padding:9px 14px; font-size:12.5px; margin:10px 0; }
 """
 
@@ -5168,7 +5171,7 @@ DB</b> (<code>aa.entered_*</code>, every change audited with who/when/old/new);
 entered values win over what the registry held.
 Status updates are rows of the <a href='admin.html#framework_status'>framework status table</a>.</div>
 
-<div class='form-card' id='drop' style='border:2px dashed #9db2c9; text-align:center;
+<div class='form-card' id='drop' style='border:2px dashed #64BDEA; text-align:center;
      padding:34px; cursor:pointer'>
  <div style='font-size:15px; font-weight:600'>Drop a framework PDF here, or click to choose — or skip and fill the form manually</div>
  <div class='hint' style='margin-top:6px'>sent only to the team extraction service · max 32&nbsp;MB / 100 pages</div>
@@ -5255,7 +5258,7 @@ document.getElementById('by').value = localStorage.getItem('enteredBy') || '';
 
 const drop = document.getElementById('drop'), fileEl = document.getElementById('file');
 drop.onclick = () => fileEl.click();
-drop.ondragover = e => { e.preventDefault(); drop.style.background='#eef4fc'; };
+drop.ondragover = e => { e.preventDefault(); drop.style.background='#E3EDF6'; };
 drop.ondragleave = () => drop.style.background='';
 drop.ondrop = e => { e.preventDefault(); drop.style.background='';
   if(e.dataTransfer.files[0]) handle(e.dataTransfer.files[0]); };
@@ -5621,7 +5624,7 @@ async function save(){
       headers:{'content-type':'application/json'}, body: JSON.stringify(p)});
     const res = await r.json();
     if(!r.ok || !res.ok) throw new Error(res.error || r.status);
-    out.innerHTML = `<div class='card' style='border-color:#1c6b31; background:#eef7f0'>
+    out.innerHTML = `<div class='card' style='border-color:#006747; background:#E6EFD0'>
       <b>Saved.</b> ${res.changes} field change(s) written to <code>aa.entered_*</code>
       (${res.saved.windows} window(s), ${res.saved.window_funding} window-funding,
       ${res.saved.version_funding} fund-total row(s)), all audited as
@@ -5644,19 +5647,19 @@ function downloadJson(){
 }
 </script>
 <style>__DASH_CSS____FORM_CSS__
-.spinner { width:26px; height:26px; border:4px solid #d8dee6; border-top-color:#2a78d6;
+.spinner { width:26px; height:26px; border:4px solid #C5DFEF; border-top-color:#0074B7;
   border-radius:50%; animation:spin .8s linear infinite; }
 @keyframes spin { to { transform:rotate(360deg); } }
 #spin { display:none; }
-.wrow { border:1px solid #d8dee6; border-radius:8px; padding:10px 12px; margin:8px 0; }
+.wrow { border:1px solid #C5DFEF; border-radius:8px; padding:10px 12px; margin:8px 0; }
 .fundrow { margin:4px 0; }
-.btn-sec { display:inline-block; padding:8px 14px; border-radius:6px; border:1.5px solid #1f2a44;
-  color:#1f2a44; text-decoration:none; }
+.btn-sec { display:inline-block; padding:8px 14px; border-radius:6px; border:1.5px solid #004987;
+  color:#004987; text-decoration:none; }
 .difftable { border-collapse:collapse; margin:8px 0; font-size:12.5px; }
-.difftable th, .difftable td { border:1px solid #d8dee6; padding:5px 10px; text-align:left;
+.difftable th, .difftable td { border:1px solid #C5DFEF; padding:5px 10px; text-align:left;
   max-width:340px; overflow-wrap:break-word; }
-.difftable .cv { background:#fdf6ec; }
-.difftable .nv { background:#eef7f0; }
+.difftable .cv { background:#FAF0BB; }
+.difftable .nv { background:#E6EFD0; }
 </style>"""
     body = (body
             .replace("__DATA__", json.dumps(data))

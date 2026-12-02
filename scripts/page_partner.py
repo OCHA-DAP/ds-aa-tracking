@@ -438,40 +438,40 @@ def assemble(d):
 
 CSS = """
 .ppick { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; margin:6px 0 4px; font-size:14px; }
-.ppick input[type=search] { font-size:14px; padding:6px 10px; border:1px solid #b9c2cf; border-radius:6px; width:min(420px, 100%); }
-.ppick button, .pchips button { font-size:13px; padding:5px 10px; border:1px solid #b9c2cf; border-radius:6px;
-  background:#fff; cursor:pointer; }
-.ppick button:hover, .pchips button:hover { background:#f0f4f9; }
+.ppick input[type=search] { font-size:14px; padding:6px 10px; border:1px solid #BFBFBF; border-radius:6px; width:min(420px, 100%); }
+.ppick button, .pchips button { font-size:13px; padding:5px 10px; border:1px solid #BFBFBF; border-radius:6px;
+  background:#FFFFFF; cursor:pointer; }
+.ppick button:hover, .pchips button:hover { background:#F2F2F2; }
 .pchips { display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 10px; align-items:center; font-size:13px; }
-.pchips button[aria-pressed=true] { background:#1f2a44; color:#fff; border-color:#1f2a44; }
-.pmsg { font-size:13px; color:#52514e; margin:2px 0 8px; min-height:18px; }
-.pmsg button { font-size:12.5px; margin:2px 4px 2px 0; padding:3px 8px; border:1px solid #b9c2cf; border-radius:6px; background:#fff; cursor:pointer; }
+.pchips button[aria-pressed=true] { background:#004987; color:#FFFFFF; border-color:#004987; }
+.pmsg { font-size:13px; color:#4D4D4D; margin:2px 0 8px; min-height:18px; }
+.pmsg button { font-size:12.5px; margin:2px 4px 2px 0; padding:3px 8px; border:1px solid #BFBFBF; border-radius:6px; background:#FFFFFF; cursor:pointer; }
 .pfbar { display:flex; flex-wrap:wrap; gap:6px 16px; align-items:center; font-size:13px; margin:4px 0 10px;
-  padding:6px 10px; background:#f5f7fa; border-radius:6px; }
+  padding:6px 10px; background:#F2F2F2; border-radius:6px; }
 .pfbar .pft { font-weight:600; }
 .phead { display:flex; flex-wrap:wrap; gap:10px; align-items:baseline; margin:14px 0 2px; }
 .phead h2 { margin:0; }
-.pkind { font-size:12px; font-weight:600; padding:2px 9px; border-radius:10px; color:#fff; }
-.tile .tk { font-weight:600; color:#1a1a1a; display:block; margin-bottom:2px; }
-.tile .sub { font-size:12.5px; color:#52514e; margin-top:6px; }
+.pkind { font-size:12px; font-weight:600; padding:2px 9px; border-radius:10px; color:#FFFFFF; }
+.tile .tk { font-weight:600; color:#262626; display:block; margin-bottom:2px; }
+.tile .sub { font-size:12.5px; color:#4D4D4D; margin-top:6px; }
 .cv { position:relative; height:260px; }
 table.pp td.num, table.pp th.num { text-align:right; white-space:nowrap; }
 table.pp td, table.pp th { vertical-align:top; }
-table.pp tr.tot td { font-weight:600; border-top:2px solid #c9d1dc; }
-table.pp button.lnk { border:0; background:none; padding:0; color:#1c5cab; cursor:pointer; font:inherit; text-align:left; }
+table.pp tr.tot td { font-weight:600; border-top:2px solid #C5DFEF; }
+table.pp button.lnk { border:0; background:none; padding:0; color:#005392; cursor:pointer; font:inherit; text-align:left; }
 table.pp button.lnk:hover { text-decoration:underline; }
-.muted { color:#666; }
+.muted { color:#737373; }
 #ppOut { position:relative; }
 /* the list's pages (D242) */
 .ppg { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; font-size:13px; margin:6px 0; }
-.ppg button { font-size:13px; padding:4px 10px; border:1px solid #b9c2cf; border-radius:6px; background:#fff; cursor:pointer; }
-.ppg button:hover:not(:disabled) { background:#f0f4f9; }
-.ppg button:disabled { color:#9aa3ae; cursor:default; }
+.ppg button { font-size:13px; padding:4px 10px; border:1px solid #BFBFBF; border-radius:6px; background:#FFFFFF; cursor:pointer; }
+.ppg button:hover:not(:disabled) { background:#F2F2F2; }
+.ppg button:disabled { color:#999999; cursor:default; }
 /* the number of frameworks: their names on hover or focus */
-button.nfw { border:0; background:none; padding:0; font:inherit; color:#1c5cab; cursor:help;
+button.nfw { border:0; background:none; padding:0; font:inherit; color:#005392; cursor:help;
   text-decoration:underline dotted; text-underline-offset:3px; }
-.pftip { position:absolute; z-index:6; max-width:min(360px, 100%); background:#fff; border:1px solid #cfd8e3; border-radius:8px;
-  padding:8px 10px; font-size:12.5px; line-height:1.45; color:#23364d; pointer-events:none;
+.pftip { position:absolute; z-index:6; max-width:min(360px, 100%); background:#FFFFFF; border:1px solid #C5DFEF; border-radius:8px;
+  padding:8px 10px; font-size:12.5px; line-height:1.45; color:#262626; pointer-events:none;
   box-shadow:0 2px 6px rgba(15,23,42,.14), 0 10px 24px -10px rgba(15,23,42,.35); }
 .pftip[hidden] { display:none; }
 .pftip.cols { column-count:2; column-gap:18px; max-width:min(520px, 100%); }
@@ -644,7 +644,7 @@ ${secs.length ? `<div class="scroll" style="max-height:none"><table class="data 
   charts.forEach(c => c.destroy()); charts = [];
   charts.push(mkChart('ppc1', 'bar', YS.map(yLab), [{label:tr8('pre-arranged'), data:f.pre, backgroundColor:D.kind[x.k]}], {allLabels:true}));
   const ds = [{label:tr8('received from the funds'), data:f.relY, backgroundColor:D.kind[x.k]},
-              {label:tr8('through sub-grants'), data:f.subY, backgroundColor:'#9aa3ae'}].filter(d => d.data.some(v => v));
+              {label:tr8('through sub-grants'), data:f.subY, backgroundColor:'#999999'}].filter(d => d.data.some(v => v));
   charts.push(mkChart('ppc2', 'bar', YS.map(yLab), ds.length ? ds : [{label:tr8('received from the funds'), data:f.relY, backgroundColor:D.kind[x.k]}],
                       {stacked:true, totals:true, allLabels:true}));
 }

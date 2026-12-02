@@ -14,18 +14,18 @@
      rows: [{label, v}] sorted by caller; bars scaled to max (default: largest v). */
 (function(g){
   const esc = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-  const PAL = ['#2a78d6','#eb6834','#1baf7a','#eda100','#e87ba4','#008300','#7a5cc4','#0f9ab8','#b0413e','#6b7a8f'];
-  const NEUTRAL = '#94a3b8';
+  const PAL = ['#0074B7','#F58220','#72BF44','#CF9220','#F3859B','#338C46','#A05FB4','#009EDB','#A71F36','#737373'];
+  const NEUTRAL = '#999999';
   // agencies keep one colour on every chart
-  const AGENCY = {WFP:'#e8a33d', FAO:'#3aa35b', UNICEF:'#1ca0d4', WHO:'#7a5cc4', UNFPA:'#e0679a', UNHCR:'#2f6fb0',
-    IOM:'#0f8a8a', UNDP:'#b0413e', 'UN WOMEN':'#9b59b6', OCHA:'#4b6584', UNOPS:'#8d6e63', UNAIDS:'#c2185b', UNHABITAT:'#607d8b', PAHO:'#7cb342'};
-  const CBPF_SHADES = ['#eb6834','#d9534f','#f08c3a','#c0392b','#f4a259','#a84a1f','#e2703a','#cf6a4c','#b5542c','#f39c6b','#dd4b39','#e67e22'];
-  const RHPF_SHADES = ['#1baf7a','#138a60','#4cc79a','#0e6b4b','#2ecc8f','#6fd6ae'];
+  const AGENCY = {WFP:'#CF9220', FAO:'#338C46', UNICEF:'#009EDB', WHO:'#A05FB4', UNFPA:'#F3859B', UNHCR:'#0074B7',
+    IOM:'#006747', UNDP:'#A71F36', 'UN WOMEN':'#BD8CBF', OCHA:'#737373', UNOPS:'#AEA29A', UNAIDS:'#ED1847', UNHABITAT:'#4D4D4D', PAHO:'#72BF44'};
+  const CBPF_SHADES = ['#F58220','#C15025','#F9A870','#90371C','#CF9220','#ED1847','#FFC800','#A71F36','#B16D03','#F3859B','#70200C','#FEDCBD'];
+  const RHPF_SHADES = ['#72BF44','#338C46','#CEE3A0','#006747','#004D35','#003425'];
   const hash = str => { let h = 0; for (const ch of String(str)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
   function sankeyColor(id, label){
     const [pre, ...rest] = String(id).split(':'), key = rest.join(':');
     if (pre === 'f') {
-      if (key === 'cerf') return '#2a78d6';
+      if (key === 'cerf') return '#0074B7';
       if (key.startsWith('rhpf')) return RHPF_SHADES[hash(key) % RHPF_SHADES.length];
       return CBPF_SHADES[hash(key) % CBPF_SHADES.length];
     }
@@ -68,12 +68,12 @@
     // or its target's when the source is neutral (donor -> fund bands in the fund's colour)
     kept.forEach(c => c.forEach(n => { n.fill = n.color || (o.nodeColor && o.nodeColor(n)) || sankeyColor(n.id, n.label); }));
     L.sort((a, b) => (byId[a.s].y - byId[b.s].y) || (byId[a.t].y - byId[b.t].y));
-    let out = `<svg class='sk' viewBox='0 0 ${W} ${H + top}' width='100%' role='img' aria-label='${esc(o.label || 'flow diagram')}' style='display:block;font:11px system-ui,sans-serif'>`;
+    let out = `<svg class='sk' viewBox='0 0 ${W} ${H + top}' width='100%' role='img' aria-label='${esc(o.label || 'flow diagram')}' style='display:block;font:11px Roboto,Arial,sans-serif'>`;
     // the headings: one row, just above the top of the tallest column (the columns are centred, so
     // the others start lower), each set as its column's names are (the first column's to the left
     // of its boxes, the others' to the right); never dimmed by a focus
     const hy = heads ? Math.min(...kept.filter(c => c.length).map(c => c[0].y)) - 8 : 0;
-    if (heads) kept.forEach((c, i) => { if (c.length) heads[i].forEach((line, j) => { if (line) out += `<text class='sk-h' x='${i === 0 ? xs[i] + nodeW + 2 : xs[i] - 2}' y='${hy - 13 * (heads[i].length - 1 - j)}' text-anchor='${i === 0 ? 'end' : 'start'}' fill='#475569' font-weight='600'>${esc(line)}</text>`; }); });
+    if (heads) kept.forEach((c, i) => { if (c.length) heads[i].forEach((line, j) => { if (line) out += `<text class='sk-h' x='${i === 0 ? xs[i] + nodeW + 2 : xs[i] - 2}' y='${hy - 13 * (heads[i].length - 1 - j)}' text-anchor='${i === 0 ? 'end' : 'start'}' fill='#4D4D4D' font-weight='600'>${esc(line)}</text>`; }); });
     L.forEach(l => {
       const s = byId[l.s], t = byId[l.t], h = l.v * k; if (s.h === undefined || t.h === undefined) return;
       const xa = s.x + nodeW, xb = t.x, ya = s.sy + h / 2, yb = t.ty + h / 2; s.sy += h; t.ty += h;
@@ -86,27 +86,27 @@
     const amt = (n, i) => i === 0 ? n.out : n.in;
     const ctot = kept.map((c, i) => c.reduce((s, n) => s + amt(n, i), 0));
     kept.forEach((c, i) => c.forEach(n => {
-      const fill = n.fill || '#64748b';
+      const fill = n.fill || '#737373';
       const pc = ctot[i] > 0 && c.length > 1 ? 100 * amt(n, i) / ctot[i] : null;
       const share = pc == null ? '' : pc < 0.5 ? ' · <1%' : ` · ${Math.round(pc)}%`;
       const tip = `${n.label}: ${fmt(n.v)}${share}` + (n.in && n.out && Math.abs(n.in - n.out) > 1 ? ` (in ${fmt(n.in)}, out ${fmt(n.out)})` : '') + ' · click to focus';
-      out += `<rect class='sk-n' data-id='${esc(n.id)}' data-tip='${esc(tip)}' x='${n.x - 2}' y='${n.y}' width='${nodeW + 4}' height='${n.h}' rx='2' fill='${fill}' stroke='#fff' stroke-width='2'></rect>`;
+      out += `<rect class='sk-n' data-id='${esc(n.id)}' data-tip='${esc(tip)}' x='${n.x - 2}' y='${n.y}' width='${nodeW + 4}' height='${n.h}' rx='2' fill='${fill}' stroke='#FFFFFF' stroke-width='2'></rect>`;
       const lx = i === nc - 1 ? n.x + nodeW + 4 : (i === 0 ? n.x - 4 : n.x + nodeW + 4);
       const anchor = i === 0 ? 'end' : 'start';
-      if (n.h >= 7 || c.length <= 8) out += `<text class='sk-t' data-id='${esc(n.id)}' x='${lx}' y='${n.y + n.h / 2 + 3.5}' text-anchor='${anchor}' fill='#334155' stroke='#fff' stroke-width='3' stroke-linejoin='round' paint-order='stroke'>${esc(String(n.label).length > (o.labelMax || 22) ? String(n.label).slice(0, (o.labelMax || 22) - 1) + '…' : String(n.label))}</text>`;
+      if (n.h >= 7 || c.length <= 8) out += `<text class='sk-t' data-id='${esc(n.id)}' x='${lx}' y='${n.y + n.h / 2 + 3.5}' text-anchor='${anchor}' fill='#4D4D4D' stroke='#FFFFFF' stroke-width='3' stroke-linejoin='round' paint-order='stroke'>${esc(String(n.label).length > (o.labelMax || 22) ? String(n.label).slice(0, (o.labelMax || 22) - 1) + '…' : String(n.label))}</text>`;
     }));
     return out + `</svg>`;
   }
   function hbarsSVG(rows, o = {}){
     const W = o.width || 360, fmt = o.fmt || (v => v), lw = o.labelW || 118, vw = 52, rh = 18;
     const max = o.max || Math.max(...rows.map(r => r.v), 1e-9), H = rows.length * rh + 2;
-    let out = `<svg viewBox='0 0 ${W} ${H}' width='100%' role='img' aria-label='${esc(o.label || 'bar chart')}' style='display:block;font:11px system-ui,sans-serif'>`;
+    let out = `<svg viewBox='0 0 ${W} ${H}' width='100%' role='img' aria-label='${esc(o.label || 'bar chart')}' style='display:block;font:11px Roboto,Arial,sans-serif'>`;
     rows.forEach((r, i) => {
-      const y = i * rh + 1, bw = Math.max(1, (W - lw - vw - 8) * r.v / max), c = r.color || (o.colorBy ? sankeyColor(o.colorBy + ':' + r.label, r.label) : null) || o.color || '#2a78d6';
+      const y = i * rh + 1, bw = Math.max(1, (W - lw - vw - 8) * r.v / max), c = r.color || (o.colorBy ? sankeyColor(o.colorBy + ':' + r.label, r.label) : null) || o.color || '#0074B7';
       const lab = String(r.label).length > 20 ? String(r.label).slice(0, 19) + '…' : String(r.label);
-      out += `<text x='${lw - 6}' y='${y + 12}' text-anchor='end' fill='#334155'>${esc(lab)}<title>${esc(r.label)}</title></text>`
+      out += `<text x='${lw - 6}' y='${y + 12}' text-anchor='end' fill='#4D4D4D'>${esc(lab)}<title>${esc(r.label)}</title></text>`
         + `<rect x='${lw}' y='${y + 3}' width='${bw}' height='${rh - 7}' rx='3' fill='${c}'><title>${esc(r.label)}: ${esc(fmt(r.v))}</title></rect>`
-        + `<text x='${lw + bw + 5}' y='${y + 12}' fill='#475569'>${esc(fmt(r.v))}</text>`;
+        + `<text x='${lw + bw + 5}' y='${y + 12}' fill='#4D4D4D'>${esc(fmt(r.v))}</text>`;
     });
     return out + `</svg>`;
   }
@@ -117,7 +117,7 @@
     const st = document.createElement('style');
     st.textContent = `.sk .sk-l{transition:stroke-opacity .12s;cursor:pointer}.sk .sk-n{cursor:pointer}.sk text{pointer-events:none;transition:opacity .12s}
       .sk.sk-f .sk-l{stroke-opacity:.07}.sk.sk-f .sk-l.on{stroke-opacity:.65}.sk.sk-f .sk-n:not(.on){opacity:.3}.sk.sk-f .sk-t:not(.on){opacity:.35}
-      .sk-tip{position:fixed;z-index:9999;pointer-events:none;background:#0f2540;color:#fff;font:12px system-ui,sans-serif;padding:5px 8px;border-radius:5px;max-width:320px;box-shadow:0 4px 14px rgba(0,0,0,.25)}`;
+      .sk-tip{position:fixed;z-index:9999;pointer-events:none;background:#262626;color:#FFFFFF;font:12px Roboto,Arial,sans-serif;padding:5px 8px;border-radius:5px;max-width:320px;box-shadow:0 4px 14px rgba(0,0,0,.25)}`;
     document.head.appendChild(st);
     const tip = document.createElement('div'); tip.className = 'sk-tip'; tip.hidden = true; document.body.appendChild(tip);
     const svgOf = el => el && el.closest && el.closest('svg.sk');

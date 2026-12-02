@@ -9,7 +9,7 @@ put the data live for the one page that is actually going live ... the map one. 
 other data live later"). Opening a page (adding it to OPEN_PAGES) puts its data live with it.
 
 The map (index.html), open since 2026-11-01:
-- llms.txt                the index: what the site is, the caveat, the counting rules, every file,
+- llms.txt                the index: what the site is, the counting rules, every file,
                           the dictionary of the map's data, and the result of the figure check
 - aa-map.md               the map in text: its headline figures as it opens, each with the map's own
                           note on it (quoted, so a change to a note follows), its frameworks
@@ -65,9 +65,6 @@ from pathlib import Path
 import pandas as pd
 
 SITE_URL = os.environ.get("SITE_URL", "https://ocha-dap.github.io/ds-aa-tracking/").rstrip("/") + "/"
-
-CAVEAT = ("OCHA internal product under development, subject to change without warning. "
-          "The figures may be incorrect and should not be used.")
 
 # the version-page fields the public framework page shows (the rest of the frontmatter is
 # working material and never leaves the database)
@@ -424,7 +421,7 @@ def build(d, e, live, out, snapshot_at):
                     cols.append(k)
         rows = [{c: r.get(c) for c in cols} for r in rows]      # every row carries every column
         obj = {"title": name, "description": desc, "generated": stamp,
-               "snapshot_at": snapshot_at or None, "caveat": CAVEAT, "site": SITE_URL,
+               "snapshot_at": snapshot_at or None, "site": SITE_URL,
                "n": len(rows), "columns": cols, "rows": rows}
         (out / f"aa-{name}.json").write_text(json.dumps(obj, ensure_ascii=False, indent=None, default=str))
         pd.DataFrame([{c: _csv_cell(r.get(c)) for c in cols} for r in rows], columns=cols) \
@@ -937,7 +934,6 @@ def build(d, e, live, out, snapshot_at):
            f"show it: every framework on the map (a country and a hazard), its versions, pre-arranged funding and "
            f"co-financing, activations and the money they released, and the people reached or targeted{learn_also}. "
            f"Maintained by the data science team of OCHA's Centre for Humanitarian Data. {stamp_line}\n",
-           f"**Caveat.** {CAVEAT}\n",
            f"{open_now}, with no password. The site's other pages are not public yet: at "
            f"their addresses a \"Coming soon\" page links to the development version of the site, behind a "
            f"password. These files carry the data of the open pages, and only theirs (today: {theirs}); the "
@@ -1152,7 +1148,7 @@ def _head(title, snapshot_at, stamp, html_page=None):
     files here, so the link needs no password)."""
     s = f"Data snapshot {snapshot_at} UTC · generated {stamp}" if snapshot_at else f"Generated {stamp}"
     link = f" · HTML page: {SITE_URL}{'' if html_page == MAP else html_page}" if html_page else ""
-    return (f"# {title}\n\n> {CAVEAT}\n>\n> {s} · index: {SITE_URL}llms.txt{link}\n\n")
+    return (f"# {title}\n\n> {s} · index: {SITE_URL}llms.txt{link}\n\n")
 
 
 def _map_md(om, fw_rows, a_rows, snapshot_at, stamp):
@@ -1543,7 +1539,7 @@ def _map_data(om, snapshot_at, stamp):
                           "version and activation, the country panels, the year selector's past years and the "
                           "headline figures as the map opens. Every field is described in llms.txt, under "
                           "\"The map's data\".",
-           "generated": stamp, "snapshot_at": snapshot_at or None, "caveat": CAVEAT, "site": SITE_URL,
+           "generated": stamp, "snapshot_at": snapshot_at or None, "site": SITE_URL,
            "dictionary": SITE_URL + "llms.txt", "year": om["year"],
            "headline": om["tiles"], "headline_non_framework": om.get("adhoc"), "countries": countries}
     return json.dumps(_clean(obj), ensure_ascii=False, default=str, allow_nan=False)
@@ -1684,7 +1680,7 @@ def _doc_reads(e, out, snapshot_at, stamp):
                 ("This version has no published framework document yet: what follows is the OCHA data "
                  "science team's working record of the framework as it stands (its analysis, trigger "
                  "design and status), not a read of an endorsed document."))
-        head = (f"> {CAVEAT}\n>\n> {what} Framework {r.kb_framework} "
+        head = (f"> {what} Framework {r.kb_framework} "
                 f"({countries}, {r.hazard or ''}), version {r.version}."
                 + (f" Official document: {r.doc_url}" if has_doc else "")
                 + (f"\n>\n> Data snapshot {snapshot_at} UTC · generated {stamp}" if snapshot_at else f"\n>\n> Generated {stamp}")
@@ -1771,7 +1767,6 @@ def _pdf_texts(e, out):
         lang = next((t for t in grp["language"] if isinstance(t, str) and t), None)
         head = (f"{title or 'Anticipatory action framework document'}\n"
                 f"{'=' * len(title or 'Anticipatory action framework document')}\n\n"
-                f"{CAVEAT}\n\n"
                 f"Full text of the framework document, page by page, as extracted from the PDF (tables and "
                 f"figures come out flattened; the structured read is the better source for figures). "
                 f"Serves: {serves}." + (f" Language: {lang}." if lang else "")

@@ -129,7 +129,7 @@ assert set(_COL) == {b for b, _ in SECTOR_BUCKETS}, "every sector bucket needs a
 # and women, the adults darker. NA: people whose sex and age no record gives
 SEX_AGE = ["men", "boys", "girls", "women"]
 # (the four checked as neighbours in the stack: colour-vision-deficiency dE >= 19, normal vision >= 20)
-SEX_AGE_COLOR = {"men": "#1c5cab", "boys": "#5b9be8", "girls": "#45c486", "women": "#0b6b47", "na": "#c8ccd2"}
+SEX_AGE_COLOR = {"men": "#0074B7", "boys": "#009EDB", "girls": "#72BF44", "women": "#006747", "na": "#BFBFBF"}
 # the recipient groups of the partner charts, in the review's order; keys as dashboards.ORG_COLOR
 PARTNER_GROUPS = [("un", "UN"), ("nngo", "National / local NGOs"), ("ingo", "International NGOs"),
                   ("rc", "Red Cross / Red Crescent"), ("gov", "Government"), ("oth", "Other"),
@@ -443,9 +443,10 @@ def _sector_cells(d, M, ex, cy, live):
 
 # ---- small HTML helpers --------------------------------------------------------------------
 def _matrix(cells, rows):
-    """Hazard x sector table, the columns in IASC_COLS' order; a cell's shade from PAL[0] by its
+    """Hazard x sector table, the columns in IASC_COLS' order; a cell's shade of UN blue by its
     count, and the frameworks it counts in its tooltip (and its accessible name)."""
-    r0, g0, b0 = (int(PAL[0][i:i + 2], 16) for i in (1, 3, 5))
+    # UN blue: the dark figures keep 4.5:1 on its strongest shade (a darker blue would not)
+    r0, g0, b0 = (int("#009EDB"[i:i + 2], 16) for i in (1, 3, 5))
     mx = max([len(v) for v in cells.values()] or [1])
     head = "".join(f"<th class='sx' scope='col'><span>{T(c)}</span></th>" for c, _ in IASC_COLS)
     body = ""
@@ -462,7 +463,7 @@ def _matrix(cells, rows):
                 names = ", ".join(w(n) + (" " + w(hazard_word(hz)) if h == "other" else "") for n, hz in fws)
                 return f"{w(h)} · {w(c)}: {names}" if fws else f"{w(h)} · {w(c)}: {w('no framework')}"
             # dark on every shade: white never reaches 4.5:1 on this blue (WCAG 1.4.3)
-            tds += (f"<td class='mx' style='background:rgba({r0},{g0},{b0},{a:.2f});color:#1a1a1a'"
+            tds += (f"<td class='mx' style='background:rgba({r0},{g0},{b0},{a:.2f});color:#262626'"
                     f"{' tabindex=' + chr(39) + '0' + chr(39) if v else ''} {ATTRC('title', tip)}>{v or ''}</td>")
         n, m = rows[h]
         body += (f"<tr><th class='rh' scope='row'>{T(h)}<span class='muted'> {TF('({a} of {b})', a=n, b=m)}</span></th>"
@@ -472,28 +473,28 @@ def _matrix(cells, rows):
 
 
 PLAN_CSS = """
-table.mxt { border-collapse:collapse; font-size:12px; background:#fff; }
+table.mxt { border-collapse:collapse; font-size:12px; background:#FFFFFF; }
 /* the header row is as tall as the longest sector name may wrap to (two lines of ~175px, French and
    Spanish included), so no name is cut at the top of the box */
 table.mxt th.sx { vertical-align:bottom; height:182px; padding:4px 2px 0; font-weight:500; }
 table.mxt th.sx span { writing-mode:vertical-rl; transform:rotate(180deg); white-space:normal;
-  max-height:175px; display:inline-block; color:#444; line-height:1.15; text-align:left; }
+  max-height:175px; display:inline-block; color:#4D4D4D; line-height:1.15; text-align:left; }
 table.mxt th.rh { text-align:left; padding:4px 10px 4px 4px; white-space:nowrap; font-weight:600; }
-table.mxt th.rh .muted { font-weight:400; color:#666; font-size:11px; }
-table.mxt td.mx { width:44px; min-width:44px; height:30px; text-align:center; border:2px solid #fff;
+table.mxt th.rh .muted { font-weight:400; color:#737373; font-size:11px; }
+table.mxt td.mx { width:44px; min-width:44px; height:30px; text-align:center; border:2px solid #FFFFFF;
   font-weight:600; cursor:default; }
-table.mxt td.mx:focus-visible { outline:2px solid #1a1a1a; outline-offset:-2px; }
-.muted { color:#666; }
+table.mxt td.mx:focus-visible { outline:2px solid #262626; outline-offset:-2px; }
+.muted { color:#737373; }
 ul.nm { margin:4px 0 10px; padding-left:18px; font-size:12.5px; }
 ul.nm li { margin:2px 0; }
-.notyet { background:#fbfaf6; border:1px dashed #d8d2bf; border-radius:6px; padding:10px 16px; margin:18px 0; }
+.notyet { background:#FFFFFF; border:1px dashed #BFBFBF; border-radius:6px; padding:10px 16px; margin:18px 0; }
 .notyet h3 { margin:2px 0 6px; font-size:14px; } .notyet li { font-size:13px; margin:3px 0; }
 table.kpi td.num, table.kpi th.num { text-align:right; }
-.tile .tk { font-weight:600; color:#1a1a1a; display:block; margin-bottom:2px; }
+.tile .tk { font-weight:600; color:#262626; display:block; margin-bottom:2px; }
 .tile .v2 { font-size:20px; font-weight:700; margin-top:8px; }
 .tile .yrsw { display:flex; gap:10px; margin-top:6px; font-size:12px; }
 .pfbar { display:flex; flex-wrap:wrap; gap:6px 16px; align-items:center; font-size:13px; margin:4px 0 10px;
-  padding:6px 10px; background:#f5f7fa; border-radius:6px; }
+  padding:6px 10px; background:#F2F2F2; border-radius:6px; }
 .pfbar .pft { font-weight:600; }
 .cv { position:relative; height:300px; }
 """
@@ -828,7 +829,7 @@ def build_plan(page, d):
 </div>
 <details><summary style='cursor:pointer;font-size:13px'>{T("Sector mapping (labels as recorded → column)")}</summary>
 <ul class='nm'>{mapping}</ul>
-<p class='note' style='color:#666;font-size:11.5px'>{map_note}</p></details>
+<p class='note' style='color:#737373;font-size:11.5px'>{map_note}</p></details>
 
 <h2>{T("Cash")}</h2>
 <div class='grid'>
@@ -869,7 +870,7 @@ def build_plan(page, d):
  <div class='panel'><h3>{T("Released funding by final recipient, by year")}</h3>
    <div class='cv'><canvas id='pf2' style='max-height:none'></canvas></div></div>
 </div>
-<p class='note' style='color:#666;font-size:11.5px'>{TBF("Unique organisations and money per year, by kind of organisation. * {year}: to date.", year=cy)}</p>
+<p class='note' style='color:#737373;font-size:11.5px'>{TBF("Unique organisations and money per year, by kind of organisation. * {year}: to date.", year=cy)}</p>
 <details class='note' style='font-size:12px;margin:2px 0 10px'><summary style='cursor:pointer'>{T("How the partner figures are counted")}</summary>{par_how}</details>
 
 <h2>{T("AA in the humanitarian plans")}</h2>
@@ -877,7 +878,7 @@ def build_plan(page, d):
 <div class='scroll' style='max-height:none'><table class='data kpi'><thead><tr><th>{T("year")}</th><th>{T("source")}</th>
 <th class='num'>{T("GHO plans")}</th><th class='num'>{T("exposed to shocks AA can address")}</th><th class='num'>{T("AA feasible")}</th>
 <th class='num'>{T("AA pre-arranged")}</th><th class='num'>{T("AA framework")}</th></tr></thead><tbody>{kpi_rows}</tbody></table></div>
-<p class='note' style='color:#666;font-size:11.5px'>{gho_how}</p>
+<p class='note' style='color:#737373;font-size:11.5px'>{gho_how}</p>
 
 <div class='notyet'><h3>{T("Not yet measured")}</h3><ul>
  <li>{TB("<b>National ownership score</b> — a design decision for the team (which elements, which weights); the government roles in the partner lists are one possible input.")}</li>
@@ -967,7 +968,7 @@ function drawPartners(){
 function drawPlan(){   // again on a language switch: the labels are translated as drawn
   if(D.cashHz.length) mkChart('pl3','bar',D.cashHz.map(r=>tr8(r.hz)+pc(r.share)),[
     {label:'cash and vouchers',data:D.cashHz.map(r=>r.cash),backgroundColor:PAL[2]},
-    {label:'other modalities',data:D.cashHz.map(r=>r.other),backgroundColor:'#c8ccd2'}],
+    {label:'other modalities',data:D.cashHz.map(r=>r.other),backgroundColor:'#BFBFBF'}],
     {stacked:true,totals:true,allLabels:true,extra:{indexAxis:'y'}});
   drawPeople(); drawPartners();
 }
