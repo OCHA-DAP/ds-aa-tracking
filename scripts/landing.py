@@ -3281,7 +3281,7 @@ function toPx(lon, lat){ const [x,y]=worldProj(lon,lat), k=kpx(); return [x*k, y
 const WP = {};   // iso -> {el, w: Float64Array (world coords), n: ring lengths}
 function buildWorld(){
   let html = '';
-  for(const [iso, c] of Object.entries(WORLD)) html += `<path class='cty${c.on?' on':''}${c.x?' xa':''}' data-iso='${iso}' data-name='${esc(c.n)}' d='${ringsD(c.r, worldProj)}'/>`;
+  for(const [iso, c] of Object.entries(WORLD)) html += `<path class='cty${c.on?' on':''}${c.x?' xa':''}' data-iso='${iso}' d='${ringsD(c.r, worldProj)}'/>`;
   world.innerHTML = html;
   document.getElementById('wlines').innerHTML = linesHTML();
   for(const [iso, c] of Object.entries(WORLD)){
@@ -3383,7 +3383,7 @@ function drawAdmin(iso, fade){
   if(!g) return;
   const c = L[iso];
   let html = '';
-  (g.nb||[]).forEach(n => html += `<path class='nb' data-n='${esc(tr8(L[n.iso]?.name || WORLD[n.iso]?.n || n.iso))}' d='${ringsD(n.r)}'/>`);
+  (g.nb||[]).forEach(n => html += `<path class='nb' d='${ringsD(n.r)}'/>`);   // a neighbour: no name on hover (D263)
   if(g.adm0.length) html += `<path class='a0' d='${ringsD(g.adm0)}'/>`;
   g.adm1.forEach(a => html += `<path class='a1' data-n='${esc(a.n)}' d='${ringsD(a.r)}'/>`);
 
@@ -4075,9 +4075,9 @@ function showTip(ev, txt){ const box = mapbox.getBoundingClientRect(); tip.textC
   tip.style.left = (ev.clientX-box.left)+'px'; tip.style.top = (ev.clientY-box.top)+'px'; }
 svg.addEventListener('mousemove', ev => {
   const t = ev.target; let txt = null;
-  if(t.classList.contains('cty') && !state.iso){ const c = L[t.dataset.iso], nv = c ? vis(c).length : 0; txt = nv ? `${tr8(c.name)} · ${nounCount(vis(c))}` : tr8(t.dataset.name); }
+  if(t.classList.contains('cty') && !state.iso){ const c = L[t.dataset.iso], nv = c ? vis(c).length : 0; if(nv) txt = `${tr8(c.name)} · ${nounCount(vis(c))}`; }   // a country with nothing shown has no name on hover (D263)
   else if(t.classList.contains('sc')) txt = `${t.dataset.n} · ${t.dataset.hz}`;
-  else if(t.classList.contains('a1') || t.classList.contains('nb')) txt = t.dataset.n;   // area names as recorded; neighbours translated
+  else if(t.classList.contains('a1')) txt = t.dataset.n;   // area names as recorded
   if(txt) showTip(ev, txt); else tip.hidden = true;
 });
 svg.addEventListener('mouseleave', ()=> tip.hidden = true);
