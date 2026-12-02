@@ -53,33 +53,66 @@ SNAPSHOT_AT = (json.loads(_MANIFEST.read_text()).get("snapshot_at", "")[:16].rep
                if _MANIFEST.exists() else "")
 DATA_STAMP = (f"data snapshot {SNAPSHOT_AT} UTC" if SNAPSHOT_AT else "live dev DB")
 
-CSS = """
-:root { --accent:#007ce0; --muted:#666; }
+# OCHA's brand (D262): the colours are the steps of OCHA's palette (brand.unocha.org, Colours; the
+# design system's tokens), named once here and used by every page; the type is Roboto, with Roboto
+# Condensed where space is tight (key figures, the map's labels), both served by the site itself
+# (site_src/*.woff2: no request leaves for a font service). Blue as text on white is --blue-text
+# (#0077B8) or darker: the primary #009EDB is for fills and rules, it fails contrast as text.
+BRAND_TOKENS = """
+:root { --un-blue:#009EDB; --blue-text:#0077B8; --blue-strong:#005392; --blue-dark:#004987; --blue-darkest:#002E6E;
+        --blue-mid:#0074B7; --blue-light:#64BDEA; --blue-lighter:#C5DFEF; --blue-lightest:#E3EDF6;
+        --ink:#262626; --text:#4D4D4D; --muted:#737373; --grey-border:#BFBFBF; --line:#E6E6E6; --surface:#F2F2F2;
+        --red:#ED1847; --red-text:#EB0045; --orange:#F58220; --orange-text:#CF3F0B; --yellow:#FFC800;
+        --green:#72BF44; --green-text:#27833A; --purple:#A05FB4; --purple-text:#733D96;
+        --accent:#0077B8; --font:"Roboto",Arial,sans-serif; --font-cond:"Roboto Condensed","Roboto",Arial,sans-serif; }
+"""
+
+
+def font_css(prefix=""):
+    """The site's own copies of Roboto and Roboto Condensed (variable weight, Latin: every letter
+    of English, French and Spanish); `prefix` is the way to them from the page's folder."""
+    face = ("@font-face {{ font-family:'{fam}'; font-style:{style}; font-weight:100 900; font-display:swap; "
+            "src:url({prefix}{file}) format('woff2'); }}\n")
+    return "".join(face.format(fam=fam, style=style, file=file, prefix=prefix) for fam, style, file in (
+        ("Roboto", "normal", "roboto.woff2"), ("Roboto", "italic", "roboto-italic.woff2"),
+        ("Roboto Condensed", "normal", "roboto-condensed.woff2")))
+
+
+CSS = BRAND_TOKENS + """
 * { box-sizing:border-box; }
-body { font-family:-apple-system,'Segoe UI',Roboto,sans-serif; margin:0; color:#1a1a1a;
-       background:#fafafa; }
-header { background:#1f2a44; color:#fff; padding:12px 28px; display:flex; align-items:center; flex-wrap:wrap; gap:4px 0; }
-header a { color:#9ec5f0; text-decoration:none; margin-right:18px; }
-header .t { font-weight:700; font-size:17px; margin-right:26px; }
-header nav.pub a { color:#fff; font-weight:600; font-size:14px; padding:4px 0; border-bottom:2px solid transparent; }
-header nav.pub a:hover, header nav.pub a[aria-current=page] { border-bottom-color:#9ec5f0; }
-header a:focus-visible, header button:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+body { font-family:var(--font); margin:0; color:var(--text); background:#fff; }
+h1, h2, h3, h4 { color:var(--ink); }
+a { color:var(--blue-strong); } a:hover { color:var(--blue-darkest); }
+/* the header of OCHA's web apps (the design system's app kit): a white bar under a rule of UN blue,
+   the OCHA logo, a divider, the site's name, then the tabs */
+header { background:#fff; color:var(--ink); border-top:8px solid var(--un-blue); border-bottom:1px solid var(--line);
+         padding:10px 28px; display:flex; align-items:center; flex-wrap:wrap; gap:6px 0; }
+header a { color:var(--blue-text); text-decoration:none; margin-right:18px; }
+header .logo { margin-right:16px; line-height:0; } header .logo img { height:38px; width:auto; display:block; }
+header .t { font-weight:500; font-size:18px; margin-right:26px; }
+header .logo + .t { border-left:1px solid var(--line); padding-left:16px; }
+header .t a { color:var(--ink); margin-right:0; }
+header nav.pub a { display:inline-block; color:var(--text); font-weight:700; font-size:14.5px; padding:6px 0 4px; border-bottom:3px solid transparent; }
+header nav.pub a:hover { color:var(--blue-dark); }
+header nav.pub a[aria-current=page] { color:var(--blue-text); border-bottom-color:var(--un-blue); }
+header a:focus-visible, header button:focus-visible { outline:3px solid var(--blue-light); outline-offset:2px; }
 /* a keyboard's first stop: past the header to the page (WCAG 2.4.1) */
-.skip { position:absolute; left:-9999px; top:0; z-index:100; background:#fff; color:#1f2a44; padding:6px 12px;
-        border-radius:4px; font-weight:600; text-decoration:none; }
-.skip:focus { left:8px; top:8px; outline:2px solid #1f2a44; }
-.foot { max-width:1500px; margin:8px auto 18px; padding:0 28px; font-size:12px; color:#64748b; } .foot a { color:#475569; }
+.skip { position:absolute; left:-9999px; top:0; z-index:100; background:var(--blue-dark); color:#fff; padding:6px 12px;
+        border-radius:0 0 4px 0; font-weight:600; text-decoration:none; }
+.skip:focus { left:0; top:0; outline:3px solid var(--blue-light); }
+.foot { max-width:1500px; margin:8px auto 18px; padding:0 28px; font-size:12px; color:var(--muted); } .foot a { color:var(--text); }
 main:focus { outline:none; }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior:auto !important; } }
-header nav.pub a.sub { color:#9ec5f0; font-weight:400; font-size:12px; margin-left:-10px; white-space:nowrap; }
-header.adm { background:#3b2338; }
+header nav.pub a.sub { color:var(--blue-text); font-weight:400; font-size:12.5px; margin-left:-10px; white-space:nowrap; border-bottom-width:2px; }
+/* the admin site keeps a header of its own colour, so nobody takes it for the public site */
+header.adm { background:#3b2338; color:#fff; border-top:0; border-bottom:0; padding:12px 28px; }
+header.adm a { color:#d9c7d6; } header.adm .t a, header.adm nav.pub a { color:#fff; }
+header.adm nav.pub a { border-bottom-width:2px; } header.adm nav.pub a:hover, header.adm nav.pub a[aria-current=page] { color:#fff; border-bottom-color:#d9c7d6; }
 header.adm .tag { background:#f0b429; color:#3b2338; font-size:10.5px; font-weight:700; letter-spacing:.06em; padding:1px 7px; border-radius:9px; margin-right:18px; }
 header .tosite { margin-left:auto; margin-right:0; font-size:13px; }
-.devbanner { background:#fff3cd; color:#5c4400; border-bottom:1px solid #e6cf85; padding:7px 28px; font-size:13px; line-height:1.4; text-align:center; }
-.devbanner a { color:#5c4400; text-decoration:underline; }
-/* the development site: its own teal strip above the disclaimer, which keeps the public site's
-   yellow (owner, 2026-11-02: "keep the disclaimer banner the same colour in dev, but have the
-   dev-specific banner be separate and be a different colour") */
+.devbanner { background:#FAF0BB; color:var(--ink); border-bottom:1px solid #FFC800; padding:7px 28px; font-size:13px; line-height:1.4; text-align:center; }
+.devbanner a { color:var(--ink); text-decoration:underline; }
+/* the development version's own strip: its own colour, so it is never taken for a note about the figures */
 .devbanner.devver { background:#d5efea; color:#0b3b35; border-bottom-color:#7fc3b7; }
 .devbanner.devver a { color:#0b3b35; }
 /* the open site's "Coming soon" page: a page-like outline, blurred, under a card. The outline is
@@ -88,45 +121,47 @@ header .tosite { margin-left:auto; margin-right:0; font-size:13px; }
 .soon-bg { position:absolute; inset:0; display:grid; grid-template-columns:repeat(4,1fr);
            grid-template-rows:96px 230px 150px 1fr; gap:16px; padding:4px 0; filter:blur(7px);
            opacity:.6; pointer-events:none; }
-.soon-bg i { display:block; border-radius:6px; background:#dde4ee; }
-.soon-bg i.c { grid-column:span 3; background:#cfe0f3; } .soon-bg i.s { background:#e7ecf3; }
-.soon-bg i.h { grid-column:span 2; background:#e2e8f1; } .soon-bg i.w { grid-column:span 4; background:#e9eef5; }
-.soon-card { position:relative; max-width:460px; margin:110px auto 0; background:#fff; border:1px solid #d6dde8;
-             border-radius:10px; padding:26px 30px 22px; text-align:center; box-shadow:0 8px 28px rgba(31,42,68,.14); }
-.soon-card h2 { margin:0 0 8px; font-size:24px; color:#1f2a44; }
-.soon-card p { margin:8px 0; font-size:15px; color:#334155; }
-.soon-card a { font-weight:600; color:#0b5cad; }
-.soon-card .pw { color:#64748b; font-size:13px; }
+.soon-bg i { display:block; border-radius:6px; background:#E6E6E6; }
+.soon-bg i.c { grid-column:span 3; background:#C5DFEF; } .soon-bg i.s { background:#F2F2F2; }
+.soon-bg i.h { grid-column:span 2; background:#E3EDF6; } .soon-bg i.w { grid-column:span 4; background:#F2F2F2; }
+.soon-card { position:relative; max-width:460px; margin:110px auto 0; background:#fff; border:1px solid var(--line);
+             border-radius:10px; padding:26px 30px 22px; text-align:center; }
+.soon-card h2 { margin:0 0 8px; font-size:24px; color:var(--blue-dark); }
+.soon-card p { margin:8px 0; font-size:15px; color:var(--text); }
+.soon-card a { font-weight:600; color:var(--blue-text); }
+.soon-card .pw { color:var(--muted); font-size:13px; }
 @media (max-width:759px){ .soon-bg { grid-template-columns:repeat(2,1fr); } .soon-bg i.c, .soon-bg i.w { grid-column:span 2; }
   .soon-card { margin-top:60px; padding:22px 18px; } }
 ul.adm-list { list-style:none; padding:0; margin:6px 0 0; columns:2 320px; }
 ul.adm-list li { margin:4px 0; font-size:13.5px; break-inside:avoid; } ul.adm-list .d { color:var(--muted); font-size:12px; }
-@media (max-width:759px){ header { padding:10px 16px; } header .t { margin-right:14px; } header nav.pub a { margin-right:12px; } }
+@media (max-width:759px){ header { padding:8px 16px; } header .logo { margin-right:10px; } header .logo img { height:30px; }
+  header .logo + .t { padding-left:10px; } header .t { margin-right:14px; font-size:16px; } header nav.pub a { margin-right:12px; } }
 main { max-width:1500px; margin:0 auto; padding:22px 28px 80px; }
-h1 { font-size:24px; } h2 { font-size:19px; margin-top:34px; }
+h1 { font-size:24px; font-weight:500; color:var(--blue-dark); } h2 { font-size:19px; margin-top:34px; }
 p.meta { color:var(--muted); font-size:13px; }
 table.data { border-collapse:collapse; font-size:12.5px; background:#fff; width:100%; }
-table.data th { background:#eef3f8; text-align:left; padding:5px 8px; position:sticky;
-                top:0; border-bottom:2px solid #cbd6e2; }
-table.data td { padding:4px 8px; border-bottom:1px solid #eee; vertical-align:top;
+table.data th { background:var(--surface); text-align:left; padding:5px 8px; position:sticky;
+                top:0; border-bottom:2px solid var(--grey-border); color:var(--ink); }
+table.data td { padding:4px 8px; border-bottom:1px solid var(--line); vertical-align:top;
                 max-width:420px; overflow-wrap:break-word; }
-table.data tr:hover td { background:#f2f7fc; }
-.scroll { overflow-x:auto; max-height:75vh; overflow-y:auto; border:1px solid #ddd; }
+table.data tr:hover td { background:var(--blue-lightest); }
+.scroll { overflow-x:auto; max-height:75vh; overflow-y:auto; border:1px solid var(--line); }
 .xscroll { overflow-x:auto; }   /* a wide table scrolls inside its box, never the page */
-input.filter { padding:6px 10px; width:340px; margin:10px 0; border:1px solid #bbb;
-               border-radius:4px; font-size:13px; }
-button.dl, a.dl { padding:6px 12px; border:1px solid #2a78d6; color:#1d5aa8; background:#fff;
-            border-radius:4px; font-size:12.5px; cursor:pointer; white-space:nowrap; }
+input.filter { padding:6px 10px; width:340px; margin:10px 0; border:1px solid var(--grey-border);
+               border-radius:7px; font-size:13px; font-family:inherit; }
+button.dl, a.dl { padding:6px 12px; border:1px solid var(--grey-border); color:var(--blue-text); background:#fff;
+            border-radius:7px; font-size:12.5px; font-family:inherit; cursor:pointer; white-space:nowrap; }
 a.dl { display:inline-block; text-decoration:none; line-height:normal; }
-button.dl:hover, a.dl:hover { background:#eef4fc; }
-.card { background:#fff; border:1px solid #e0e0e0; border-radius:6px; padding:16px 20px;
+button.dl:hover, a.dl:hover { color:var(--blue-dark); border-color:var(--un-blue); }
+.card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px 20px;
         margin:14px 0; }
 .badge { display:inline-block; padding:1px 8px; border-radius:10px; font-size:11.5px;
          font-weight:600; margin-right:6px; }
-.b-new { background:#e3f1e6; color:#1c6b31; }
-.b-mirror { background:#fdf1dc; color:#8a5c0a; } .b-warn { background:#fde3e3; color:#a11; }
-code { background:#f0f0f0; padding:1px 5px; border-radius:3px; font-size:12px; }
+.b-new { background:#E6EFD0; color:#006747; }
+.b-mirror { background:#FAF0BB; color:#815017; } .b-warn { background:#F7DFDF; color:#A71F36; }
+code { background:var(--surface); color:var(--text); padding:1px 5px; border-radius:3px; font-size:12px; }
 ul.tight li { margin:3px 0; }
+button, input, select, textarea { font-family:inherit; }
 """ + i18n.LANG_CSS
 
 FILTER_JS = """
@@ -177,6 +212,8 @@ PUBLIC_TABS = ("index.html", "pillar-model.html", "pillar-history.html", "pillar
 # they are ready to be tabs (user, 2026-10-19)
 UNLISTED_TABS = ("climate-adaptation.html", "climate-coding-accuracy.html")
 ROOT_ASSETS = ("chart.umd.js", "sankey.js")           # the public pages load these; admin pages through ../
+# the brand's files (D262): the type and the OCHA logo of the header, beside the pages of both sites
+BRAND_ASSETS = ("roboto.woff2", "roboto-italic.woff2", "roboto-condensed.woff2", "ocha-logo.svg")
 ADMIN_ASSETS = ("pdf.min.js", "pdf.worker.min.js")    # data entry only
 ADMIN_DIR = "admin"
 # the development site: every public page, behind the site password, under dev/ (owner,
@@ -237,13 +274,16 @@ document.addEventListener('click', function(e){
 # the open pages' pointer to the open layer, in their visible text (scripts/llm_layer.py)
 LLMS_LINE = "Data for programs and AI assistants, no password: <a href='llms.txt'>llms.txt</a>"
 
-_BANNER_TEXT = TB("<b>OCHA internal product under development</b>, subject to change without warning. "
-                  "The figures may be incorrect and should not be used. Questions and corrections: "
-                  "<a href='mailto:ocha-datascience@un.org'>ocha-datascience@un.org</a>.")
-BANNER = "<div class='devbanner' role='note'>" + _BANNER_TEXT + "</div>"
+# No disclaimer strip on the public pages (D262; it read "OCHA internal product under development
+# ... The figures may be incorrect and should not be used", which a live OCHA site cannot carry).
+# The admin site keeps its note; the development site keeps its own strip.
+BANNER = ""
+ADMIN_BANNER = ("<div class='devbanner' role='note'><b>OCHA internal product under development</b>, subject to change "
+                "without warning. The figures may be incorrect and should not be used. Questions and corrections: "
+                "<a href='mailto:ocha-datascience@un.org'>ocha-datascience@un.org</a>.</div>")
 DEV_BANNER = ("<div class='devbanner devver' role='note'>"
               + TB("<b>Development version</b>, behind a password: every page, including those not public "
-                   "yet. <a href='../index.html'>Public version</a>.") + "</div>" + BANNER)
+                   "yet. <a href='../index.html'>Public version</a>.") + "</div>")
 
 # public nav: the map, then the building blocks of AA (model · plan · financing), learning and
 # media. Donor shares left the public site on 2026-10-15 (the Financing page's money flows,
@@ -251,7 +291,8 @@ DEV_BANNER = ("<div class='devbanner devver' role='note'>"
 # (French and Spanish: the toggle at the right, site_i18n; the choice is kept per browser)
 NAV = f"""
 <header>
-  <span class="t"><a href="index.html" style="color:#fff;text-decoration:none">{T("Anticipatory action")}</a></span>
+  <a class="logo" href="https://www.unocha.org/"><img src="ocha-logo.svg" alt="OCHA" width="158" height="38"></a>
+  <span class="t"><a href="index.html">{T("Anticipatory action")}</a></span>
   <nav class="pub">
    <a href="index.html">{T("Map")}</a>
    <a href="pillar-model.html">{T("Model")}</a><a class="sub" href="pillar-history.html" {ATTR("title", "simulated and real activations of the current triggers")}>{T("historical activations")}</a>
@@ -267,7 +308,7 @@ NAV = f"""
 # admin nav: the few pages used every day; index.html (the admin home) lists all of them
 NAV_ADMIN = """
 <header class="adm">
-  <span class="t"><a href="index.html" style="color:#fff;text-decoration:none">AA tracking</a></span><span class="tag">ADMIN</span>
+  <span class="t"><a href="index.html">AA tracking</a></span><span class="tag">ADMIN</span>
   <nav class="pub">
    <a href="index.html">All pages</a>
    <a href="admin.html">Data admin</a>
@@ -364,7 +405,7 @@ def public_pages():
     return {n for n in _PAGES if n in PUBLIC_TABS or n in on_map}
 
 
-def _render(name, title, body, nav, meta, public=False, banner=BANNER, policy=True, head=""):
+def _render(name, title, body, nav, meta, public=False, banner=ADMIN_BANNER, policy=True, head=""):
     """A page. A public page follows the language toggle (site_i18n): its head applies the
     stored language and carries the translations its scripts need; the admin site stays
     English (its pages carry no toggle and ignore the stored choice). policy=False: no
@@ -384,8 +425,11 @@ def _render(name, title, body, nav, meta, public=False, banner=BANNER, policy=Tr
     skip = T("Skip to content") if public else "Skip to content"
     # the accessibility statement, from the foot of every public page (owner, 2026-10-29)
     # and the privacy note (D197: what the open site counts), beside it
+    # and the credit OCHA's Humanitarian Icons ask for (CC BY 4.0; D262)
     foot = (f"<footer class='foot'><a href='accessibility.html'>{T('Accessibility')}</a> · "
-            f"<a href='privacy.html'>{T('Privacy')}</a></footer>") if public else ""
+            f"<a href='privacy.html'>{T('Privacy')}</a> · "
+            + TB("Icons: <a href='https://github.com/UN-OCHA/humanitarian-icons-2026-BDU'>OCHA Humanitarian Icons</a>, CC BY 4.0")
+            + "</footer>") if public else ""
     # the page's definition box: at the top, or where the page puts its placeholder (the Map:
     # beside What's new)
     pb = policy_box(name) if policy else ""
@@ -401,7 +445,7 @@ def _render(name, title, body, nav, meta, public=False, banner=BANNER, policy=Tr
         raise SystemExit(f"FATAL: {name}: a <style> the head hoist did not take")
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">{head}
-<title>{html.escape(title)}</title><style>{CSS}{POLICY_CSS}</style>{"".join(styles)}
+<title>{html.escape(title)}</title><style>{font_css("" if public else "../" + DEV_DIR + "/")}{CSS}{POLICY_CSS}</style>{"".join(styles)}
 <script>{lang_js}{FILTER_JS}</script></head><body>
 <a class="skip" href="#main">{skip}</a>
 {banner}{nav}<main id="main" tabindex="-1"><h1>{h1}</h1>
@@ -816,7 +860,7 @@ def write_site():
                          + "\n".join(lines[:60]) + (f"\n  … and {len(lines) - 60} more" if len(lines) > 60 else ""))
     _report_cleaned(cleaned)
     src = Path(__file__).parents[1] / "site_src"
-    for asset in ROOT_ASSETS:       # the open map loads sankey.js; the development site loads both
+    for asset in ROOT_ASSETS + BRAND_ASSETS:   # the open map loads sankey.js; the development site loads both
         shutil.copy(src / asset, OUT / asset)
         shutil.copy(src / asset, dev_dir / asset)
     for asset in ADMIN_ASSETS:

@@ -82,7 +82,8 @@ COUNTRY = {
            "GIN": "Guinée", "CAF": "République centrafricaine", "TGO": "Togo", "BEN": "Bénin",
            "CIV": "Côte d’Ivoire", "PER": "Pérou", "ECU": "Équateur", "BOL": "Bolivie", "DOM": "République dominicaine",
            "VNM": "Viet Nam", "KHM": "Cambodge", "THA": "Thaïlande", "BTN": "Bhoutan", "TJK": "Tadjikistan",
-           "KGZ": "Kirghizistan", "EGY": "Égypte", "MAR": "Maroc", "LBY": "Libye", "PSE": "Palestine",
+           "KGZ": "Kirghizistan", "EGY": "Égypte", "MAR": "Maroc", "LBY": "Libye", "PSE": "État de Palestine",
+           "ESH": "Sahara occidental", "xJK": "Jammu-et-Cachemire",
            "UKR": "Ukraine"},
     "es": {"AFG": "Afganistán", "BFA": "Burkina Faso", "BGD": "Bangladés", "COD": "RD del Congo",
            "CMR": "Camerún", "COL": "Colombia", "CUB": "Cuba", "DJI": "Yibuti",
@@ -102,7 +103,8 @@ COUNTRY = {
            "GIN": "Guinea", "CAF": "República Centroafricana", "TGO": "Togo", "BEN": "Benín",
            "CIV": "Côte d’Ivoire", "PER": "Perú", "ECU": "Ecuador", "BOL": "Bolivia", "DOM": "República Dominicana",
            "VNM": "Viet Nam", "KHM": "Camboya", "THA": "Tailandia", "BTN": "Bután", "TJK": "Tayikistán",
-           "KGZ": "Kirguistán", "EGY": "Egipto", "MAR": "Marruecos", "LBY": "Libia", "PSE": "Palestina",
+           "KGZ": "Kirguistán", "EGY": "Egipto", "MAR": "Marruecos", "LBY": "Libia", "PSE": "Estado de Palestina",
+           "ESH": "Sáhara Occidental", "xJK": "Jammu y Cachemira",
            "UKR": "Ucrania"},
 }
 
@@ -343,12 +345,12 @@ LANG_CSS = """
 .lv-fr,.lv-es{display:none}
 html[data-lang="fr"] .lv-fr,html[data-lang="es"] .lv-es{display:inline}
 html[data-lang="fr"] .lv-en,html[data-lang="es"] .lv-en{display:none}
-.aa-lang{display:inline-flex;align-items:center;gap:0;border:1px solid rgba(255,255,255,.55);
-  border-radius:6px;overflow:hidden;flex:0 0 auto;vertical-align:middle;margin-left:auto}
-.aa-lang button{border:none;background:transparent;color:#fff;font-size:12px;font-weight:700;
-  padding:4px 9px;cursor:pointer;line-height:1;opacity:.75}
-.aa-lang button:hover{opacity:1}
-.aa-lang button.on{background:#fff;color:#1f2a44;opacity:1}
+.aa-lang{display:inline-flex;align-items:center;gap:0;border:1px solid #BFBFBF;
+  border-radius:7px;overflow:hidden;flex:0 0 auto;vertical-align:middle;margin-left:auto}
+.aa-lang button{border:none;background:transparent;color:#4D4D4D;font-size:12px;font-weight:700;
+  padding:5px 9px;cursor:pointer;line-height:1}
+.aa-lang button:hover{color:#004987}
+.aa-lang button.on{background:#0077B8;color:#FFFFFF}
 """
 
 # each button names its language in that language (lang=, aria-label: "EN" alone reads as letters)

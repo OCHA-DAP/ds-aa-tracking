@@ -22,6 +22,11 @@ dash-funding.html
 media.html
 climate-adaptation.html
 climate-coding-accuracy.html
+# the brand's files, loaded by every page (D262)
+roboto.woff2
+roboto-italic.woff2
+roboto-condensed.woff2
+ocha-logo.svg
 # the open layer, read by programs (llms.txt describes every file)
 llms.txt
 robots.txt

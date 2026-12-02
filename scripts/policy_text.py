@@ -120,15 +120,16 @@ def policy_box(page_name):
             f"<div class='policy-b'>{TB(body)}</div></section>")
 
 
+# set apart by a light background alone: no border and no bar down the left (D262; OCHA's design
+# system dropped the left accent bar from its boxes)
 POLICY_CSS = """
-.policy { background:#f3f7fb; border:1px solid #d5e3f0; border-left:4px solid #1f69b3; border-radius:8px;
-          padding:12px 16px; margin:4px 0 14px; max-width:980px; }
-.policy-h { font-weight:700; font-size:15px; line-height:1.3; color:#0f2540; margin:0 0 4px; }
-.policy-b { font-size:13.5px; line-height:1.55; color:#23364d; }
-.policy-b a { color:#1f69b3; }
-.policy-q { margin:2px 0 8px; padding:0 0 0 12px; border-left:3px solid #b9cfe6; font-style:italic; color:#23364d; }
-.policy-q cite { display:block; font-style:normal; font-size:12.5px; color:#3d5168; margin-top:3px; }
+.policy { background:#F2F2F2; border:0; border-radius:10px; padding:14px 18px; margin:4px 0 14px; max-width:980px; }
+.policy-h { font-weight:700; font-size:15px; line-height:1.3; color:#004987; margin:0 0 4px; }
+.policy-b { font-size:13.5px; line-height:1.55; color:#262626; }
+.policy-b a { color:#005392; }
+.policy-q { margin:2px 0 8px; padding:0 0 0 14px; font-style:italic; color:#262626; }
+.policy-q cite { display:block; font-style:normal; font-size:12.5px; color:#4D4D4D; margin-top:3px; }
 .policy-p { margin:0; }
-.policy-draft { font-weight:500; font-size:10.5px; text-transform:uppercase; letter-spacing:.04em; color:#8a5c0a;
-                background:#fff4d6; border-radius:4px; padding:1px 6px; margin-left:8px; vertical-align:2px; }
+.policy-draft { font-weight:500; font-size:10.5px; text-transform:uppercase; letter-spacing:.04em; color:#815017;
+                background:#FAF0BB; border-radius:4px; padding:1px 6px; margin-left:8px; vertical-align:2px; }
 """

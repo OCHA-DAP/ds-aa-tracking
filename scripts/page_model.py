@@ -741,10 +741,10 @@ def build_model(page, d):
 
     panels = f"""
 <style>
-td.small, .small {{ font-size:11.5px; }} .muted {{ color:#666; }} .nw {{ white-space:nowrap; }}
-details.map {{ margin-top:8px; font-size:12px; }} details.map summary {{ cursor:pointer; color:#1d5aa8; }}
+td.small, .small {{ font-size:11.5px; }} .muted {{ color:#737373; }} .nw {{ white-space:nowrap; }}
+details.map {{ margin-top:8px; font-size:12px; }} details.map summary {{ cursor:pointer; color:#005392; }}
 details.map table.data {{ margin:6px 0; }}
-p.note2 {{ font-size:12px; color:#555; margin:6px 0; }}
+p.note2 {{ font-size:12px; color:#4D4D4D; margin:6px 0; }}
 {FWM_CSS}
 {TL_CSS}
 </style>
@@ -833,9 +833,9 @@ def _timeline_html(fws, panels, notes):
 # the stage colours (validated categorical set) and the Map's status chips (landing.py .badge:
 # green active, two-tone blue being updated, amber in development). The site has no dark theme.
 TL_CSS = """
-.tlx { --s-ready:#2a78d6; --s-action:#eb6834; --s-obs:#1baf7a; --tl-season:#e6eef6; --tl-season-ink:#3d5a78;
-       --tl-ink:#1a1a1a; --tl-muted:#666; --tl-faint:#8a929d; --tl-line:#e0e0e0; --tl-grid:#eef1f3; }
-.tl-legend { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:12.5px; color:#555; margin:8px 0 4px; }
+.tlx { --s-ready:#0074B7; --s-action:#F58220; --s-obs:#72BF44; --tl-season:#E3EDF6; --tl-season-ink:#004987;
+       --tl-ink:#262626; --tl-muted:#737373; --tl-faint:#999999; --tl-line:#E6E6E6; --tl-grid:#F2F2F2; }
+.tl-legend { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:12.5px; color:#4D4D4D; margin:8px 0 4px; }
 .tl-legend > span { display:inline-flex; align-items:center; gap:6px; }
 .tl-sw { width:18px; height:10px; border-radius:2px; display:inline-block; }
 .tl-sw.tl-ev { width:2px; height:14px; background:var(--tl-ink); border-radius:0; }
@@ -849,25 +849,25 @@ TL_CSS = """
 .tl-tog::before { content:''; width:7px; height:7px; border-right:2px solid currentColor; border-bottom:2px solid currentColor;
                   transform:translateY(-2px) rotate(45deg); }
 .tl-tog[aria-expanded="false"]::before { transform:rotate(-45deg); }
-.tl-tog:hover { color:#1d5aa8; }
+.tl-tog:hover { color:#005392; }
 .tl-tog:focus-visible { outline:2px solid var(--s-ready); outline-offset:2px; border-radius:3px; }
 .tl-panel.shut .tl-clock, .tl-panel.shut .tl-seg { display:none; }   /* they belong to the closed chart */
 .tl-clock { font-size:12px; color:var(--tl-muted); }
-.tl-seg { display:inline-flex; border:1px solid #c9d3de; border-radius:6px; overflow:hidden; background:#fff; }
+.tl-seg { display:inline-flex; border:1px solid #C5DFEF; border-radius:6px; overflow:hidden; background:#FFFFFF; }
 .tl-seg button { font:inherit; font-size:12.5px; border:0; background:transparent; color:var(--tl-ink);
                  padding:4px 10px; cursor:pointer; }
-.tl-seg button[aria-pressed="true"] { background:#1f2a44; color:#fff; font-weight:600; }
+.tl-seg button[aria-pressed="true"] { background:#004987; color:#FFFFFF; font-weight:600; }
 .tl-seg button:focus-visible { outline:2px solid var(--s-ready); outline-offset:-2px; }
 .tl-x { overflow-x:auto; margin-top:6px; }
 svg.tl { display:block; width:100%; min-width:680px; max-width:1150px; height:auto; }
 svg.tl text { fill:var(--tl-ink); font-family:inherit; }
 svg.tl .muted { fill:var(--tl-muted); } svg.tl .faint { fill:var(--tl-faint); }
-svg.tl text.lab { paint-order:stroke; stroke:#fff; stroke-width:3px; stroke-linejoin:round; }   /* readable across the event line */
+svg.tl text.lab { paint-order:stroke; stroke:#FFFFFF; stroke-width:3px; stroke-linejoin:round; }   /* readable across the event line */
 svg.tl g[tabindex]:focus { outline:none; } svg.tl g[tabindex]:focus-visible rect.hit { stroke:var(--s-ready); stroke-width:1.5; }
-svg.tl .st-active rect { fill:#e2f3e6; } svg.tl .st-active text { fill:#1e7a37; }
-svg.tl .st-dev rect { fill:#fdf0d5; } svg.tl .st-dev text { fill:#9a6d0a; }
-svg.tl .st-upd rect { stroke:#9ecae1; } svg.tl .st-upd text { fill:#1a5fa0; }
-.tl-tip { position:fixed; z-index:30; pointer-events:none; max-width:340px; background:#1f2a44; color:#fff;
+svg.tl .st-active rect { fill:#E6EFD0; } svg.tl .st-active text { fill:#338C46; }
+svg.tl .st-dev rect { fill:#FAF0BB; } svg.tl .st-dev text { fill:#B16D03; }
+svg.tl .st-upd rect { stroke:#64BDEA; } svg.tl .st-upd text { fill:#0074B7; }
+.tl-tip { position:fixed; z-index:30; pointer-events:none; max-width:340px; background:#004987; color:#FFFFFF;
           font-size:12.5px; line-height:1.35; border-radius:6px; padding:8px 10px; box-shadow:0 6px 20px rgba(0,0,0,.18); }
 .tl-tip b { display:block; margin-bottom:2px; } .tl-tip .k { opacity:.7; }
 """
@@ -927,7 +927,7 @@ TL_JS = r"""
                            'aria-label': tr8('{0}: trigger windows by framework', tr8(p.title))});
     host.replaceChildren(svg);
     const gid = 'tl-upd-' + p.key, gr = mk('linearGradient', {id: gid, x1: 0, y1: 0, x2: 1, y2: 1});
-    [['0', '#dbeafe'], ['0.5', '#dbeafe'], ['0.5', '#eef4fa'], ['1', '#eef4fa']].forEach(([o, c]) => gr.appendChild(mk('stop', {offset: o, 'stop-color': c})));
+    [['0', '#E3EDF6'], ['0.5', '#E3EDF6'], ['0.5', '#E3EDF6'], ['1', '#E3EDF6']].forEach(([o, c]) => gr.appendChild(mk('stop', {offset: o, 'stop-color': c})));
     const defs = mk('defs'); defs.appendChild(gr); svg.appendChild(defs);
     // grid + axis labels (month names between the gridlines on the calendar view)
     ticks.forEach(t => { svg.appendChild(mk('line', {x1: x(t), x2: x(t), y1: top - 6, y2: H - 22, stroke: 'var(--tl-grid)', 'stroke-width': 1}));
@@ -957,7 +957,7 @@ TL_JS = r"""
             g.appendChild(mk('rect', {class: 'hit', x: x0 - 3, y: yy - 2.5, width: x1 - x0 + 6, height: rowH, fill: 'transparent'}));
             offs.forEach(([m, o]) => {
               g.appendChild(mk('rect', {x: x(o) + 1.5, y: yy, width: x(o + 1) - x(o) - 3, height: 12, rx: 3, fill: COL[w.st]}));
-              g.appendChild(mk('text', {x: (x(o) + x(o + 1)) / 2, y: yy + 9.5, 'font-size': 10, 'text-anchor': 'middle', style: 'fill:#10151c;font-weight:600'}, mon(m)));
+              g.appendChild(mk('text', {x: (x(o) + x(o + 1)) / 2, y: yy + 9.5, 'font-size': 10, 'text-anchor': 'middle', style: 'fill:#262626;font-weight:600'}, mon(m)));
             });
           } else {
             x0 = x(w.a); x1 = Math.max(x(w.b), x0 + 4);
@@ -1031,16 +1031,16 @@ table.fwm { min-width:1180px; font-size:12px; }
 table.fwm th { vertical-align:bottom; z-index:1; }
 table.fwm th button { font:inherit; font-weight:700; color:inherit; background:none; border:0; padding:0;
                       cursor:pointer; text-align:inherit; }
-table.fwm th button:hover { color:#1d5aa8; }
-table.fwm th button:focus-visible { outline:2px solid #1d5aa8; outline-offset:2px; border-radius:2px; }
-table.fwm th .ar { color:#5b6472; font-size:10px; margin-left:3px; }
+table.fwm th button:hover { color:#005392; }
+table.fwm th button:focus-visible { outline:2px solid #0074B7; outline-offset:2px; border-radius:2px; }
+table.fwm th .ar { color:#737373; font-size:10px; margin-left:3px; }
 table.fwm td { line-height:1.35; }
 table.fwm td.num { text-align:right; }
 table.fwm .ln, table.fwm .bs, table.fwm .rec { display:block; }
 table.fwm .ln + .ln { margin-top:2px; }
 table.fwm .bs { font-weight:600; }
 table.fwm .bs::first-letter, table.fwm .rec::first-letter { text-transform:uppercase; }
-table.fwm .tp { color:#555; font-weight:600; }
+table.fwm .tp { color:#4D4D4D; font-weight:600; }
 table.fwm td a { overflow-wrap:anywhere; }
 table.fwm td.dc { line-height:24px; }   /* links a line apart: 24 px targets (WCAG 2.5.8) */
 table.fwm td.dc a { white-space:nowrap; } table.fwm td.dc a.cd { white-space:normal; }   /* a repository name may break */
@@ -1048,23 +1048,23 @@ table.fwm td.thc { min-width:220px; }
 /* the Map's status badges and months strip (landing.py: .badge, .b-*, table.fwtab .mm) */
 .fwm .badge, .lfbar .badge { padding:1px 7px; border-radius:9px; font-size:11px; font-weight:600; margin:0;
                              white-space:nowrap; }
-.b-endorsed { background:#e2f3e6; color:#1e7a37; } .b-development { background:#fdf0d5; color:#8a5c0a; }
-.b-updating { background:linear-gradient(135deg,#dbeafe 0 50%,#eef4fa 50% 100%); color:#1a5fa0; border:1px solid #9ecae1; }
+.b-endorsed { background:#E6EFD0; color:#006747; } .b-development { background:#FAF0BB; color:#815017; }
+.b-updating { background:linear-gradient(135deg,#E3EDF6 0 50%,#E3EDF6 50% 100%); color:#005392; border:1px solid #64BDEA; }
 .fwm .mstrip { display:inline-flex; gap:1px; }
 .fwm .mm { display:inline-grid; place-items:center; width:14px; height:15px; font-size:8.5px; border-radius:3px;
-           background:#f0f2f5; color:#5b6472; }
-.fwm .mm.on { background:#2171b5; color:#fff; }
+           background:#F2F2F2; color:#737373; }
+.fwm .mm.on { background:#0074B7; color:#FFFFFF; }
 /* a long threshold: cut, the cell opens on the full text */
 details.thr > summary { cursor:pointer; list-style:none; }
 details.thr > summary::-webkit-details-marker { display:none; }
-details.thr .tg { display:block; color:#1d5aa8; margin-top:2px; }
+details.thr .tg { display:block; color:#005392; margin-top:2px; }
 details.thr > summary:hover .tg { text-decoration:underline; }
-details.thr > summary:focus-visible { outline:2px solid #1d5aa8; outline-offset:2px; border-radius:2px; }
+details.thr > summary:focus-visible { outline:2px solid #0074B7; outline-offset:2px; border-radius:2px; }
 details.thr[open] > summary .sh, details.thr:not([open]) > summary .op { display:none; }
 .lfbar { display:flex; gap:8px 14px; flex-wrap:wrap; align-items:center; margin:10px 0; font-size:12.5px; }
 .lfbar input.filter { margin:0; max-width:100%; }
 .lfbar label { display:inline-flex; align-items:center; gap:5px; cursor:pointer; }
-.fwmn { color:#555; font-size:12px; }
+.fwmn { color:#4D4D4D; font-size:12px; }
 """
 
 FWM_JS = r"""

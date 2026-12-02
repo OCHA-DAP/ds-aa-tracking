@@ -39,54 +39,54 @@ READS = {
 }
 
 CSS = """
-.ha-intro { color:#444; margin:0 0 4px; line-height:1.4; font-size:13px; }
-.ha-live { font-size:12px; color:#555; margin:0 0 6px; min-height:1.2em; }
+.ha-intro { color:#4D4D4D; margin:0 0 4px; line-height:1.4; font-size:13px; }
+.ha-live { font-size:12px; color:#4D4D4D; margin:0 0 6px; min-height:1.2em; }
 .ha-live::before { content:''; display:inline-block; width:8px; height:8px; border-radius:50%;
-  background:#9e9e9e; margin-right:6px; vertical-align:1px; }
-.ha-live.on::before { background:#1c7c3c; } .ha-live.off { color:#8a5c0a; } .ha-live.off::before { background:#c27c0e; }
+  background:#999999; margin-right:6px; vertical-align:1px; }
+.ha-live.on::before { background:#338C46; } .ha-live.off { color:#815017; } .ha-live.off::before { background:#B16D03; }
 .ha-bar { display:flex; gap:14px; align-items:center; flex-wrap:wrap; margin:0 0 6px; font-size:13px; }
-.ha-bar label { color:#555; } .ha-bar select, .ha-bar input[type=search] { font-size:13px; padding:4px 6px; }
-.ha-seg { display:inline-flex; border:1px solid #c9c9c9; border-radius:6px; overflow:hidden; }
-.ha-seg button { border:0; background:#fff; padding:5px 12px; font-size:13px; cursor:pointer; color:#333; }
-.ha-seg button + button { border-left:1px solid #c9c9c9; }
-.ha-seg button[aria-pressed='true'] { background:#1f2a44; color:#fff; }
-.ha-key { display:flex; gap:14px; flex-wrap:wrap; font-size:12.5px; color:#444; margin:0 0 6px; align-items:center; }
-.ha-key span.c { display:inline-block; min-width:44px; text-align:center; padding:1px 6px; border:1px solid #ddd; margin-right:4px; }
+.ha-bar label { color:#4D4D4D; } .ha-bar select, .ha-bar input[type=search] { font-size:13px; padding:4px 6px; }
+.ha-seg { display:inline-flex; border:1px solid #BFBFBF; border-radius:6px; overflow:hidden; }
+.ha-seg button { border:0; background:#FFFFFF; padding:5px 12px; font-size:13px; cursor:pointer; color:#262626; }
+.ha-seg button + button { border-left:1px solid #BFBFBF; }
+.ha-seg button[aria-pressed='true'] { background:#004987; color:#FFFFFF; }
+.ha-key { display:flex; gap:14px; flex-wrap:wrap; font-size:12.5px; color:#4D4D4D; margin:0 0 6px; align-items:center; }
+.ha-key span.c { display:inline-block; min-width:44px; text-align:center; padding:1px 6px; border:1px solid #E6E6E6; margin-right:4px; }
 /* the page does not scroll: the text and controls stay put, only the table scrolls */
 #ha-app { position:fixed; left:0; right:0; bottom:0; top:0; display:flex; flex-direction:column; padding:8px 16px 8px;
-  background:#f7f7f7; box-sizing:border-box; overscroll-behavior:none; }
-.ha-wrap { flex:1 1 auto; min-height:0; overflow:auto; border-top:1px solid #d5d5d5; overscroll-behavior:none; }
+  background:#F2F2F2; box-sizing:border-box; overscroll-behavior:none; }
+.ha-wrap { flex:1 1 auto; min-height:0; overflow:auto; border-top:1px solid #E6E6E6; overscroll-behavior:none; }
 /* scroll bars with a place of their own, so they never lie over the bottom row or the last column */
 .ha-wrap::-webkit-scrollbar { width:12px; height:12px; }
-.ha-wrap::-webkit-scrollbar-thumb { background:#b5bac4; border-radius:6px; border:2px solid #f7f7f7; }
-.ha-wrap::-webkit-scrollbar-track, .ha-wrap::-webkit-scrollbar-corner { background:#f7f7f7; }
-.ha-t { border-collapse:separate; border-spacing:0; font-size:11.5px; background:#fff; border-left:1px solid #d5d5d5; }
-.ha-t th, .ha-t td { border-right:1px solid #e3e3e3; border-bottom:1px solid #e3e3e3; padding:2px 3px; white-space:nowrap; }
-.ha-t thead th { position:sticky; background:#f4f5f7; z-index:2; text-align:center; font-weight:600; vertical-align:bottom; }
-.ha-t thead tr.r1 th { top:0; background:#1f2a44; color:#fff; border-right:2px solid #fff; vertical-align:top; line-height:1.25; }
+.ha-wrap::-webkit-scrollbar-thumb { background:#BFBFBF; border-radius:6px; border:2px solid #F2F2F2; }
+.ha-wrap::-webkit-scrollbar-track, .ha-wrap::-webkit-scrollbar-corner { background:#F2F2F2; }
+.ha-t { border-collapse:separate; border-spacing:0; font-size:11.5px; background:#FFFFFF; border-left:1px solid #E6E6E6; }
+.ha-t th, .ha-t td { border-right:1px solid #E6E6E6; border-bottom:1px solid #E6E6E6; padding:2px 3px; white-space:nowrap; }
+.ha-t thead th { position:sticky; background:#F2F2F2; z-index:2; text-align:center; font-weight:600; vertical-align:bottom; }
+.ha-t thead tr.r1 th { top:0; background:#004987; color:#FFFFFF; border-right:2px solid #FFFFFF; vertical-align:top; line-height:1.25; }
 .ha-t thead tr.r2 th { top:var(--h1); } .ha-t thead tr.r3 th { top:calc(var(--h1) + var(--h2)); font-weight:400; }
-.ha-t thead tr.r4 th { top:calc(var(--h1) + var(--h2) + var(--h3)); font-weight:400; color:#555; font-size:10.5px; line-height:1.2; vertical-align:top; }
-.ha-t th.y, .ha-t td.y { position:sticky; left:0; z-index:1; background:#f4f5f7; font-weight:600; text-align:left; }
+.ha-t thead tr.r4 th { top:calc(var(--h1) + var(--h2) + var(--h3)); font-weight:400; color:#4D4D4D; font-size:10.5px; line-height:1.2; vertical-align:top; }
+.ha-t th.y, .ha-t td.y { position:sticky; left:0; z-index:1; background:#F2F2F2; font-weight:600; text-align:left; }
 .ha-t thead th.y { z-index:3; vertical-align:top; }
-.ha-t thead tr.r1 th.y { background:#1f2a44; }
+.ha-t thead tr.r1 th.y { background:#004987; }
 .ha-t tbody td { text-align:center; cursor:default; }
-.ha-t td.fe, .ha-t th.fe { border-right:2px solid #9aa3b5; }
-.ha-t td.yes { background:#1c7c3c; color:#fff; font-weight:600; }
-.ha-t td.no { background:#fff; color:#8a8a8a; }
-.ha-t td.gap { background:repeating-linear-gradient(45deg, #fbe9c9, #fbe9c9 4px, #fff 4px, #fff 8px); color:#7a5200; font-size:10px; }
-.ha-t td.out { background:#ececec; color:#ececec; }
-.ha-t td.mid { background:#fff; }
-.ha-t td.warn { outline:2px solid #c0392b; outline-offset:-2px; }
-.ha-t td .real { display:inline-block; margin-left:2px; padding:0 3px; border-radius:8px; background:#fff; color:#1f2a44;
-  border:1.5px solid #1f2a44; font-size:9.5px; font-weight:700; line-height:1.2; }
-.ha-t tfoot td { position:sticky; bottom:0; background:#f4f5f7; font-size:10.5px; text-align:center; border-top:2px solid #9aa3b5; }
+.ha-t td.fe, .ha-t th.fe { border-right:2px solid #999999; }
+.ha-t td.yes { background:#338C46; color:#FFFFFF; font-weight:600; }
+.ha-t td.no { background:#FFFFFF; color:#999999; }
+.ha-t td.gap { background:repeating-linear-gradient(45deg, #FAF0BB, #FAF0BB 4px, #FFFFFF 4px, #FFFFFF 8px); color:#815017; font-size:10px; }
+.ha-t td.out { background:#F2F2F2; color:#F2F2F2; }
+.ha-t td.mid { background:#FFFFFF; }
+.ha-t td.warn { outline:2px solid #A71F36; outline-offset:-2px; }
+.ha-t td .real { display:inline-block; margin-left:2px; padding:0 3px; border-radius:8px; background:#FFFFFF; color:#004987;
+  border:1.5px solid #004987; font-size:9.5px; font-weight:700; line-height:1.2; }
+.ha-t tfoot td { position:sticky; bottom:0; background:#F2F2F2; font-size:10.5px; text-align:center; border-top:2px solid #999999; }
 .ha-t tfoot td.y { z-index:3; }
 .ha-tg { cursor:pointer; background:none; border:0; color:inherit; font:inherit; padding:0 2px 0 0; }
 .ha-t thead select { font-size:10.5px; width:46px; padding:0; }
 .ha-t thead .sub { font-weight:400; font-size:10.5px; opacity:.85; }
 .ha-v { writing-mode:vertical-rl; transform:rotate(180deg); max-height:130px; overflow:hidden; text-overflow:ellipsis;
   display:inline-block; text-align:left; }
-.ha-empty { padding:14px; color:#666; font-style:italic; }
+.ha-empty { padding:14px; color:#737373; font-style:italic; }
 """
 
 
@@ -131,12 +131,12 @@ name count. Fix a value in the <a href='admin.html#trigger_event'>data admin</a>
  <label><input type='checkbox' id='ha-hide'> hide rows with nothing recorded</label>
 </div>
 <div class='ha-key'>
- <span><span class='c' style='background:#1c7c3c;color:#fff;font-weight:600'>Yes</span>would have triggered</span>
- <span><span class='c' style='color:#8a8a8a'>No</span>assessed, not triggered</span>
- <span><span class='c' style='background:repeating-linear-gradient(45deg,#fbe9c9,#fbe9c9 4px,#fff 4px,#fff 8px);color:#7a5200'>no data</span>inside the analysis years, could not be assessed</span>
- <span><span class='c' style='background:#ececec'>&nbsp;</span>outside the analysis years</span>
- <span><span class='c' style='border:1.5px solid #1f2a44;border-radius:8px;min-width:0;font-weight:700;font-size:10.5px'>R</span>the version really activated</span>
- <span><span class='c' style='outline:2px solid #c0392b;outline-offset:-2px'>Yes</span>recorded outside the analysis years: check</span>
+ <span><span class='c' style='background:#338C46;color:#FFFFFF;font-weight:600'>Yes</span>would have triggered</span>
+ <span><span class='c' style='color:#999999'>No</span>assessed, not triggered</span>
+ <span><span class='c' style='background:repeating-linear-gradient(45deg,#FAF0BB,#FAF0BB 4px,#FFFFFF 4px,#FFFFFF 8px);color:#815017'>no data</span>inside the analysis years, could not be assessed</span>
+ <span><span class='c' style='background:#F2F2F2'>&nbsp;</span>outside the analysis years</span>
+ <span><span class='c' style='border:1.5px solid #004987;border-radius:8px;min-width:0;font-weight:700;font-size:10.5px'>R</span>the version really activated</span>
+ <span><span class='c' style='outline:2px solid #A71F36;outline-offset:-2px'>Yes</span>recorded outside the analysis years: check</span>
 </div>
 <div class='ha-wrap' id='ha-wrap'><div class='ha-empty'>Loading…</div></div>
 </div>

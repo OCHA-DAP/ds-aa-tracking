@@ -61,7 +61,7 @@ check_stage() (
   # every file about to be uploaded, as paths relative to the site root
   FILES=$(find . -type f | sed 's|^\./||' | sort)
   BAD=$(echo "$FILES" | grep "/" | grep -v -E "^$ADMIN/([A-Za-z0-9_.-]+\.html|pdf\.min\.js|pdf\.worker\.min\.js)$" \
-        | grep -v -E "^$DEV/([A-Za-z0-9_.-]+\.html|adm-[A-Z]{3}\.json|chart\.umd\.js|sankey\.js|unocha\.css)$" \
+        | grep -v -E "^$DEV/([A-Za-z0-9_.-]+\.html|adm-[A-Z]{3}\.json|chart\.umd\.js|sankey\.js|unocha\.css|roboto(-italic|-condensed)?\.woff2|ocha-logo\.svg)$" \
         | grep -v -E "^$DEV/media/[0-9a-f]{16}-w[0-9]+\.jpg$" || true)
   if [ -n "$BAD" ]; then
     echo "FATAL: nested path outside $ADMIN/, $DEV/ and $DEV/media/ — aborting" >&2
@@ -159,10 +159,12 @@ cp site_build/*.html "$STAGE"/
 cp site_encrypted/$DEV/*.html "$STAGE/$DEV"/
 cp site_encrypted/$ADMIN/*.html "$STAGE/$ADMIN"/
 # the committed copies of the vendored assets (never a local edit not yet committed)
-for a in chart.umd.js sankey.js; do                 # the open map loads sankey.js
+# the brand's files (D262): the type (Roboto, Roboto Condensed) and the OCHA logo of the header
+BRAND="roboto.woff2 roboto-italic.woff2 roboto-condensed.woff2 ocha-logo.svg"
+for a in chart.umd.js sankey.js $BRAND; do          # the open map loads sankey.js
   git show "HEAD:site_src/$a" > "$STAGE/$a"
 done
-for a in chart.umd.js sankey.js unocha.css; do      # unocha.css: the mock-up's
+for a in chart.umd.js sankey.js unocha.css $BRAND; do   # unocha.css: the mock-up's
   git show "HEAD:site_src/$a" > "$STAGE/$DEV/$a"
 done
 for a in pdf.min.js pdf.worker.min.js; do          # the data-entry page only: admin site

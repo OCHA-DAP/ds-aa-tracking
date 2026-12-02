@@ -263,8 +263,18 @@ are kept forever (the year-end official state, for the map's time view).
   under its photo in place of their section tabs, our CSS scoped to `.aa-embed`. Run by
   `publish.sh` after the build. OCHA's page is a committed snapshot (`site_src/unocha-shell.html`,
   `site_src/unocha.css`), refreshed by hand with `scripts/snapshot_unocha.py`
-- `scripts/landing.py` — landing map (base: Natural Earth 1:50m simplified as one topology so
-  borders stay shared; zoom: FieldMaps edge-matched COD-AB for every country in view): zoom
+- Brand (D262): the colours are the steps of OCHA's palette, named in `build_site.py`
+  (`BRAND_TOKENS`); the type is Roboto and Roboto Condensed, served by the site itself
+  (`site_src/roboto*.woff2`, the Latin subset of the variable fonts, SIL Open Font License 1.1);
+  the header's logo is OCHA's file, unchanged (`site_src/ocha-logo.svg`); the icons are OCHA's
+  Humanitarian Icons (`scripts/ocha_icons.py`, written by `scripts/make_ocha_icons.py` from
+  https://github.com/UN-OCHA/humanitarian-icons-2026-BDU, CC BY 4.0, credited in every page's
+  footer). A new file the pages load is added in three places: `build_site.BRAND_ASSETS`, the
+  two copy loops of `publish.sh`, and its check of the files allowed under `dev/`
+- `scripts/landing.py` — landing map (base: the United Nations Clear Map, its areas and boundary
+  lines, read from `reference/un_clear_map_world.json`, D262; refreshed by hand with
+  `scripts/fetch_un_boundaries.py`; zoom: FieldMaps edge-matched COD-AB for every country in view,
+  Natural Earth 1:50m only says which neighbours a zoomed frame holds): zoom
   to a country, subnational scope per framework
   version (`geographic_scope` names matched to FieldMaps edge-matched COD-AB boundaries; one
   `adm-<ISO3>.json` per country with its neighbours, simplified as one shared-edge topology; layers cached under `data/fieldmaps/`)

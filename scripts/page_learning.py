@@ -217,10 +217,10 @@ HEADLINES = [
 PER_COUNTRY = 3        # what a country's card shows on hover, beyond its callouts on the map
 # premise -> (accent colour, text colour on white): the mock-up's three; the premises with no
 # default callout share a neutral one
-PREMISE_COLOR = {"lives_livelihoods": ("#1f69b3", "#1f69b3"),
-                 "cost_effectiveness": ("#0f7a6b", "#0f7a6b"),
-                 "speed": ("#b8690c", "#9a5708")}
-NEUTRAL = ("#7a8699", "#556270")
+PREMISE_COLOR = {"lives_livelihoods": ("#0074B7", "#0074B7"),
+                 "cost_effectiveness": ("#338C46", "#27833A"),
+                 "speed": ("#C15025", "#C15025")}
+NEUTRAL = ("#737373", "#737373")
 HAZARD_LABEL = {"drought": "Drought", "flood": "Floods", "storm": "Tropical cyclones",
                 "cholera": "Cholera", "other": "Other"}
 # a country's own best key statistics, behind its curated findings: evaluations first
@@ -295,9 +295,22 @@ def _world(on):
                 if len(seg) > 2:
                     d.append("M" + "L".join(seg) + "Z")
         if d:
-            paths.append(f"<path class='cty{' on' if f.iso in on else ''}' data-iso='{f.iso}' "
+            paths.append(f"<path class='cty{' on' if f.iso in on else ''}{' xa' if f.sts == 99 else ''}' data-iso='{f.iso}' "
                          f"d='{''.join(d)}'/>")
-    return "".join(paths), names, boxes, xy
+    # the UN's boundary lines over the shapes, as on the Map (landing.py: a shape's own edge is
+    # only a coastline; a cover of the land's colour goes under a dashed or dotted line)
+    ld = {}
+    for typ, ls in landing.world_lines().items():
+        segs = []
+        for line in ls:
+            pts = [xy(lon, lat) for lon, lat in line]
+            if any(abs(a[0] - b[0]) > W / 2 for a, b in itertools.pairwise(pts)):
+                continue
+            segs.append("M" + "L".join(f"{x:.1f},{y:.1f}" for x, y in pts))
+        ld[typ] = "".join(segs)
+    lines = ("".join(f"<path class='blx' d='{ld[typ]}'/>" for typ in ("3", "4") if ld[typ])
+             + "".join(f"<path class='bl bl{typ}' d='{d}'/>" for typ, d in ld.items() if d))
+    return "".join(paths) + f"<g id='lwl'>{lines}</g>", names, boxes, xy
 
 
 def _curated_missing():
@@ -509,6 +522,7 @@ def build_learning(page, d):
  <div class='llegend' id='llegend'><b>{T(LEDE)}</b>{legend}
   <span class='lg-h'>{called}{TB("The small dots beside a country say what its findings are about: hover the country for more, click to keep it open. Click a finding for how the study was designed.")}</span></div>
 </div>
+{landing.map_notes()}
 <div id='hlstack' class='hlstack'></div>
 <aside id='mpanel' class='lpanel mpanel' role='region' {ATTR("aria-label", "The finding or document opened from the map")} tabindex='-1' hidden></aside>
 </div>
@@ -539,17 +553,26 @@ def build_learning(page, d):
 
 
 LEARNING_CSS = r"""
-.lmapbox { position:relative; width:100%; overflow:hidden; border-radius:12px; border:1px solid #e6eaef;
-  background:linear-gradient(180deg,#eef3f8 0%,#e9eff5 100%);
+.lmapbox { position:relative; width:100%; overflow:hidden; border-radius:12px; border:1px solid #E3EDF6;
+  background:#E1E8F6;
   box-shadow:0 1px 2px rgba(16,24,40,.06), 0 8px 24px -12px rgba(16,24,40,.18); aspect-ratio:var(--ar); }
 #lmap { width:100%; height:100%; display:block; }
 /* the map and, on a phone, its two panels (.lmapov) */
-.lmapbox .cty { fill:#f7f8fa; stroke:#d3d9df; stroke-width:.45; vector-effect:non-scaling-stroke; transition:fill .2s; }
-.lmapbox .cty.on { fill:#cfe1f3; stroke:#8fb4d9; stroke-width:.7; cursor:pointer; }
-.lmapbox .cty.on:hover, .lmapbox .cty.on.sel { fill:#a9c9e8; }
-.lmapbox .ldot { fill:#51627a; stroke:#fff; stroke-width:1.2; vector-effect:non-scaling-stroke; cursor:pointer; }
-.lmapbox .ldot.feat { fill:#0f2540; stroke-width:1.8; }
-.lmapbox .lpip { stroke:#fff; stroke-width:.8; vector-effect:non-scaling-stroke; pointer-events:none; }
+/* OCHA's map style, as on the Map (D262): the countries around in grey, those with a finding
+   white, a shape's edge the coastline, the boundaries the UN's lines */
+.lmapbox .cty { fill:#E6E7E8; stroke:#64BDEA; stroke-width:.5; vector-effect:non-scaling-stroke; stroke-linejoin:round; transition:fill .2s; }
+.lmapbox .cty.on { fill:#FFFFFF; cursor:pointer; }
+.lmapbox .cty.on:hover, .lmapbox .cty.on.sel { fill:#C5DFEF; }
+.lmapbox .cty.xa { fill:#E6E6E6; }
+.mapdisc { font-size:11.5px; line-height:1.4; color:#737373; margin:6px 0 2px; font-style:italic; }
+.lmapbox .bl, .lmapbox .blx { fill:none; pointer-events:none; vector-effect:non-scaling-stroke; stroke-linejoin:round; }
+.lmapbox .bl { stroke:#737373; stroke-width:.6; }
+.lmapbox .bl3 { stroke-dasharray:3.5 2.5; }
+.lmapbox .bl4 { stroke-width:1.1; stroke-linecap:round; stroke-dasharray:.1 2.6; }
+.lmapbox .blx { stroke:#E6E7E8; stroke-width:1.4; }
+.lmapbox .ldot { fill:#737373; stroke:#FFFFFF; stroke-width:1.2; vector-effect:non-scaling-stroke; cursor:pointer; }
+.lmapbox .ldot.feat { fill:#262626; stroke-width:1.8; }
+.lmapbox .lpip { stroke:#FFFFFF; stroke-width:.8; vector-effect:non-scaling-stroke; pointer-events:none; }
 .lmapov { display:none; }
 @media (max-width:760px){
   /* a phone: the countries in two stacked panels, each about twice the scale (buildOverview) */
@@ -557,32 +580,34 @@ LEARNING_CSS = r"""
   .lmapbox.ov #lmap { display:none; }
   .lmapbox.ov .lmapov { display:block; }
   .lmapov svg { display:block; width:100%; height:auto; }
-  .lmapov svg + svg { border-top:1px dashed #cdd6e0; }
+  .lmapov svg + svg { border-top:1px dashed #C5DFEF; }
 }
 .lpane { position:absolute; inset:0; pointer-events:none; transition:opacity .2s; }
 .leadersvg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
-.leader { stroke:#7c8ba1; stroke-width:1; stroke-linecap:round; transition:opacity .2s; }
+.leader { stroke:#999999; stroke-width:1; stroke-linecap:round; transition:opacity .2s; }
 /* a finding as a card: where it was measured, premise and study design, the figure, the claim */
-.hl { display:flex; flex-direction:column; align-items:flex-start; gap:2px; text-align:left; font:inherit; color:#1a1a1a;
-  background:#fff; border:1px solid #dfe5ec; border-left:4px solid var(--pc,#94a3b8); border-radius:8px; padding:7px 10px 8px;
+.hl { display:flex; flex-direction:column; align-items:flex-start; gap:2px; text-align:left; font:inherit; color:#262626;
+  background:#FFFFFF; border:1px solid #E3EDF6; border-radius:8px; padding:7px 10px 8px;
   cursor:pointer; box-shadow:0 1px 2px rgba(15,23,42,.10), 0 6px 16px -8px rgba(15,23,42,.28); }
-.hl:hover, .hl:focus-visible { border-color:#9fb6cf; border-left-color:var(--pc,#94a3b8); outline:none; box-shadow:0 2px 4px rgba(15,23,42,.14), 0 10px 22px -8px rgba(15,23,42,.36); }
-.hl-w { font-size:10.5px; font-weight:700; line-height:1.25; color:#0f2540; }
+.hl:hover, .hl:focus-visible { border-color:#64BDEA; outline:none; box-shadow:0 2px 4px rgba(15,23,42,.14), 0 10px 22px -8px rgba(15,23,42,.36); }
+/* the premise's colour as a dot before the card's first line (D262: no bar down the left) */
+.hl-k > :first-child::before { content:''; display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--pc,#999999); margin-right:5px; }
+.hl-w { font-size:10.5px; font-weight:700; line-height:1.25; color:#262626; }
 .hl-k { display:flex; flex-wrap:wrap; align-items:center; gap:2px 6px; }
 .hl-p { font-size:10px; font-weight:600; letter-spacing:.02em; }
-.hl-g { font-size:9px; font-weight:600; color:#556270; border:1px solid #c9d3df; border-radius:3px; padding:0 3px; white-space:nowrap; }
-.hl-b { font-size:16.5px; font-weight:750; line-height:1.15; color:#0f2540; font-variant-numeric:tabular-nums; }
-.hl-t { font-size:11px; line-height:1.32; color:#33435a; }
-.hl-s { font-size:9.5px; color:#56657a; }
+.hl-g { font-size:9px; font-weight:600; color:#737373; border:1px solid #C5DFEF; border-radius:3px; padding:0 3px; white-space:nowrap; }
+.hl-b { font-size:16.5px; font-weight:750; line-height:1.15; color:#262626; font-variant-numeric:tabular-nums; }
+.hl-t { font-size:11px; line-height:1.32; color:#4D4D4D; }
+.hl-s { font-size:9.5px; color:#737373; }
 /* a callout: the findings about one country (or one set of countries), stacked in one card */
 .callout { position:absolute; width:250px; pointer-events:auto; visibility:hidden; transition:opacity .2s; display:flex; flex-direction:column;
-  background:#fff; border:1px solid #dfe5ec; border-radius:8px; overflow:hidden; box-shadow:0 1px 2px rgba(15,23,42,.10), 0 6px 16px -8px rgba(15,23,42,.28); }
-.callout .hl { width:100%; border:0; border-left:4px solid var(--pc,#94a3b8); border-radius:0; box-shadow:none; }
-.callout .hl + .hl { border-top:1px solid #e3e8ef; }
+  background:#FFFFFF; border:1px solid #E3EDF6; border-radius:8px; overflow:hidden; box-shadow:0 1px 2px rgba(15,23,42,.10), 0 6px 16px -8px rgba(15,23,42,.28); }
+.callout .hl { width:100%; border:0; border-radius:0; box-shadow:none; }
+.callout .hl + .hl { border-top:1px solid #E3EDF6; }
 .callout.wide { width:470px; display:grid; grid-template-columns:1fr 1fr; }
-.callout.wide .hl { border-top:0; } .callout.wide .hl:nth-child(n+3) { border-top:1px solid #e3e8ef; }
-.callout.wide .hl:nth-child(even) { border-left-width:4px; box-shadow:-1px 0 0 #e3e8ef; }
-.callout .hl:hover, .callout .hl:focus-visible { background:#f5f9fd; box-shadow:none; }
+.callout.wide .hl { border-top:0; } .callout.wide .hl:nth-child(n+3) { border-top:1px solid #E3EDF6; }
+.callout.wide .hl:nth-child(even) { box-shadow:-1px 0 0 #E3EDF6; }
+.callout .hl:hover, .callout .hl:focus-visible { background:#F2F2F2; box-shadow:none; }
 .callout .hl-b, .hlstack .hl[data-f] .hl-b { font-size:19px; }
 .lmapbox.tight .callout { width:214px; } .lmapbox.tight .callout.wide { width:410px; } .lmapbox.tight .callout .hl { padding:6px 8px 7px; }
 .lmapbox.tight .callout .hl-b { font-size:17px; } .lmapbox.tight .callout .hl-t { font-size:10.5px; }
@@ -590,23 +615,23 @@ LEARNING_CSS = r"""
 .lmapbox.hovering .callout:not(.keep), .lmapbox.hovering .leader:not(.keep) { opacity:.14; }
 .lmapbox.hovering:not(.pin) .callout:not(.keep) { pointer-events:none; }   /* a preview lets the pointer through to the countries */
 /* the hovered / pinned country's further headlines */
-.hcard { position:absolute; z-index:5; width:290px; background:#fff; border:1px solid #cfd8e3; border-radius:10px; padding:10px 12px;
+.hcard { position:absolute; z-index:5; width:290px; background:#FFFFFF; border:1px solid #C5DFEF; border-radius:10px; padding:10px 12px;
   pointer-events:none; box-shadow:0 2px 6px rgba(15,23,42,.16), 0 14px 30px -10px rgba(15,23,42,.4); }
 .hcard.pinned { pointer-events:auto; }
 .hc-h { display:flex; align-items:baseline; gap:8px; margin-bottom:6px; }
-.hc-h b { font-size:14px; color:#0f2540; } .hc-h span { font-size:11px; color:#56657a; }
-.hc-x { margin-left:auto; border:0; background:none; font-size:18px; line-height:1; color:#56657a; cursor:pointer; padding:0 2px; }
+.hc-h b { font-size:14px; color:#262626; } .hc-h span { font-size:11px; color:#737373; }
+.hc-x { margin-left:auto; border:0; background:none; font-size:18px; line-height:1; color:#737373; cursor:pointer; padding:0 2px; }
 .hc-i { width:100%; margin:0 0 6px; box-shadow:none; }
 .hc-i .hl-b { font-size:15px; } .hc-i[data-f] .hl-b { font-size:17px; }
-.hc-k { font-size:10px; text-transform:uppercase; letter-spacing:.05em; color:#56657a; margin:0 0 4px; }
-.hc-hint { font-size:10.5px; color:#56657a; }
-.hc-more, .lclear { border:0; background:none; padding:0; font:inherit; font-size:12px; color:#1d5aa8; cursor:pointer; }
+.hc-k { font-size:10px; text-transform:uppercase; letter-spacing:.05em; color:#737373; margin:0 0 4px; }
+.hc-hint { font-size:10.5px; color:#737373; }
+.hc-more, .lclear { border:0; background:none; padding:0; font:inherit; font-size:12px; color:#005392; cursor:pointer; }
 .hc-more:hover, .lclear:hover { text-decoration:underline; }
-.llegend { position:absolute; left:12px; bottom:12px; max-width:262px; background:rgba(255,255,255,.93); border:1px solid #e3e8ef;
-  border-radius:8px; padding:8px 10px; font-size:11px; color:#33435a; display:flex; flex-direction:column; gap:3px; }
-.llegend b { font-size:11px; color:#0f2540; }
+.llegend { position:absolute; left:12px; bottom:12px; max-width:262px; background:rgba(255,255,255,.93); border:1px solid #E3EDF6;
+  border-radius:8px; padding:8px 10px; font-size:11px; color:#4D4D4D; display:flex; flex-direction:column; gap:3px; }
+.llegend b { font-size:11px; color:#262626; }
 .lg-i { display:flex; align-items:center; gap:6px; } .lg-d { width:9px; height:9px; border-radius:50%; flex:none; }
-.lg-h { color:#56657a; font-size:10.5px; line-height:1.3; margin-top:2px; }
+.lg-h { color:#737373; font-size:10.5px; line-height:1.3; margin-top:2px; }
 /* under the map when the map is too narrow to hold it beside the callouts (runLayout) */
 .llegend.below { position:static; max-width:none; margin-top:8px; flex-direction:row; flex-wrap:wrap; gap:3px 18px; align-items:center; }
 .llegend.below .lg-h { flex-basis:100%; margin-top:0; }
@@ -621,40 +646,40 @@ LEARNING_CSS = r"""
 .lrepo { margin-top:28px; position:relative; }   /* the hover card is placed against it: the list's own box clips */
 .lrepo h2 { margin:0 0 6px; }
 .lbar { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; margin:8px 0 10px; }
-.lbar label { font-size:12.5px; color:#445; }
-.lbar select { padding:5px 8px; border:1px solid #bbb; border-radius:4px; font-size:13px; max-width:260px; background:#fff; }
-.lcount { font-size:12.5px; color:#667; }
-table.ldocs { border:1px solid #e3e6ea; }
+.lbar label { font-size:12.5px; color:#4D4D4D; }
+.lbar select { padding:5px 8px; border:1px solid #BFBFBF; border-radius:4px; font-size:13px; max-width:260px; background:#FFFFFF; }
+.lcount { font-size:12.5px; color:#737373; }
+table.ldocs { border:1px solid #E6E6E6; }
 table.ldocs td { padding:7px 8px; font-size:13px; max-width:none; }
 table.ldocs tbody tr { cursor:pointer; }
-table.ldocs tbody tr.sel td { background:#e6f0fb; }
-table.ldocs tbody tr.sel td.lt { box-shadow:inset 4px 0 0 #1d5aa8; }
-table.ldocs tbody tr:focus-visible { outline:2px solid #2a78d6; outline-offset:-2px; }
-table.ldocs td.lt { width:58%; } .lt-t { font-weight:600; color:#0f2540; } .lt-p { color:#56657a; font-size:12px; margin-left:8px; }
+table.ldocs tbody tr.sel td { background:#E3EDF6; }
+table.ldocs tbody tr.sel td.lt { box-shadow:inset 4px 0 0 #0074B7; }
+table.ldocs tbody tr:focus-visible { outline:2px solid #0074B7; outline-offset:-2px; }
+table.ldocs td.lt { width:58%; } .lt-t { font-weight:600; color:#262626; } .lt-p { color:#4D4D4D; font-size:12px; margin-left:8px; }
 table.ldocs td.yr, table.ldocs th.yr { text-align:right; white-space:nowrap; }
 table.ldocs td.lk { white-space:nowrap; } table.ldocs td.lk .lask { white-space:normal; }
-table.ldocs td.lk a { color:#1d5aa8; text-decoration:none; } table.ldocs td.lk a:hover { text-decoration:underline; }
+table.ldocs td.lk a { color:#005392; text-decoration:none; } table.ldocs td.lk a:hover { text-decoration:underline; }
 .lsort { border:0; background:none; font:inherit; font-weight:700; color:inherit; cursor:pointer; padding:0; text-align:inherit; }
-.lsort:hover { color:#1d5aa8; } .larrow { font-size:9px; } .larrow.off { opacity:.4; }   /* ↕: this column can sort the list too */
+.lsort:hover { color:#005392; } .larrow { font-size:9px; } .larrow.off { opacity:.4; }   /* ↕: this column can sort the list too */
 /* the hover preview of a row: floats over the list (it never moves it), lets the pointer through,
    and is only made where there is a pointer that hovers; a click opens the full panel */
 .tpeek { position:absolute; z-index:5; width:340px; max-width:calc(100% - 16px); pointer-events:none;
-  background:#fff; border:1px solid #cfd8e3; border-radius:10px; padding:12px 14px 13px;
+  background:#FFFFFF; border:1px solid #C5DFEF; border-radius:10px; padding:12px 14px 13px;
   box-shadow:0 2px 4px rgba(15,23,42,.10), 0 12px 28px -8px rgba(15,23,42,.30); }
 .tpeek[hidden] { display:none; }
-.tpeek .sd-k { margin:0; } .tpeek h3 { font-size:14.5px; line-height:1.3; margin:4px 0 3px; color:#0f2540; }
-.tpeek .sd-pub { font-size:12px; color:#56657a; }
-.tpeek p { font-size:12.5px; line-height:1.5; margin:8px 0 0; color:#23364d; }
-.tpeek .tp-more { font-size:11.5px; color:#1d5aa8; margin-top:9px; }
+.tpeek .sd-k { margin:0; } .tpeek h3 { font-size:14.5px; line-height:1.3; margin:4px 0 3px; color:#262626; }
+.tpeek .sd-pub { font-size:12px; color:#737373; }
+.tpeek p { font-size:12.5px; line-height:1.5; margin:8px 0 0; color:#262626; }
+.tpeek .tp-more { font-size:11.5px; color:#005392; margin-top:9px; }
 /* key results in the hover card of a learning document */
-.tpeek h4 { font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; color:#56657a; margin:10px 0 4px; }
-.tpeek ul.tp-kr { margin:0; padding-left:16px; } .tpeek ul.tp-kr li { font-size:12.5px; line-height:1.45; color:#16283d; margin:0 0 4px; }
-.tpeek ul.tp-kr b { color:#0f2540; } .tpeek .tp-none { font-size:12px; color:#7a8699; font-style:italic; margin:2px 0 0; }
-.lnone { color:#666; font-style:italic; }
+.tpeek h4 { font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; color:#737373; margin:10px 0 4px; }
+.tpeek ul.tp-kr { margin:0; padding-left:16px; } .tpeek ul.tp-kr li { font-size:12.5px; line-height:1.45; color:#262626; margin:0 0 4px; }
+.tpeek ul.tp-kr b { color:#262626; } .tpeek .tp-none { font-size:12px; color:#737373; font-style:italic; margin:2px 0 0; }
+.lnone { color:#737373; font-style:italic; }
 /* the detail panel of a finding or a document. It lives INSIDE the page — over the map, or beside
    its row in the list — and is never fixed to the window: the page may be embedded in a larger one */
 .lmapwrap { position:relative; }
-.lpanel { position:relative; background:#fff; border:1px solid #cfd8e3; border-radius:10px; padding:16px 18px 20px;
+.lpanel { position:relative; background:#FFFFFF; border:1px solid #C5DFEF; border-radius:10px; padding:16px 18px 20px;
   box-shadow:0 2px 6px rgba(15,23,42,.16), 0 14px 30px -10px rgba(15,23,42,.4); }
 .lpanel[hidden] { display:none; }
 .lpanel:focus { outline:none; }
@@ -668,45 +693,45 @@ table.ldocs td.lk a { color:#1d5aa8; text-decoration:none; } table.ldocs td.lk a
    panel points at the row */
 .lbody:not(.narrow) table.ldocs { width:calc(100% - 400px); }
 .tpanel { position:absolute; z-index:4; right:0; top:0; width:384px; }
-.lbody:not(.narrow) .tpanel { border-left:4px solid #1d5aa8; }
-.lbody:not(.narrow) .tpanel::before { content:''; position:absolute; top:var(--nt, 12px); left:-13px;
-  border:9px solid transparent; border-left:0; border-right-color:#1d5aa8; }
+.lbody:not(.narrow) .tpanel::before { content:''; position:absolute; top:var(--nt, 12px); left:-9px;
+  border:9px solid transparent; border-left:0; border-right-color:#C5DFEF; }
 .lbody:not(.narrow) .tpanel .sd-x { display:none; }   /* always open: nothing to close */
 .lbody.narrow .tpanel { left:0; width:auto; }
 table.ldocs tr.lspacer, table.ldocs tr.lspacer:hover td { cursor:default; background:none; } table.ldocs tr.lspacer td { padding:0; border:0; }
-.sd-x { position:absolute; top:10px; right:12px; border:0; background:none; font-size:24px; line-height:1; color:#56657a; cursor:pointer; }
-.sd-k { font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.05em; color:#56657a; margin-right:30px; }
-.lpanel h3 { font-size:17px; line-height:1.3; margin:6px 0 4px; color:#0f2540; }
-.lpanel h4 { font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:#56657a; margin:18px 0 6px; }
-.lpanel p { font-size:13.5px; line-height:1.55; margin:0; color:#23364d; }
-.sd-pub { font-size:13px; color:#445; }
+.sd-x { position:absolute; top:10px; right:12px; border:0; background:none; font-size:24px; line-height:1; color:#737373; cursor:pointer; }
+.sd-k { font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.05em; color:#737373; margin-right:30px; }
+.lpanel h3 { font-size:17px; line-height:1.3; margin:6px 0 4px; color:#262626; }
+.lpanel h4 { font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:#737373; margin:18px 0 6px; }
+.lpanel p { font-size:13.5px; line-height:1.55; margin:0; color:#262626; }
+.sd-pub { font-size:13px; color:#4D4D4D; }
 .sd-tags { display:flex; flex-wrap:wrap; gap:5px; margin-top:8px; }
-.sd-tag { font-size:11.5px; padding:2px 9px; border-radius:10px; background:#eef2f7; color:#33435a; }
-.sd-open { display:inline-block; margin-top:14px; padding:8px 14px; border-radius:6px; background:#1d5aa8; color:#fff; font-size:13px;
+.sd-tag { font-size:11.5px; padding:2px 9px; border-radius:10px; background:#F2F2F2; color:#4D4D4D; }
+.sd-open { display:inline-block; margin-top:14px; padding:8px 14px; border-radius:6px; background:#0074B7; color:#FFFFFF; font-size:13px;
   font-weight:600; text-decoration:none; }
-.sd-open:hover { background:#174a8a; }
-.sd-nolink { margin-top:14px; font-size:12.5px; color:#444; } .sd-nolink a { color:#1d5aa8; }
+.sd-open:hover { background:#004987; }
+.sd-nolink { margin-top:14px; font-size:12.5px; color:#4D4D4D; } .sd-nolink a { color:#005392; }
 .sd-facts { list-style:none; margin:0; padding:0; }
-.sd-facts li { font-size:13.5px; line-height:1.45; padding:7px 0 7px 12px; border-left:3px solid #2a78d6; background:#f3f8ff; margin:0 0 6px;
-  border-radius:0 4px 4px 0; color:#1a1a1a; }
-.sd-facts li.lead { border-left-color:#0f2540; background:#e6f0fb; }
-.sd-facts li b { color:#0f2540; } .sd-facts li i { font-style:normal; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.04em; color:#556270; display:block; }
-.sd-fw a, .sd-fw span { display:block; font-size:13px; margin:2px 0; } .sd-fw a { color:#1d5aa8; } .sd-fw span { color:#445; }
+.sd-facts li { font-size:13.5px; line-height:1.45; padding:7px 12px; background:#E3EDF6; margin:0 0 6px;
+  border-radius:8px; color:#262626; }
+.sd-facts li.lead { background:#C5DFEF; }
+.sd-facts li b { color:#262626; } .sd-facts li i { font-style:normal; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.04em; color:#737373; display:block; }
+.sd-fw a, .sd-fw span { display:block; font-size:13px; margin:2px 0; } .sd-fw a { color:#005392; } .sd-fw span { color:#4D4D4D; }
 /* a default finding in full: design, where, figure, claim, secondary results, comparison, caveat */
-.fd { border:1px solid #dfe5ec; border-top:4px solid var(--pc,#94a3b8); border-radius:8px; padding:11px 13px 12px; margin:0 0 8px; }
-.fd.lead { box-shadow:0 0 0 2px var(--pc,#94a3b8) inset; }
+.fd { border:1px solid #E3EDF6; border-radius:8px; padding:11px 13px 12px; margin:0 0 8px; }
+.fd.lead { box-shadow:0 0 0 2px var(--pc,#999999) inset; }
 .fd-top { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; }
-.fd-badge { font-size:11px; font-weight:600; border-radius:4px; padding:2px 8px; background:#0f2540; color:#fff; }
-.fd-prem { font-size:11px; font-weight:600; color:var(--pi,#556270); }
-.fd-where { font-size:12.5px; font-weight:600; color:#16283d; margin-top:7px; }
-.fd-big { font-size:32px; font-weight:750; line-height:1.05; letter-spacing:-.01em; font-variant-numeric:tabular-nums; color:var(--pi,#0f2540); margin:7px 0 4px; }
-.lpanel p.fd-claim { font-size:14px; line-height:1.45; font-weight:600; color:#16283d; margin:0 0 9px; }
+.fd-badge { font-size:11px; font-weight:600; border-radius:4px; padding:2px 8px; background:#262626; color:#FFFFFF; }
+.fd-prem { font-size:11px; font-weight:600; color:var(--pi,#737373); }
+.fd-prem::before { content:''; display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--pc,#999999); margin-right:5px; }
+.fd-where { font-size:12.5px; font-weight:600; color:#262626; margin-top:7px; }
+.fd-big { font-size:32px; font-weight:750; line-height:1.05; letter-spacing:-.01em; font-variant-numeric:tabular-nums; color:var(--pi,#262626); margin:7px 0 4px; }
+.lpanel p.fd-claim { font-size:14px; line-height:1.45; font-weight:600; color:#262626; margin:0 0 9px; }
 .fd-chips { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 9px; }
-.fd-chip { background:#f1f5f9; border-radius:8px; padding:5px 9px; font-size:11.5px; color:#16283d; }
-.fd-chip b { display:block; font-size:15px; color:var(--pi,#0f2540); font-variant-numeric:tabular-nums; }
-.lpanel p.fd-vs { font-size:12.5px; line-height:1.45; color:#16283d; margin:0 0 5px; }
-.lpanel p.fd-cav { font-size:12px; line-height:1.5; color:#56677b; margin:0 0 5px; }
-.lpanel p.fd-cite { font-size:11.5px; color:#56677b; margin:0; }
+.fd-chip { background:#F2F2F2; border-radius:8px; padding:5px 9px; font-size:11.5px; color:#262626; }
+.fd-chip b { display:block; font-size:15px; color:var(--pi,#262626); font-variant-numeric:tabular-nums; }
+.lpanel p.fd-vs { font-size:12.5px; line-height:1.45; color:#262626; margin:0 0 5px; }
+.lpanel p.fd-cav { font-size:12px; line-height:1.5; color:#737373; margin:0 0 5px; }
+.lpanel p.fd-cite { font-size:11.5px; color:#737373; margin:0; }
 .lbody.narrow table.ldocs td.lt { width:auto; } .lbody.narrow .lt-p { display:block; margin:2px 0 0; }
 @media (max-width:480px){ table.ldocs th, table.ldocs td { padding:6px 4px; font-size:12px; } }   /* a phone: the five columns fit */
 """
@@ -717,7 +742,7 @@ const LD = window.LD, C = LD.countries, DOCS = LD.docs, F = LD.featured, VB = LD
 // on the map through its country: its pip, and its card on hover.
 const ON = new Set(LD.on), shown = i => ON.has(F[i].p);
 const BYID = new Map(DOCS.map(d => [d.id, d]));
-const P = k => LD.prem[k] || {l:'', c:'#94a3b8', ink:'#556270'};
+const P = k => LD.prem[k] || {l:'', c:'#999999', ink:'#737373'};
 // what the page writes follows the language (tr8): the findings and headlines, which are this
 // page's own copy, included; the documents' titles, publishers, summaries and key statistics are
 // shown as recorded
@@ -746,7 +771,7 @@ function featButton(i, named, cls){
 function hlButton(h, cls){
   const p = h.p ? P(h.p) : null, d = BYID.get(h.d);
   const s = d ? (srcOf(d) || (h.doc ? '' : d.t)) : '';       // h.doc: the sentence IS the document's title
-  return `<button type='button' class='hl ${cls}' data-doc='${h.d}' data-b='${esc(h.b || '')}' style='--pc:${p ? p.c : '#94a3b8'}' title='${esc(tr8('Open the source document'))}'>`
+  return `<button type='button' class='hl ${cls}' data-doc='${h.d}' data-b='${esc(h.b || '')}' style='--pc:${p ? p.c : '#999999'}' title='${esc(tr8('Open the source document'))}'>`
     + (p ? `<span class='hl-k'><span class='hl-p' style='color:${p.ink}'>${esc(PL(h.p))}</span></span>` : '')
     + (h.b ? `<span class='hl-b'>${esc(tr8(h.b))}</span>` : '')
     + `<span class='hl-t'>${esc(h.b ? tr8(h.t) : h.t)}</span>`
@@ -860,7 +885,7 @@ function buildOverview(on){
   const isos = Object.keys(C).sort((a, b) => feat(a) - feat(b));   // the countries with a callout on top, as on the map
   ov.innerHTML = ovBoxes().map(([x, y, bw, bh], i) => {
     const u = 1.2 * bw / w;   // the map's dots and pips at 1.2 px a unit, whatever the panel's scale
-    const paths = OVPATHS.filter(o => o.b[2] > x && o.b[0] < x + bw && o.b[3] > y && o.b[1] < y + bh).map(o => o.html).join('');
+    const paths = OVPATHS.filter(o => o.b[2] > x && o.b[0] < x + bw && o.b[3] > y && o.b[1] < y + bh).map(o => o.html).join('') + document.getElementById('lwl').innerHTML;
     const dots = isos.filter(iso => C[iso].x > x && C[iso].x < x + bw && C[iso].y > y && C[iso].y < y + bh).map(iso => {
       const c = C[iso], r = (feat(iso) ? 4.2 : 2.8) * u;
       return `<circle class='ldot${feat(iso) ? ' feat' : ''}' data-iso='${iso}' cx='${c.x}' cy='${c.y}' r='${r.toFixed(2)}'/>`

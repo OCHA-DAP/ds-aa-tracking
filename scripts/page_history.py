@@ -51,7 +51,7 @@ LIVE = ["active", "updating", "development"]
 LIFE_ON = {"active": True, "updating": True, "development": False}   # default filter state
 SPLIT_YEAR = 2000          # years before this are summarised in one column
 SIM_COL = PAL[0]           # one colour for simulated activations across the page
-ACT_RED = "#e3322d"        # real activations (as on the framework pages)
+ACT_RED = "#ED1847"        # real activations (as on the framework pages)
 
 
 def _nofire(s):
@@ -480,11 +480,11 @@ function tlRowSvg(r, y0, X, a, b, W, labels){
     if(m.shape === 'blk'){ const w = Math.max(6, e1 - e0 - Math.min(8, Math.max(2, (e1 - e0) * .2)));
       g = `<rect class='mk' x='${((e0 + e1) / 2 - w / 2).toFixed(1)}' y='${mid - 6}' width='${w.toFixed(1)}' height='12' rx='2' fill='${m.fill}'/>`; }
     else if(m.shape === 's')
-      g = `<rect class='mk' x='${(m.x - 4.5).toFixed(1)}' y='${yy - 4.5}' width='9' height='9' rx='1.5' fill='${m.fill}' stroke='#fff' stroke-width='1'/>`;
+      g = `<rect class='mk' x='${(m.x - 4.5).toFixed(1)}' y='${yy - 4.5}' width='9' height='9' rx='1.5' fill='${m.fill}' stroke='#FFFFFF' stroke-width='1'/>`;
     else if(m.shape === 'd'){ const q = m.r + 1.5;
-      g = `<path class='mk' d='M${m.x.toFixed(1)} ${yy - q}l${q} ${q}l${-q} ${q}l${-q} ${-q}z' fill='${m.hollow ? '#fff' : m.fill}' stroke='${m.hollow ? m.fill : '#fff'}' stroke-width='1.5'/>`; }
+      g = `<path class='mk' d='M${m.x.toFixed(1)} ${yy - q}l${q} ${q}l${-q} ${q}l${-q} ${-q}z' fill='${m.hollow ? '#FFFFFF' : m.fill}' stroke='${m.hollow ? m.fill : '#FFFFFF'}' stroke-width='1.5'/>`; }
     else
-      g = `<circle class='mk' cx='${m.x.toFixed(1)}' cy='${yy}' r='${m.r.toFixed(1)}' fill='${m.hollow ? '#fff' : m.fill}' stroke='${m.hollow ? m.fill : '#fff'}' stroke-width='1.5'/>`;
+      g = `<circle class='mk' cx='${m.x.toFixed(1)}' cy='${yy}' r='${m.r.toFixed(1)}' fill='${m.hollow ? '#FFFFFF' : m.fill}' stroke='${m.hollow ? m.fill : '#FFFFFF'}' stroke-width='1.5'/>`;
     const tip = tlEsc(m.tip), ext = m.href && !(/\.html$/.test(m.href) && m.href.indexOf('://') < 0);
     s += m.href
       ? `<a class='tlm' data-kind='${m.kind}' data-prec='${m.prec}' href='${tlEsc(m.href)}'${ext ? " target='_blank' rel='noopener'" : ''} data-tip='${tip}' aria-label='${tip}'>${g}</a>`
@@ -601,7 +601,7 @@ function tlPRows(){   // the portfolio rows the filters let through
       const spans = r.life === '' ? [] : tlNa(r.cov, r.why, tr8(r.name), 4, 20, use).concat(tlUse(use, 4, 20, utip), r.cov
         ? [{t0: Date.UTC(r.cov[0], 0, 1), t1: Date.UTC(r.cov[1] + 1, 0, 1), y: 4, hh: 20, cls: 'tlcovt',
             tip: tr8('{0}: analysed {1}–{2}; its simulated activations are in the views below', tr8(r.name), r.cov[0], r.cov[1])}] : []);
-      return {h: 28, lab, bg: i % 2 ? '#fafbfc' : '', spans,
+      return {h: 28, lab, bg: i % 2 ? '#FFFFFF' : '', spans,
               marks: r.ev.filter(e => adh || !e.ah).map(e => tlEvMark(e, r, false))};
     });
 }
@@ -624,7 +624,7 @@ function tlFRows(k){   // the framework view: per version a band row, then one l
     // heading over each framework's versions, the earlier one's first, its bands in grey
     if(by && sec !== !!g.old){ sec = !!g.old;
       const head = tlEsc(g.old ? tr8('Earlier framework, replaced by the {0} framework', by) : tr8('The {0} framework', by));
-      out.push({h: g.old ? 34 : 22, lcls: 'tlsec', bg: '#eef3f8', lab: `<span class='tlw tlsect' title='${head}'>${head}</span>`}); }
+      out.push({h: g.old ? 34 : 22, lcls: 'tlsec', bg: '#E3EDF6', lab: `<span class='tlw tlsect' title='${head}'>${head}</span>`}); }
     const st = g.start ? tlParse(g.start)[0] : null, en = g.end ? tlParse(g.end)[0] : tlEnd;
     const dev = /development/.test(g.st || '');
     const vl = g.v ? tr8('version {0}', g.v) : tr8('version not recorded');
@@ -644,7 +644,7 @@ function tlFRows(k){   // the framework view: per version a band row, then one l
                             txt: tr8('analysed {0}–{1}', g.cover[0], g.cover[1])}
                : {t0: NA0, t1: st != null ? st : NA1,
                   txt: why === 'nb' ? tr8('no backtest recorded') : tr8('analysed period not recorded')};
-    out.push({h: 26, lcls: 'tlver', bg: '#f6f8fb',
+    out.push({h: 26, lcls: 'tlver', bg: '#F2F2F2',
       lab: `<span class='tln' title='${tlEsc(tip)}'><b>${tlEsc(vl)}</b> <span class='tlst${dev ? ' dev' : ''}'>${tlEsc(stat)}</span></span>`,
       spans: [Object.assign({y: 5, hh: 16, cls: 'tlcovt', tip}, note)].concat(st != null ? [{t0: st, t1: Math.max(en, st + DAY), y: 5, hh: 16, tip,
         cls: 'tlband' + (g.old ? ' old' : dev ? ' dev' : '') + (g.end ? '' : ' open'),
@@ -830,7 +830,7 @@ def build_history(page, d):
                           ev=[_tl_ev(ev, True) for ev in ah]))
     tl_rows += sorted(ah_rows, key=lambda r: r["name"])
     tl = dict(rows=tl_rows, fw=tl_fw, by=tl_by, today=date.today().isoformat(), start=TL_START,
-              hz={h: PAL[HAZARDS.index(h)] for h in HAZARDS}, other="#64748b", sim=SIM_COL,
+              hz={h: PAL[HAZARDS.index(h)] for h in HAZARDS}, other="#737373", sim=SIM_COL,
               red=ACT_RED, life=dict(LIFE_LABEL, retired="retired"))
 
     def rate(f, w=lambda x: x):
@@ -991,14 +991,14 @@ def build_history(page, d):
  <span class='tlr' id='tl-p-r'></span><span class='cnt' id='tl-p-n'></span></div>
 <div class='tl' id='tl-p'><div class='tll'></div><div class='tlsc'><svg role='group'
  {ATTR("aria-label", "Real activations by date, one row per framework")}></svg></div></div>
-<p class='legend'>{hz_key} · {TB("size: money released (<span class='tlk ring'></span> amount not recorded) · <span class='tlk dia' style='background:#8a93a0'></span> non-framework allocation · faint bar behind a mark: the month, or the whole year, its date is known to · <span class='tlk sq na'></span> outside the years the framework's backtest analysed, or no backtest recorded (hover a row for its years) · <span class='tlk sq use'></span> the version in use, from the year it took effect: real activations only, as in the grid below · dashed red line: today. Drag along the dates (top or bottom) to zoom.")}</p>
+<p class='legend'>{hz_key} · {TB("size: money released (<span class='tlk ring'></span> amount not recorded) · <span class='tlk dia' style='background:#999999'></span> non-framework allocation · faint bar behind a mark: the month, or the whole year, its date is known to · <span class='tlk sq na'></span> outside the years the framework's backtest analysed, or no backtest recorded (hover a row for its years) · <span class='tlk sq use'></span> the version in use, from the year it took effect: real activations only, as in the grid below · dashed red line: today. Drag along the dates (top or bottom) to zoom.")}</p>
 <h2 id='tl-f-sec'>{T("One framework, version by version")}</h2>
 <p class='meta'>{TBF("Each version is a band from the day it took effect, with one lane per window under it: <span class='tlk sq' style='background:{sim}'></span> the years its trigger would have activated in its backtest, which is fixed before the version is endorsed and so drawn only before the version's start (dotted line), and <span class='tlk' style='background:{red}'></span> its real activations, which can only come after; the backtests give years today, and the day (for storms the hour) appears as the trigger analyses provide it.", sim=SIM_COL, red=ACT_RED)}</p>
 <div class='tlbar'><label>{T("framework")} <select id='tlfw'></select></label><span class='tlr' id='tl-f-r'></span></div>
 <p class='meta' id='tl-f-head'></p>
 <div class='tl' id='tl-f'><div class='tll'></div><div class='tlsc'><svg role='group'
  {ATTR("aria-label", "One framework: its versions, simulated and real activations by date")}></svg></div></div>
-<p class='legend'>{TBF("<span class='tlk sq' style='background:#dbe9f6;box-shadow:inset 0 0 0 1px #8fb2d6'></span> version endorsed · <span class='tlk sq' style='background:#fdf1dc;box-shadow:inset 0 0 0 1px #e0b766'></span> version in development · <span class='tlk sq' style='background:#eceff3;box-shadow:inset 0 0 0 1px #aab2bd'></span> version of an earlier framework, replaced by a new one · <span class='tlk sq' style='background:#eaf0f6'></span> years its backtest analysed, written in the version's row (no mark: would not have activated) · <span class='tlk sq na'></span> not in the analysed period, or no backtest recorded: no simulation there · <span class='tlk sq use'></span> the version in use, from the year it took effect to its end: real activations only · <span class='tlk sq' style='background:{sim}'></span> would have activated: a block for the year, a square on the day or hour · <span class='tlk' style='background:{red}'></span> real activation, sized by the money released.", sim=SIM_COL, red=ACT_RED)}</p>"""
+<p class='legend'>{TBF("<span class='tlk sq' style='background:#E3EDF6;box-shadow:inset 0 0 0 1px #64BDEA'></span> version endorsed · <span class='tlk sq' style='background:#FAF0BB;box-shadow:inset 0 0 0 1px #FFC800'></span> version in development · <span class='tlk sq' style='background:#F2F2F2;box-shadow:inset 0 0 0 1px #BFBFBF'></span> version of an earlier framework, replaced by a new one · <span class='tlk sq' style='background:#E3EDF6'></span> years its backtest analysed, written in the version's row (no mark: would not have activated) · <span class='tlk sq na'></span> not in the analysed period, or no backtest recorded: no simulation there · <span class='tlk sq use'></span> the version in use, from the year it took effect to its end: real activations only · <span class='tlk sq' style='background:{sim}'></span> would have activated: a block for the year, a square on the day or hour · <span class='tlk' style='background:{red}'></span> real activation, sized by the money released.", sim=SIM_COL, red=ACT_RED)}</p>"""
     grid_note = TB(
         "The version simulated is the current one; where the current version has no recorded backtest, the "
         "latest version that has one, as the row says. A solid red marker is an activation under the version "
@@ -1024,85 +1024,85 @@ def build_history(page, d):
     panels = f"""
 <style>
 .lf {{ display:inline-block; padding:0 8px; border-radius:9px; font-size:11px; font-weight:600; white-space:nowrap; }}
-.lf-active {{ background:#dbe9f6; color:#17548a; }} .lf-updating {{ background:#e6f1f8; color:#2b6d99; }}
-.lf-development {{ background:#fdf1dc; color:#8a5c0a; }}
-.muted {{ color:#666; }}
+.lf-active {{ background:#E3EDF6; color:#004987; }} .lf-updating {{ background:#E3EDF6; color:#005392; }}
+.lf-development {{ background:#FAF0BB; color:#815017; }}
+.muted {{ color:#737373; }}
 .fbar input[type=checkbox] {{ vertical-align:-2px; }}
-.fbar .cnt {{ font-size:12px; color:#666; margin-left:auto; }}
-.hscroll {{ max-height:none; background:#fff; }}
+.fbar .cnt {{ font-size:12px; color:#737373; margin-left:auto; }}
+.hscroll {{ max-height:none; background:#FFFFFF; }}
 table.hgrid {{ border-collapse:separate; border-spacing:0; font-size:12px; }}
-table.hgrid th, table.hgrid td {{ border-bottom:1px solid #eef0f3; }}
-table.hgrid thead th {{ background:#eef3f8; font-size:10px; font-weight:600; color:#445; padding:4px 0;
-  text-align:center; border-bottom:2px solid #cbd6e2; position:sticky; top:0; z-index:2; }}
-table.hgrid thead th.dec {{ color:#111; }}
-table.hgrid th.fw {{ position:sticky; left:0; z-index:1; background:#fff; text-align:left; font-weight:400;
-  padding:5px 10px; min-width:340px; max-width:360px; border-right:1px solid #dde3ea; }}
-table.hgrid thead th.fw {{ background:#eef3f8; z-index:3; font-size:12px; }}
+table.hgrid th, table.hgrid td {{ border-bottom:1px solid #F2F2F2; }}
+table.hgrid thead th {{ background:#E3EDF6; font-size:10px; font-weight:600; color:#4D4D4D; padding:4px 0;
+  text-align:center; border-bottom:2px solid #C5DFEF; position:sticky; top:0; z-index:2; }}
+table.hgrid thead th.dec {{ color:#262626; }}
+table.hgrid th.fw {{ position:sticky; left:0; z-index:1; background:#FFFFFF; text-align:left; font-weight:400;
+  padding:5px 10px; min-width:340px; max-width:360px; border-right:1px solid #C5DFEF; }}
+table.hgrid thead th.fw {{ background:#E3EDF6; z-index:3; font-size:12px; }}
 table.hgrid th.fw a {{ font-weight:600; }}
-.rate {{ display:block; font-size:11px; color:#666; margin-top:1px; }}
+.rate {{ display:block; font-size:11px; color:#737373; margin-top:1px; }}
 table.hgrid td {{ width:34px; min-width:34px; max-width:34px; height:34px; padding:0; text-align:center; line-height:1.1; }}
-table.hgrid td sup {{ font-size:9px; color:#a11; margin-left:-2px; }}
-table.hgrid td + td {{ border-left:1px solid #f4f5f7; }}
-table.hgrid td.na, p.legend .sw.na {{ background:repeating-linear-gradient(135deg, #f3f5f8 0 3px, #d5dce5 3px 4.5px); }}
-table.hgrid td.use {{ background:#fbf6ee; }}
+table.hgrid td sup {{ font-size:9px; color:#A71F36; margin-left:-2px; }}
+table.hgrid td + td {{ border-left:1px solid #F2F2F2; }}
+table.hgrid td.na, p.legend .sw.na {{ background:repeating-linear-gradient(135deg, #F2F2F2 0 3px, #C5DFEF 3px 4.5px); }}
+table.hgrid td.use {{ background:#FAF0BB; }}
 table.hgrid a.mk {{ text-decoration:none; }} table.hgrid a.mk:hover .dot {{ transform:scale(1.25); }}
-table.hgrid td.old, table.hgrid th.old {{ min-width:52px; width:52px; border-right:2px solid #cbd6e2; font-size:11px; }}
-table.hgrid td.old .of {{ color:#666; }}
-table.hgrid tr.hrow:hover th.fw, table.hgrid tr.hrow:hover td:not(.na) {{ background:#f2f7fc; }}
+table.hgrid td.old, table.hgrid th.old {{ min-width:52px; width:52px; border-right:2px solid #C5DFEF; font-size:11px; }}
+table.hgrid td.old .of {{ color:#737373; }}
+table.hgrid tr.hrow:hover th.fw, table.hgrid tr.hrow:hover td:not(.na) {{ background:#E3EDF6; }}
 table.hgrid .dot {{ margin:0 1px; }}
 .dot.sim {{ background:{SIM_COL}; width:11px; height:11px; }}
-table.hgrid .dot.real {{ width:10px; height:10px; box-shadow:0 0 0 1.5px #fff, 0 0 0 3px {ACT_RED}; margin:0 3px; }}
+table.hgrid .dot.real {{ width:10px; height:10px; box-shadow:0 0 0 1.5px #FFFFFF, 0 0 0 3px {ACT_RED}; margin:0 3px; }}
 table.hgrid .dot.old {{ width:8px; height:8px; margin:0 2px; }}
-p.legend .sw {{ display:inline-block; width:14px; height:12px; background:#fff; border:1px solid #dde3ea; vertical-align:middle; margin:0 2px; }}
+p.legend .sw {{ display:inline-block; width:14px; height:12px; background:#FFFFFF; border:1px solid #C5DFEF; vertical-align:middle; margin:0 2px; }}
 @media (max-width:700px) {{ table.hgrid th.fw {{ min-width:170px; max-width:200px; }} }}
 /* the interactive timeline */
 #tl-p-sec, #tl-f-sec {{ scroll-margin-top:84px; }}   /* clear of the sticky filter bar */
-.tl {{ display:flex; background:#fff; border:1px solid #e0e0e0; border-radius:6px; margin:6px 0 4px; }}
-.tl .tll {{ flex:0 0 250px; width:250px; border-right:1px solid #dde3ea; font-size:12px; min-width:0; }}
+.tl {{ display:flex; background:#FFFFFF; border:1px solid #E6E6E6; border-radius:6px; margin:6px 0 4px; }}
+.tl .tll {{ flex:0 0 250px; width:250px; border-right:1px solid #C5DFEF; font-size:12px; min-width:0; }}
 .tl .tlrow {{ display:flex; align-items:center; gap:6px; padding:0 8px; overflow:hidden; white-space:nowrap; box-sizing:border-box; }}
 .tl .tlb, .tl .tln, .tl .tlw {{ overflow:hidden; text-overflow:ellipsis; min-width:0; flex:1 1 auto; text-align:left; }}
-.tl .tlb {{ background:none; border:0; padding:0; font:inherit; font-weight:600; color:#17548a; cursor:pointer; }}
+.tl .tlb {{ background:none; border:0; padding:0; font:inherit; font-weight:600; color:#004987; cursor:pointer; }}
 .tl .tlb:hover {{ text-decoration:underline; }}
-.tl .tlb:focus-visible, .tlbar button:focus-visible {{ outline:2px solid #17548a; outline-offset:1px; }}
+.tl .tlb:focus-visible, .tlbar button:focus-visible {{ outline:2px solid #004987; outline-offset:1px; }}
 .tl .lf {{ flex:0 0 auto; font-size:10px; padding:0 6px; }}
-.lf-retired {{ background:#eceff3; color:#555; }} .lf-ah {{ background:#f4eefa; color:#5b3d80; }}
-.tl .tlrow.tlver {{ background:#f6f8fb; }} .tl .tlw {{ padding-left:14px; color:#334; }}
-.tl .tlst {{ font-size:10.5px; color:#17548a; }} .tl .tlst.dev {{ color:#8a5c0a; }}
+.lf-retired {{ background:#F2F2F2; color:#4D4D4D; }} .lf-ah {{ background:#E4D7E8; color:#5B2C86; }}
+.tl .tlrow.tlver {{ background:#F2F2F2; }} .tl .tlw {{ padding-left:14px; color:#262626; }}
+.tl .tlst {{ font-size:10.5px; color:#004987; }} .tl .tlst.dev {{ color:#815017; }}
 .tl .tlsc {{ flex:1 1 auto; min-width:0; overflow-x:auto; overflow-y:hidden; }}
 .tl svg {{ display:block; font-family:inherit; }}
-.tl .tlg {{ stroke:#eef0f3; }} .tl .tlg.maj {{ stroke:#d3dbe4; }}
-.tl .tlt {{ font-size:10.5px; fill:#556; }}
+.tl .tlg {{ stroke:#F2F2F2; }} .tl .tlg.maj {{ stroke:#C5DFEF; }}
+.tl .tlt {{ font-size:10.5px; fill:#4D4D4D; }}
 .tl .tltoday {{ stroke:{ACT_RED}; stroke-dasharray:3 3; opacity:.55; }}
-.tl .tlbr {{ fill:#000; fill-opacity:0; cursor:col-resize; touch-action:none; }}
-.tl .tlbr:hover {{ fill:#2a78d6; fill-opacity:.06; }}
-.tl .tlsel {{ fill:#2a78d6; fill-opacity:.12; pointer-events:none; }}
+.tl .tlbr {{ fill:#000000; fill-opacity:0; cursor:col-resize; touch-action:none; }}
+.tl .tlbr:hover {{ fill:#0074B7; fill-opacity:.06; }}
+.tl .tlsel {{ fill:#0074B7; fill-opacity:.12; pointer-events:none; }}
 .tl .tlext {{ opacity:.22; pointer-events:none; }}
-.tl .tlamt, .tl .tlbt {{ font-size:10px; fill:#334; pointer-events:none; }}
-.tl .tlband {{ fill:#dbe9f6; stroke:#8fb2d6; }} .tl .tlband.open {{ fill-opacity:.55; }}
-.tl .tlband.dev {{ fill:#fdf1dc; stroke:#e0b766; stroke-dasharray:4 3; }}
-.tl .tlband.old {{ fill:#eceff3; stroke:#aab2bd; }}   /* an earlier framework, replaced by a new one */
-.tl .tluse {{ fill:#f8eedc; }}   /* the version in use: the grid's cream (td.use), a shade deeper on the white rows */
-.tl .tlrow.tlsec {{ background:#eef3f8; white-space:normal; line-height:1.25; }}   /* a heading may wrap: two lines */
-.tl .tlsect {{ padding-left:0; font-weight:600; color:#334; max-height:100%; }}
-.tl .tlcov {{ fill:#eaf0f6; }}
+.tl .tlamt, .tl .tlbt {{ font-size:10px; fill:#262626; pointer-events:none; }}
+.tl .tlband {{ fill:#E3EDF6; stroke:#64BDEA; }} .tl .tlband.open {{ fill-opacity:.55; }}
+.tl .tlband.dev {{ fill:#FAF0BB; stroke:#FFC800; stroke-dasharray:4 3; }}
+.tl .tlband.old {{ fill:#F2F2F2; stroke:#BFBFBF; }}   /* an earlier framework, replaced by a new one */
+.tl .tluse {{ fill:#FAF0BB; }}   /* the version in use: the grid's cream (td.use), a shade deeper on the white rows */
+.tl .tlrow.tlsec {{ background:#E3EDF6; white-space:normal; line-height:1.25; }}   /* a heading may wrap: two lines */
+.tl .tlsect {{ padding-left:0; font-weight:600; color:#262626; max-height:100%; }}
+.tl .tlcov {{ fill:#E3EDF6; }}
 .tl .tlna {{ fill:url(#tlhatch); }}   /* outside the analysed period: the pattern in the page's hidden svg */
-.tl .tlcovt {{ fill:#000; fill-opacity:0; }} .tl .tlnote {{ fill:#5b6573; }}
-.tl .tlvs {{ stroke:#7d8b99; stroke-dasharray:2 3; }}
+.tl .tlcovt {{ fill:#000000; fill-opacity:0; }} .tl .tlnote {{ fill:#737373; }}
+.tl .tlvs {{ stroke:#999999; stroke-dasharray:2 3; }}
 .tl .tlm {{ cursor:pointer; outline:none; }} .tl g.tlm {{ cursor:default; }}
 .tl .tlm .mk {{ transform-box:fill-box; transform-origin:center; }}
 .tl .tlm:hover .mk, .tl .tlm:focus .mk {{ transform:scale(1.35); }}
-.tl .tlm:focus-visible .mk {{ stroke:#111; stroke-width:2; }}
+.tl .tlm:focus-visible .mk {{ stroke:#262626; stroke-width:2; }}
 @media (prefers-reduced-motion: no-preference) {{ .tl .tlm .mk {{ transition:transform .12s ease-out; }} }}
 .tlbar {{ display:flex; gap:8px 14px; flex-wrap:wrap; align-items:center; font-size:12.5px; margin:6px 0; }}
 .tlbar .tlr {{ display:flex; gap:6px 10px; flex-wrap:wrap; align-items:center; }}
 .tlbar input[type=date], .tlbar select, .tlbar button {{ font:inherit; font-size:12px; }}
-.tlbar .rhint {{ color:#666; font-size:11.5px; }} .tlbar .cnt {{ font-size:12px; color:#666; margin-left:auto; }}
+.tlbar .rhint {{ color:#737373; font-size:11.5px; }} .tlbar .cnt {{ font-size:12px; color:#737373; margin-left:auto; }}
 .tlk {{ display:inline-block; width:10px; height:10px; border-radius:50%; vertical-align:-1px; margin:0 2px; }}
 .tlk.sq {{ border-radius:2px; }} .tlk.dia {{ transform:rotate(45deg) scale(.85); border-radius:1px; }}
-.tlk.ring {{ background:#fff !important; box-shadow:inset 0 0 0 1.5px #667; }}
-.tlk.na {{ background:repeating-linear-gradient(135deg, #f3f5f8 0 3px, #d5dce5 3px 4.5px); box-shadow:inset 0 0 0 1px #dde3ea; }}
-.tlk.use {{ background:#f8eedc; box-shadow:inset 0 0 0 1px #eadcc0; }}
-#tltip {{ position:fixed; z-index:60; display:none; max-width:340px; background:#1f2733; color:#fff; font-size:12px;
+.tlk.ring {{ background:#FFFFFF !important; box-shadow:inset 0 0 0 1.5px #737373; }}
+.tlk.na {{ background:repeating-linear-gradient(135deg, #F2F2F2 0 3px, #C5DFEF 3px 4.5px); box-shadow:inset 0 0 0 1px #C5DFEF; }}
+.tlk.use {{ background:#FAF0BB; box-shadow:inset 0 0 0 1px #E6E6E6; }}
+#tltip {{ position:fixed; z-index:60; display:none; max-width:340px; background:#262626; color:#FFFFFF; font-size:12px;
   line-height:1.45; padding:7px 10px; border-radius:5px; white-space:pre-line; pointer-events:none;
   box-shadow:0 2px 8px rgba(0,0,0,.2); }}
 @media (max-width:700px) {{ .tl .tll {{ flex-basis:128px; width:128px; font-size:11px; }} .tl .lf {{ display:none; }}
@@ -1114,12 +1114,12 @@ p.legend .sw {{ display:inline-block; width:14px; height:12px; background:#fff; 
  <span class='cnt' id='hn'></span></div>
 <svg width='0' height='0' style='position:absolute' aria-hidden='true' focusable='false'><defs>
  <pattern id='tlhatch' width='4.5' height='4.5' patternUnits='userSpaceOnUse' patternTransform='rotate(45)'>
-  <rect width='4.5' height='4.5' fill='#f3f5f8'/><rect width='1.5' height='4.5' fill='#d5dce5'/></pattern></defs></svg>
+  <rect width='4.5' height='4.5' fill='#F2F2F2'/><rect width='1.5' height='4.5' fill='#C5DFEF'/></pattern></defs></svg>
 {tl_html}
 <h2>{T("Every current framework, year by year")}</h2>
 <p class='meta'>{TBF("One row per framework: its current trigger run over the past years (the backtest), and its real activations. Each row gives the years its backtest analysed; years outside them are hatched, as no simulation exists for them. Years before {y} are summarised in the first column (years the trigger would have activated / years simulated). Hover a cell for the windows and the money; the framework's page has its window-by-window grid.", y=SPLIT_YEAR)}</p>
 {grid}
-<p class='legend'>{TB("<span class='dot sim'></span> would have activated (simulation, any window) · <span class='dot real'></span> activated, money released · <span class='dot old'></span> activated under a different version (hover for which) · <sup style='color:#a11'>2</sup> several activations that year · <span class='sw'></span> analysed year, would not have activated · <span class='sw na'></span> not in the analysed period, or no backtest recorded · <span class='sw use'></span> the version in use: real activations only")}</p>
+<p class='legend'>{TB("<span class='dot sim'></span> would have activated (simulation, any window) · <span class='dot real'></span> activated, money released · <span class='dot old'></span> activated under a different version (hover for which) · <sup style='color:#A71F36'>2</sup> several activations that year · <span class='sw'></span> analysed year, would not have activated · <span class='sw na'></span> not in the analysed period, or no backtest recorded · <span class='sw use'></span> the version in use: real activations only")}</p>
 <p class='meta'>{grid_note}{after_note}{repl_note} {no_bt_note}</p>"""
     js = TL_JS + """
 function hstate(){

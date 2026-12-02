@@ -20,6 +20,7 @@ from html import escape as html_escape
 from html import unescape as html_unescape
 from pathlib import Path
 
+import ocha_icons
 import pandas as pd
 import site_i18n as i18n
 from site_i18n import ATTR, TB, T
@@ -79,13 +80,13 @@ W, H = VB_W, VB_H                       # kept for callers; the view box is 0 0 
 # Lifecycle colours, glyphs, callout directions and centroids mirror the KB public map
 # (ds-knowledge-base/scripts/gen_public_site.py) so the two sites read the same.
 # framework status (aa.v_framework_lifecycle): 'updating' shares the active colour, hatched
-STATUS_COLOR = {"active": "#2171b5", "updating": "#2171b5", "development": "#9ecae1"}
+STATUS_COLOR = {"active": "#0074B7", "updating": "#0074B7", "development": "#64BDEA"}
 STATUS_LABEL = {"active": "Active", "updating": "Being updated", "development": "In development"}
 # map layers (index.html toggles). A pair can sit on several layers; the pin takes the
 # style of the first ENABLED layer in this order (a framework with ad hoc allocations is
 # drawn as a framework while the framework layer is on).
 LAYER_ORDER = ("framework", "retired", "adhoc", "tech")
-LAYER_COLOR = {"adhoc": "#74c476", "retired": "#9e9e9e", "tech": "#2a9d8f"}
+LAYER_COLOR = {"adhoc": "#72BF44", "retired": "#999999", "tech": "#763F98"}
 LAYER_LABEL = {"framework": "Current frameworks", "adhoc": "Non-framework allocations", "retired": "Retired",
                "tech": "Technical support"}
 DISP_LABEL = {**STATUS_LABEL, "retired": "Retired", "pipeline": "No framework version yet",
@@ -102,8 +103,8 @@ SHEET_LIFECYCLE = {"active": "active", "activated_implementing": "active", "moni
 TRIGGER_VALIDATION_URL = ""
 # framework_version.analysis_ref is 'repo@branch:path' in the team's GitHub org
 ANALYSIS_REPO_BASE = "https://github.com/OCHA-DAP/"
-HAZ_COLOR = {"flood": "#2a78d6", "drought": "#eb6834", "storm": "#8e5bd9",
-             "cholera": "#1baf7a", "plague": "#b8860b"}
+HAZ_COLOR = {"flood": "#0074B7", "drought": "#F58220", "storm": "#A05FB4",
+             "cholera": "#338C46", "plague": "#CF9220"}
 HAZ_LABEL = {"storm": "Trop. cyclones", "flood": "Floods", "drought": "Drought",
              "cholera": "Cholera", "plague": "Plague", "food_insecurity": "Food insecurity",
              "locusts": "Locusts", "general": "No specific hazard"}
@@ -141,31 +142,18 @@ def _haz_label(h):
     return HAZ_LABEL.get(h, "Other hazard")
 HAZ_GLYPH = {"storm": "tropical-cyclone", "flood": "flood", "drought": "drought",
              "cholera": "cholera", GENERAL: "general"}
+# the glyph inside a pin: OCHA's Humanitarian Icons (D262; scripts/ocha_icons.py), each as
+# [viewBox, shapes], coloured by the page's CSS (white inside a pin). Cholera takes the Epidemic
+# icon: the set has no cholera icon. Two marks are not hazards and so are not in the set: a dot
+# for a hazard without an icon yet, and an open ring for "no specific hazard" (D202), so it
+# reads as no hazard rather than an unlabelled one.
 HAZARD_SVG = {
-    "drought": '<circle cx="12" cy="12" r="3.6" fill="#fff"/><g stroke="#fff" stroke-width="1.7" stroke-linecap="round">'
-               '<line x1="12" y1="2.5" x2="12" y2="5.5"/><line x1="12" y1="18.5" x2="12" y2="21.5"/>'
-               '<line x1="2.5" y1="12" x2="5.5" y2="12"/><line x1="18.5" y1="12" x2="21.5" y2="12"/>'
-               '<line x1="5.2" y1="5.2" x2="7.3" y2="7.3"/><line x1="16.7" y1="16.7" x2="18.8" y2="18.8"/>'
-               '<line x1="18.8" y1="5.2" x2="16.7" y2="7.3"/><line x1="7.3" y1="16.7" x2="5.2" y2="18.8"/></g>',
-    "flood": '<g fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round">'
-             '<path d="M2 8.5c2 0 2 2 4 2s2-2 4-2 2 2 4 2 2-2 4-2 2 2 4 2"/>'
-             '<path d="M2 13.5c2 0 2 2 4 2s2-2 4-2 2 2 4 2 2-2 4-2 2 2 4 2"/>'
-             '<path d="M2 18.5c2 0 2 2 4 2s2-2 4-2 2 2 4 2 2-2 4-2 2 2 4 2"/></g>',
-    "tropical-cyclone": '<circle cx="12" cy="12" r="2.2" fill="#fff"/>'
-             '<g fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round">'
-             '<path d="M12 4.2c4.2 0 7 2.1 7 5 0 2-1.8 3.2-4 3.2"/>'
-             '<path d="M12 19.8c-4.2 0-7-2.1-7-5 0-2 1.8-3.2 4-3.2"/></g>',
-    "cholera": '<circle cx="12" cy="12" r="3.2" fill="#fff"/>'
-             '<g stroke="#fff" stroke-width="1.6" stroke-linecap="round">'
-             '<line x1="12" y1="4" x2="12" y2="6.4"/><line x1="12" y1="17.6" x2="12" y2="20"/>'
-             '<line x1="4" y1="12" x2="6.4" y2="12"/><line x1="17.6" y1="12" x2="20" y2="12"/>'
-             '<line x1="6.3" y1="6.3" x2="8" y2="8"/><line x1="16" y1="16" x2="17.7" y2="17.7"/>'
-             '<line x1="17.7" y1="6.3" x2="16" y2="8"/><line x1="8" y1="16" x2="6.3" y2="17.7"/></g>'
-             '<g fill="#fff"><circle cx="12" cy="3.6" r="1.1"/><circle cx="12" cy="20.4" r="1.1"/>'
-             '<circle cx="3.6" cy="12" r="1.1"/><circle cx="20.4" cy="12" r="1.1"/></g>',
-    "other": '<circle cx="12" cy="12" r="3.5" fill="#fff"/>',
-    # no specific hazard (D202): an open ring, so it reads as no hazard rather than an unlabelled one
-    "general": '<circle cx="12" cy="12" r="5.2" fill="none" stroke="#fff" stroke-width="2"/>',
+    "drought": list(ocha_icons.ICONS["Drought"]),
+    "flood": list(ocha_icons.ICONS["Flood"]),
+    "tropical-cyclone": list(ocha_icons.ICONS["Cyclone"]),
+    "cholera": list(ocha_icons.ICONS["Epidemic"]),
+    "other": ["0 0 48 48", "<circle cx='24' cy='24' r='8'/>"],
+    "general": ["0 0 48 48", "<circle cx='24' cy='24' r='11' fill='none' stroke='currentColor' stroke-width='4.5'/>"],
 }
 CENTROID = {   # iso3 -> (lat, lon) for the callout anchor dot
     "AFG": (33.9, 67.7), "BFA": (12.2, -1.6), "BGD": (23.7, 90.4), "COD": (-2.9, 23.6),
@@ -257,10 +245,71 @@ def announcements(path=ANNOUNCEMENTS):
 
 
 # ---------------------------------------------------------------- world base
+# The world-scale base (the Map, the Learning map, the phone's insets) is the United Nations
+# Clear Map (D262): its areas and its boundary lines, prepared by scripts/fetch_un_boundaries.py
+# into reference/un_clear_map_world.json, the only thing the build reads (a build never waits on
+# the UN's service). The edge of a shape is drawn only as a coastline; every boundary on land is
+# one of the service's lines, in the style of its type (LINE_STYLE), so a line the UN draws dashed
+# or dotted is never redrawn solid. The areas the UN shows apart (Jammu and Kashmir, Aksai Chin,
+# Arunachal Pradesh) are shapes of their own, under the service's codes, never part of a country.
+UN_WORLD = ROOT / "reference" / "un_clear_map_world.json"
+# the service's line types as drawn here: 1 international boundary and 2 special boundary line
+# solid (as the service draws both at world scale), 3 armistice or international administrative
+# line dashed, 4 other line of separation dotted (the Line of Control in Jammu and Kashmir)
+LINE_TYPES = ("1", "2", "3", "4")
+# the notes the UN asks for beside a map that draws these lines (brand.unocha.org, map
+# disclaimers): the line types that call for each
+MAP_NOTES = (
+    ("4", "Dotted line represents approximately the Line of Control in Jammu and Kashmir agreed upon by India "
+          "and Pakistan. The final status of Jammu and Kashmir has not yet been agreed upon by the parties."),
+    ("3", "Final boundary between the Republic of Sudan and the Republic of South Sudan has not yet been determined."),
+)
+_UN = {}
+
+
+def un_world():
+    if "d" not in _UN:
+        d = json.loads(UN_WORLD.read_text())
+        if set(d["lines"]) != set(LINE_TYPES) or not d["areas"]:
+            raise SystemExit(f"FATAL: {UN_WORLD.name}: not the file scripts/fetch_un_boundaries.py writes")
+        _UN["d"] = d
+    return _UN["d"]
+
+
+def world_simplified():
+    """The world base: one row per area of the UN Clear Map (iso: its ISO3 code, or the
+    service's own code for an area shown apart; NAME: the UN's name; sts: the service's status
+    code, 99 for an area shown apart), simplified for a world-scale map."""
+    import geopandas as gpd
+    from shapely.geometry import MultiPolygon, Polygon
+    if "g" not in _UN:
+        _UN["g"] = gpd.GeoDataFrame(
+            [{"iso": code, "NAME": a["n"], "sts": a["sts"],
+              "geometry": MultiPolygon([Polygon(p[0], p[1:]) for p in a["p"]])}
+             for code, a in un_world()["areas"].items()], geometry="geometry", crs=4326)
+    return _UN["g"]
+
+
+def world_lines():
+    """The boundary lines of the world base by the service's type: {type: [[lon, lat], ...] lines}."""
+    return {t: un_world()["lines"][t]["l"] for t in LINE_TYPES}
+
+
+def map_notes():
+    """The disclaimer under a world map: the UN's short form, then the note for each special
+    line the base draws (as paragraphs marked for translation)."""
+    lines = world_lines()
+    notes = [n for typ, n in MAP_NOTES if lines[typ]]
+    return (f"<p class='mapdisc'>{T('The boundaries and names shown and the designations used on this map do not imply official endorsement or acceptance by the United Nations.')}"
+            + "".join(f" {T(n)}" for n in notes) + f" {T('World boundaries: United Nations Geospatial.')}</p>")
+
+
+# The zoomed country views stay on the edge-matched set (FieldMaps COD-AB: the country's own
+# units and its neighbours from one source, so no two sources meet on screen); Natural Earth
+# only says which neighbours a zoomed frame holds.
 WORLD_SRC = ROOT / "data" / "world" / "ne_50m_admin_0_countries.geojson"
 WORLD_URL = ("https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/"
              "geojson/ne_50m_admin_0_countries.geojson")
-WORLD_TOL = 0.03      # degrees; one topology for all countries -> borders stay shared
 
 
 def world_gdf():
@@ -278,22 +327,6 @@ def world_gdf():
     return g.dissolve("iso", as_index=False, aggfunc={"NAME": "first"})
 
 
-def world_simplified():
-    """The world base simplified as ONE topology so shared borders survive (cached)."""
-    import geopandas as gpd
-    cache = WORLD_SRC.parent / f"world_topo_{WORLD_TOL}.geojson"
-    if cache.exists():
-        return gpd.read_file(cache)
-    import topojson as tp
-    g = world_gdf()
-    topo = tp.Topology(g, prequantize=1_000_000, toposimplify=WORLD_TOL,
-                       topoquantize=False, shared_coords=True)
-    out = topo.to_gdf()
-    out = out[["iso", "NAME", "geometry"]]
-    out.to_file(cache, driver="GeoJSON")
-    return out
-
-
 def world_data(shown_iso, country_names):
     """World base as lon/lat rings per country (the page projects them); plus the
     largest-polygon bbox per country for framing."""
@@ -306,14 +339,19 @@ def world_data(shown_iso, country_names):
         rings = [[[round(x, 3), round(y, 3)] for x, y in ring.coords]
                  for poly in polys for ring in [poly.exterior, *poly.interiors]]
         data[iso] = {"n": country_names.get(iso, f["NAME"]), "on": iso in shown_iso, "r": rings}
+        if f["sts"] == 99:                 # an area the UN shows apart: never a country's colour
+            data[iso]["x"] = 1
         big = max(polys, key=lambda p: p.area)
         bboxes[iso] = [float(x) for x in big.bounds]
+    missing = sorted(set(shown_iso) - set(data))
+    if missing:
+        raise SystemExit(f"FATAL: no shape in {UN_WORLD.name} for {', '.join(missing)}: a country with a framework would be missing from the map")
     # the map is a picture for assistive technology: the country names and pins over it (the
     # callouts) are the buttons a keyboard reaches, and the frameworks table lists the same
     svg = (f"<svg id='map' viewBox='0 0 {VB_W:.1f} {VB_H:.1f}' preserveAspectRatio='xMidYMid meet' role='img' tabindex='-1' "
            f"{ATTR('aria-label', 'World map of the anticipatory action frameworks. Select a country by its name or a framework by its pin; the table below the map lists the same frameworks.')}>"
            f"<rect id='sea' x='{-VB_W}' y='{-VB_H}' width='{3*VB_W}' height='{3*VB_H}' fill='transparent'/>"
-           f"<g id='world'></g><g id='adm'></g></svg>")
+           f"<g id='world'></g><g id='wlines'></g><g id='adm'></g></svg>")
     return svg, bboxes, data
 
 
@@ -901,7 +939,7 @@ def status_help_html(open_=False):
     body = f"""<details id='statushelp' class='statushelp'{' open' if open_ else ''}><summary>{T("How statuses work — version lifecycle and the framework status inferred from it")}</summary>
  <div class='sh-grid'>
   <svg viewBox='0 0 960 392' class='sh-svg' role='img' {ATTR("aria-label", "Status diagram")}>
-   <defs><linearGradient id='shsplit' x1='0' y1='0' x2='1' y2='1'><stop offset='50%' stop-color='#dbeafe'/><stop offset='50%' stop-color='#e8f1f8'/></linearGradient><marker id='arr' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#64748b'/></marker></defs>
+   <defs><linearGradient id='shsplit' x1='0' y1='0' x2='1' y2='1'><stop offset='50%' stop-color='#E3EDF6'/><stop offset='50%' stop-color='#E3EDF6'/></linearGradient><marker id='arr' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#737373'/></marker></defs>
    <text x='10' y='22' class='sh-h'>Framework VERSION status (stored: one of three, recorded by the team)</text>
    <g class='sh-box'><rect x='10' y='40' width='120' height='40' rx='8'/><text x='70' y='65'>pre-development</text></g>
    <g class='sh-box'><rect x='170' y='40' width='120' height='40' rx='8'/><text x='230' y='65'>in development</text></g>
@@ -944,18 +982,18 @@ def status_help_html(open_=False):
 
 
 STATUS_HELP_CSS = r"""
-.statushelp { margin-top:14px; background:#fff; border:1px solid #e6eaef; border-radius:12px; padding:8px 16px; }
+.statushelp { margin-top:14px; background:#FFFFFF; border:1px solid #E3EDF6; border-radius:12px; padding:8px 16px; }
 .statushelp summary { cursor:pointer; color:var(--ocha); font-size:13px; }
-.sh-grid { overflow-x:auto; padding:8px 0 4px; } .sh-svg { width:100%; max-width:960px; height:auto; display:block; font-family:-apple-system,'Segoe UI',Roboto,sans-serif; }
-.sh-h { font-size:12px; font-weight:700; fill:#0f2540; } .sh-note { font-size:10.5px; fill:#475569; }
-.sh-box rect { fill:#f1f5f9; stroke:#cbd5e1; } .sh-box text { font-size:11px; fill:#1e293b; text-anchor:middle; font-weight:600; }
-.sh-box.sh-on rect { fill:#dbeafe; stroke:#2171b5; } .sh-box.sh-dev rect { fill:#e8f1f8; stroke:#9ecae1; }
-.sh-box.sh-ev rect { fill:#fef3c7; stroke:#f59e0b; } .sh-box.sh-off rect { fill:#f1f5f9; stroke:#94a3b8; }
-.sh-box.sh-upd rect { fill:url(#shsplit); stroke:#2171b5; }
-.sh-arr { stroke:#64748b; stroke-width:1.4; marker-end:url(#arr); }
-.sh-layers { font-size:12px; color:#334155; line-height:1.6; margin:6px 0 4px; }
+.sh-grid { overflow-x:auto; padding:8px 0 4px; } .sh-svg { width:100%; max-width:960px; height:auto; display:block; font-family:inherit; }
+.sh-h { font-size:12px; font-weight:700; fill:#262626; } .sh-note { font-size:10.5px; fill:#4D4D4D; }
+.sh-box rect { fill:#F2F2F2; stroke:#C5DFEF; } .sh-box text { font-size:11px; fill:#262626; text-anchor:middle; font-weight:600; }
+.sh-box.sh-on rect { fill:#E3EDF6; stroke:#0074B7; } .sh-box.sh-dev rect { fill:#E3EDF6; stroke:#64BDEA; }
+.sh-box.sh-ev rect { fill:#FAF0BB; stroke:#CF9220; } .sh-box.sh-off rect { fill:#F2F2F2; stroke:#999999; }
+.sh-box.sh-upd rect { fill:url(#shsplit); stroke:#0074B7; }
+.sh-arr { stroke:#737373; stroke-width:1.4; marker-end:url(#arr); }
+.sh-layers { font-size:12px; color:#4D4D4D; line-height:1.6; margin:6px 0 4px; }
 .sh-layers .dot { display:inline-block; width:11px; height:11px; border-radius:50%; margin:0 4px 0 6px; vertical-align:-1px; }
-.sh-layers .dot-hollow { background:#fff !important; border:2.5px solid #2a9d8f; box-sizing:border-box; }
+.sh-layers .dot-hollow { background:#FFFFFF !important; border:2.5px solid #763F98; box-sizing:border-box; }
 """
 
 
@@ -1984,17 +2022,9 @@ REACH_NOTE = ("This estimate combines reported results with planned reach from a
               "excluded, as are allocations outside AA frameworks. The estimate will change as reports "
               "become available.")
 
-TILE_ICONS = {
-    "doc": "<path d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z'/><path d='M14 3v5h5'/>"
-           "<path d='M9 13h6M9 17h6'/>",
-    "money": "<rect x='2.5' y='6' width='19' height='12' rx='2'/><circle cx='12' cy='12' r='2.6'/>"
-             "<path d='M6 9.5h.01M18 14.5h.01'/>",
-    "people": "<circle cx='9' cy='8' r='3.2'/><path d='M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5'/>"
-              "<path d='M16 5.2a3 3 0 0 1 0 5.6M18 14.8c1.9.6 3 2.4 3 5.2'/>",
-    "bolt": "<path d='M13 2 4.5 13.5H11L10 22l8.5-11.5H12z'/>",
-    "news": "<circle cx='12' cy='12' r='9'/><path d='M12 7v5l3.2 2'/>",
-    "cofin": "<circle cx='9' cy='12' r='5.5'/><circle cx='15' cy='12' r='5.5'/>",
-}
+# the icon beside each key figure: OCHA's Humanitarian Icons (D262), in UN blue
+TILE_ICONS = {"doc": "Document", "money": "Financing", "people": "People-covered", "reach": "People-reached",
+              "bolt": "Cash-transfer", "cofin": "Partnership"}
 
 
 def cof_of(f, year=None):
@@ -2184,7 +2214,7 @@ def build_landing(page, d, e):
     figure_check.KEY["map"] = countries      # the cross-page figure check (build_site)
     svg, bboxes, wdata = world_data(set(countries), names)
     for iso, cd in countries.items():
-        if not cd.get("name"):                        # non-framework-only country: Natural Earth name
+        if not cd.get("name"):                        # non-framework-only country: the UN Clear Map's name
             cd["name"] = (wdata.get(iso) or {}).get("n") or iso
         cd["lbbox"] = bboxes.get(iso)                 # the country's box (world file, largest polygon): its dot and the phone overview
         cd["centroid"] = CENTROID.get(iso) or (
@@ -2256,8 +2286,7 @@ def build_landing(page, d, e):
     reach_note = " ".join(x for x in (REACH_NOTE, ns_reach) if x) if n_cerf or n_pool else ns_reach
     # each tile opens with an icon and its name in large type (2026-10-27 review comments)
     def tile_key(icon, name):
-        return (f"<div class='k'><svg viewBox='0 0 24 24' aria-hidden='true'>{TILE_ICONS[icon]}</svg>"
-                f"<span>{T(name)}</span></div>")
+        return f"<div class='k'>{ocha_icons.svg(TILE_ICONS[icon])}<span>{T(name)}</span></div>"
 
     # a tile: its figure, a short lead line, bullet lines, and its notes in a popover shown on
     # hover, focus or tap (owner's review, 2026-10-27: captions short, caveats on hover) — the
@@ -2305,7 +2334,7 @@ def build_landing(page, d, e):
                                   t["prov"] and ACT_PROV, t["refund"] and ACT_REFUND,
                                   t["n_nousd"] and f"{t['n_nousd']} of the {t['n_act']} have no amount recorded.", ns_act) if x),
              vs=bool(t["n_act"])),
-        tile("t-reach", "people", "Reached or targeted by activations", est(t) if n_rep or n_tgt or n_ptgt else "—",
+        tile("t-reach", "reach", "Reached or targeted by activations", est(t) if n_rep or n_tgt or n_ptgt else "—",
              f"people reached or targeted: no allocation in {Y} on the layers shown" if not n_cerf and not n_pool
              else f"people reached or targeted with the {Y} releases — estimate" if n_tgt or n_ptgt
              else f"people reached with the {Y} releases — CERF allocations" if n_rep
@@ -2323,7 +2352,7 @@ def build_landing(page, d, e):
     body = f"""
 <div class='toprow'><!--POLICY-->
  <section class='tile news' id='news' {ATTR("aria-label", "What's new in the last 30 days")}>
-  <div class='k'><svg viewBox='0 0 24 24' aria-hidden='true'>{TILE_ICONS["news"]}</svg><span>{T("What's new")}</span><span class='news-w'>· {T("last 30 days")}</span></div>
+  <div class='k'><span>{T("What's new")}</span><span class='news-w'>· {T("last 30 days")}</span></div>
   <ul class='news-l' id='newsl'></ul>
  </section>
 </div>
@@ -2354,7 +2383,7 @@ def build_landing(page, d, e):
   <div class='muted' style='padding:20px 6px'>{T("Select a country or a pin to see its frameworks — status, funding, monitoring window, triggers, versions and activations.")}</div>
  </div>
 </div>
-<p class='mapdisc'>{T("The boundaries and names shown and the designations used on this map do not imply official endorsement or acceptance by the United Nations.")}</p>
+{map_notes()}
 <p class='maphelp'>{TB("<b>Reading the map.</b> Published triggers, windows, pre-arranged financing and activations across the AA portfolio — CERF, country-based and regional pooled funds. Pin colour = framework status, inferred from the most recent version; each red dot = one past activation; a red ring = activated in the last 30 days; an amber ring = in its monitoring season this month. <b>Click a country or a pin</b> to zoom in and see the areas each framework covers; the <b>layer toggles</b> and the <b>fund switch</b> (CERF, CBPF, RHPF) in the map legend choose what is drawn, and the figures above follow them.")}
  {TB("<b>Keyboard.</b> Tab to a country name or a pin, Enter opens it, Escape goes back to the world; the table under the map lists the same frameworks. A dashed pin border = in development, a two-tone pin = being updated. <a href='accessibility.html'>Accessibility statement</a>.")}</p>
 <section class='fwt' id='fwt'>
@@ -2373,7 +2402,7 @@ window.HAZ = {json.dumps(HAZ_COLOR)}; window.COLOR = {json.dumps(STATUS_COLOR)};
 window.DISPLABEL = {json.dumps(DISP_LABEL)}; window.GLYPH = {json.dumps(HAZARD_SVG)};
 window.LAYER_ORDER = {json.dumps(list(LAYER_ORDER))}; window.LAYER_COLOR = {json.dumps(LAYER_COLOR)};
 window.LAYER_LABEL = {json.dumps(LAYER_LABEL)}; window.TRIGGER_VALIDATION_URL = {json.dumps(TRIGGER_VALIDATION_URL)};
-window.WORLD = /*AA_W*/null;
+window.WORLD = /*AA_W*/null; window.WLINES = {json.dumps(world_lines(), separators=(",", ":"))};
 window.VB = {{w:{VB_W:.2f}, h:{VB_H:.2f}}}; window.EEBOX = {json.dumps([round(x, 6) for x in EE_BBOX])};
 window.EE = {{lam0:{EE_LAM0}, smax:{S_MAX_DEG}}};
 window.CURMONTH = {json.dumps(TODAY.strftime("%B %Y"))};
@@ -2409,11 +2438,11 @@ window.YEARS = {json.dumps({"first": YEAR_FIRST, "now": TODAY.year, "today": TOD
 
 
 LANDING_CSS = r"""
-:root { --ocha:#1a6bb5; --ink:#222; --muted:#666; --line:#e3e6ea; }   /* --muted #777 was 4.48:1 on white */
+:root { --ocha:#0077B8; --ink:#262626; --muted:#737373; --line:#E6E6E6; }   /* --muted #737373 was 4.48:1 on white */
 .hero { text-align:left; padding:6px 0 2px; }
-.hero p { color:#556; max-width:860px; font-size:13.5px; }
+.hero p { color:#4D4D4D; max-width:860px; font-size:13.5px; }
 .tiles { display:flex; gap:14px; flex-wrap:wrap; margin:12px 0; }
-.tile { background:#fff; border:1px solid #e6eaef; border-radius:12px; padding:12px 18px; min-width:150px; box-shadow:0 1px 2px rgba(16,24,40,.05); }
+.tile { background:#FFFFFF; border:1px solid #E3EDF6; border-radius:12px; padding:12px 18px; min-width:150px; box-shadow:0 1px 2px rgba(16,24,40,.05); }
 .tile .v { font-size:22px; font-weight:700; } .tile .l { font-size:12px; color:var(--muted); }
 .tile a { color:var(--ocha); }
 /* the sidebar slides in only when a country is selected: the card keeps the world view's
@@ -2444,8 +2473,8 @@ LANDING_CSS = r"""
   .mapbox.ov #map, .mapbox.ov .labelpane { display:none; }   /* the hidden map's callout dots too */
   .mapbox.ov .mapov { display:block; }
   .mapov svg { display:block; width:100%; height:auto; }
-  .mapov svg + svg { border-top:1px dashed #cdd6e0; }
-  .ovdot { fill:#334155; stroke:#fff; stroke-width:1.2; vector-effect:non-scaling-stroke; }
+  .mapov svg + svg { border-top:1px dashed #C5DFEF; }
+  .ovdot { fill:#4D4D4D; stroke:#FFFFFF; stroke-width:1.2; vector-effect:non-scaling-stroke; }
   .mapbox.compact #map.zoomed ~ .maplegend { display:block; left:8px; bottom:8px; font-size:10.5px; padding:6px 9px; max-width:70%; }
   .backbtn { top:8px; left:8px; padding:5px 10px; font-size:12px; }
   .hero p { font-size:13px; }
@@ -2464,21 +2493,31 @@ LANDING_CSS = r"""
   .maprow, .maprow .side, .maprow.open .side, .cty, #adm, .labelpane, .gtiles, .gtiles .tile > *, .gtiles .gcap, .maplegend, .iconbox, .fcardx, .pillar { transition:none !important; }
   .iconbox:hover { transform:none; }
 }
-.mapbox { background:linear-gradient(180deg,#eef3f8 0%,#e9eff5 100%); border-radius:12px; box-shadow:0 1px 2px rgba(16,24,40,.06), 0 8px 24px -12px rgba(16,24,40,.18); position:relative; overflow:hidden; border:1px solid #e6eaef; height:var(--maph); }
+.mapbox { background:#E1E8F6; border-radius:12px; box-shadow:0 1px 2px rgba(16,24,40,.06), 0 8px 24px -12px rgba(16,24,40,.18); position:relative; overflow:hidden; border:1px solid #E3EDF6; height:var(--maph); }
 #map { width:100%; height:100%; display:block; }
-.cty { fill:#f7f8fa; stroke:#d3d9df; stroke-width:.45; vector-effect:non-scaling-stroke; transition: opacity .5s, fill .3s; }
-.cty.on { fill:#cfe1f3; stroke:#8fb4d9; stroke-width:.7; cursor:pointer; }
-.cty.on:hover { fill:#b9d3ec; }
-.cty:not(.on):hover { fill:#eef1f5; }
+/* OCHA's map style (D262): the sea, the countries around in grey, the countries with a framework
+   in a step of the blue ramp, an area the UN shows apart in the no-data grey; a shape's edge is
+   the coastline, the boundaries are the UN's lines */
+.cty { fill:#E6E7E8; stroke:#64BDEA; stroke-width:.5; vector-effect:non-scaling-stroke; stroke-linejoin:round; transition: opacity .5s, fill .3s; }
+.cty.on { fill:#FFFFFF; cursor:pointer; }
+.cty.on:hover { fill:#E3EDF6; }
+.cty.xa { fill:#E6E6E6; }
+.bl, .blx { fill:none; pointer-events:none; vector-effect:non-scaling-stroke; stroke-linejoin:round; }
+.bl { stroke:#737373; stroke-width:.6; }
+.bl3 { stroke-dasharray:3.5 2.5; }
+.bl4 { stroke-width:1.1; stroke-linecap:round; stroke-dasharray:.1 2.6; }
+.blx { stroke:#E6E7E8; stroke-width:1.4; }
+#wlines { transition: opacity .3s; }
+#map.zoomed #wlines, #map.zooming #wlines { opacity:0; transition:none; }
 #map.zoomed .cty { opacity:0; pointer-events:none; }
 #map.zooming .cty { transition: none; }
-#map.zooming .cty.on { fill:#cfe1f3; }
-.nb { fill:#f3f5f8; stroke:#c5ccd5; stroke-width:.6; vector-effect:non-scaling-stroke; stroke-linejoin:round; }
-.nb:hover { fill:#e9edf2; }
-.a0 { fill:#fff; stroke:#2c3a55; stroke-width:1.25; vector-effect:non-scaling-stroke; stroke-linejoin:round; }
-.a1 { fill:#f5f8fb; stroke:#b3c2d3; stroke-width:.55; vector-effect:non-scaling-stroke; stroke-linejoin:round; transition: fill .15s; }
-.a1:hover { fill:#e6edf5; }
-.sc { stroke:#fff; stroke-width:.7; vector-effect:non-scaling-stroke; fill-opacity:.82; cursor:pointer; transition: fill-opacity .2s; stroke-linejoin:round; }
+#map.zooming .cty.on { fill:#FFFFFF; }
+.nb { fill:#F2F2F2; stroke:#BFBFBF; stroke-width:.6; vector-effect:non-scaling-stroke; stroke-linejoin:round; }
+.nb:hover { fill:#F2F2F2; }
+.a0 { fill:#FFFFFF; stroke:#4D4D4D; stroke-width:1.25; vector-effect:non-scaling-stroke; stroke-linejoin:round; }
+.a1 { fill:#F2F2F2; stroke:#BFBFBF; stroke-width:.55; vector-effect:non-scaling-stroke; stroke-linejoin:round; transition: fill .15s; }
+.a1:hover { fill:#E3EDF6; }
+.sc { stroke:#FFFFFF; stroke-width:.7; vector-effect:non-scaling-stroke; fill-opacity:.82; cursor:pointer; transition: fill-opacity .2s; stroke-linejoin:round; }
 .sc:hover { fill-opacity:1; }
 .nat { fill-opacity:.82; pointer-events:none; }
 #adm { opacity:0; transition: opacity .5s ease; } #adm.show { opacity:1; }
@@ -2487,166 +2526,168 @@ LANDING_CSS = r"""
 .labelpane.hide { opacity:0; }
 .labelpane.hide .callout { visibility:hidden !important; transition: visibility 0s linear .35s; }
 .leadersvg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
-.leader { stroke:#94a3b8; stroke-width:1; stroke-linecap:round; }
-.cdot { fill:#334155; stroke:#fff; stroke-width:1.6; }
+.leader { stroke:#999999; stroke-width:1; stroke-linecap:round; }
+.cdot { fill:#4D4D4D; stroke:#FFFFFF; stroke-width:1.6; }
 .callout { position:absolute; display:flex; flex-direction:column; align-items:flex-start; visibility:hidden; }   /* only its name and pins take the pointer: the country under the rest stays clickable (D220) */
 .callout .cname, .callout .iconbox { pointer-events:auto; }
-.cname { font-weight:650; font-size:11px; color:#0f2540; white-space:nowrap; line-height:1.15; margin-bottom:1px; cursor:pointer; letter-spacing:.1px; text-shadow:0 0 3px #fff,0 0 3px #fff; }
+.cname { font-family:var(--font-cond); font-weight:650; font-size:11.5px; color:#262626; white-space:nowrap; line-height:1.15; margin-bottom:1px; cursor:pointer; letter-spacing:.1px; text-shadow:0 0 3px #FFFFFF,0 0 3px #FFFFFF; }
 .cname:hover { text-decoration:underline; }
 .hrow { display:flex; align-items:center; gap:4px; margin:1px 0; }
-.hlab { font-size:10px; font-weight:450; color:#243b55; white-space:nowrap; line-height:1.15; text-shadow:0 0 3px #fff,0 0 3px #fff; }
+.hlab { font-family:var(--font-cond); font-size:10.5px; font-weight:450; color:#4D4D4D; white-space:nowrap; line-height:1.15; text-shadow:0 0 3px #FFFFFF,0 0 3px #FFFFFF; }
 .iconbox { position:relative; display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px;
-  border-radius:7px; border:1.5px solid #fff; box-shadow:0 1px 2px rgba(15,23,42,.28), 0 2px 6px rgba(15,23,42,.14); cursor:pointer; flex:none; transition: transform .15s; }
-.iconbox svg.hz { width:15px; height:15px; display:block; }
+  border-radius:7px; border:1.5px solid #FFFFFF; box-shadow:0 1px 2px rgba(15,23,42,.28), 0 2px 6px rgba(15,23,42,.14); cursor:pointer; flex:none; transition: transform .15s; }
+.iconbox svg.hz { width:15px; height:15px; display:block; fill:#FFFFFF; color:#FFFFFF; }
 /* 'being updated': a diagonal two-tone fill (active on one half, development on the other);
    'in development': a dashed border — so the three statuses are not told apart by shade alone */
-.iconbox.dev { border:1.5px dashed #0f2540; }
+.iconbox.dev { border:1.5px dashed #262626; }
 .iconbox:hover { transform:scale(1.12); filter:brightness(1.06); }
 /* in its monitoring season: a calm, static amber ring — no animation (2026-10-01: the pulse
    read as false urgency and is a problem for motion-sensitive readers) */
-.iconbox.able-now { box-shadow:0 0 0 2px #fff, 0 0 0 4px #f5a300, 0 1px 3px rgba(0,0,0,.35); }
-.iconbox.able-off { box-shadow:0 0 0 2px #f6c95f, 0 1px 3px rgba(0,0,0,.4); }
+.iconbox.able-now { box-shadow:0 0 0 2px #FFFFFF, 0 0 0 4px #FFC800, 0 1px 3px rgba(0,0,0,.35); }
+.iconbox.able-off { box-shadow:0 0 0 2px #FFDE2F, 0 1px 3px rgba(0,0,0,.4); }
 .actdots { position:absolute; right:-4px; bottom:calc(100% - 5px); width:31px; display:flex; flex-direction:row-reverse; flex-wrap:wrap-reverse; gap:1px; pointer-events:none; }
-.rm { display:inline-block; width:9px; height:9px; border-radius:50%; background:#e3322d; box-shadow:0 0 0 1.5px #fff, 0 0 0 2.5px #e3322d; margin:0 3px; vertical-align:-1px; }
-.rm.old { background:#fff; box-shadow:none; border:2px solid #e3322d; width:6px; height:6px; }
+.rm { display:inline-block; width:9px; height:9px; border-radius:50%; background:#ED1847; box-shadow:0 0 0 1.5px #FFFFFF, 0 0 0 2.5px #ED1847; margin:0 3px; vertical-align:-1px; }
+.rm.old { background:#FFFFFF; box-shadow:none; border:2px solid #ED1847; width:6px; height:6px; }
 a.rm:hover { transform:scale(1.3); }
 /* the backtest grid keeps its natural width: year | wt1 | wt2, not spread over the sidebar */
 table.mini.bt { table-layout:auto; width:auto; } table.bt th.bt-c { font-size:10.5px; line-height:1.2; white-space:normal; min-width:40px; max-width:120px; }
-.bt-key { margin:4px 0 8px; color:#64748b; }
-td.bt-na { background:#eef1f5; }
-table.bt td.bt-use { background:#fbf6ee; }
-.bt-usetag { display:inline-block; padding:0 5px; border-radius:8px; font-size:9.5px; font-weight:600; background:#f6ead3; color:#7a5a17; margin-left:3px; vertical-align:1px; }
-.bt-sw { display:inline-block; width:13px; height:10px; border:1px solid #eadcc0; vertical-align:-1px; background:#fbf6ee; }
-.bt-sw.bt-na { background:#eef1f5; border-color:#d5dbe3; }
+.bt-key { margin:4px 0 8px; color:#737373; }
+td.bt-na { background:#F2F2F2; }
+table.bt td.bt-use { background:#FAF0BB; }
+.bt-usetag { display:inline-block; padding:0 5px; border-radius:8px; font-size:9.5px; font-weight:600; background:#FAF0BB; color:#815017; margin-left:3px; vertical-align:1px; }
+.bt-sw { display:inline-block; width:13px; height:10px; border:1px solid #E6E6E6; vertical-align:-1px; background:#FAF0BB; }
+.bt-sw.bt-na { background:#F2F2F2; border-color:#C5DFEF; }
 table.acttbl { table-layout:fixed; width:100%; } table.acttbl td, table.acttbl th { overflow-wrap:anywhere; vertical-align:top; }
-table.acttbl tr.oldv td { background:#f8fafc; }
+table.acttbl tr.oldv td { background:#FFFFFF; }
 .fhead .actdots, .wl-pin .actdots { display:none; }
-.actdot { width:7px; height:7px; border-radius:50%; background:#e3322d; border:1.5px solid #fff; display:inline-block; }
+.actdot { width:7px; height:7px; border-radius:50%; background:#ED1847; border:1.5px solid #FFFFFF; display:inline-block; }
 /* activated in the last 30 days (2026-10-27, option B of the mock-up; replaces the blinking dot of
    2026-10-08): a static red ring — thicker and closer than the amber monitoring ring, so the two
    read apart. When both apply the red ring stays inside and the amber one shows as a thin outer
    line. Static: a screenshot keeps it, and nothing moves on the map. */
-.iconbox.act-recent { box-shadow:0 0 0 1.5px #fff, 0 0 0 4.5px #e3322d, 0 1px 3px rgba(0,0,0,.35); }
-.iconbox.act-recent.able-now { box-shadow:0 0 0 1.5px #fff, 0 0 0 4.5px #e3322d, 0 0 0 6px #fff, 0 0 0 8px #f5a300, 0 1px 3px rgba(0,0,0,.35); }
-.actchip { display:inline-block; margin-left:4px; padding:0 6px; border-radius:8px; font-size:10.5px; font-weight:600; background:#fde2e1; color:#b3261e; white-space:nowrap; vertical-align:1px; }
+.iconbox.act-recent { box-shadow:0 0 0 1.5px #FFFFFF, 0 0 0 4.5px #ED1847, 0 1px 3px rgba(0,0,0,.35); }
+.iconbox.act-recent.able-now { box-shadow:0 0 0 1.5px #FFFFFF, 0 0 0 4.5px #ED1847, 0 0 0 6px #FFFFFF, 0 0 0 8px #FFC800, 0 1px 3px rgba(0,0,0,.35); }
+.actchip { display:inline-block; margin-left:4px; padding:0 6px; border-radius:8px; font-size:10.5px; font-weight:600; background:#F7DFDF; color:#A71F36; white-space:nowrap; vertical-align:1px; }
 .maplegend { position:absolute; left:12px; bottom:12px; font-size:11.5px; line-height:1.55; background:rgba(255,255,255,.86); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); padding:9px 12px;
-  border-radius:10px; box-shadow:0 1px 2px rgba(16,24,40,.08), 0 6px 18px -8px rgba(16,24,40,.25); border:1px solid rgba(226,232,240,.9); z-index:3; color:#334155; transition: opacity .3s; }
-.maplegend b { color:#0f2540; }
+  border-radius:10px; box-shadow:0 1px 2px rgba(16,24,40,.08), 0 6px 18px -8px rgba(16,24,40,.25); border:1px solid rgba(226,232,240,.9); z-index:3; color:#4D4D4D; transition: opacity .3s; }
+.maplegend b { color:#262626; }
 /* placed by placeLegend() over a zoomed country: the corner it leaves clearest */
 .maplegend.lg-br { left:auto; right:12px; }
 .maplegend.lg-tr { left:auto; right:12px; bottom:auto; top:12px; }
 .maplegend.lg-tl { bottom:auto; top:56px; }
 /* a map too narrow to hold it: under the map, the world legend's parts side by side (legendHome) */
 .maplegend.below { position:static; grid-column:1; width:auto; max-width:none; margin-top:10px;
-  background:#fff; backdrop-filter:none; -webkit-backdrop-filter:none; box-shadow:none; }
+  background:#FFFFFF; backdrop-filter:none; -webkit-backdrop-filter:none; box-shadow:none; }
 .maplegend.below > .layerctl { display:inline-flex; vertical-align:top; margin:0 28px 0 0; padding:0; border:0; }
 .maplegend.below > .lsub { display:inline-flex; flex-wrap:wrap; vertical-align:top; margin:3px 28px 0 0; }
 .maplegend.below > .deflink { display:inline-block; vertical-align:top; margin-top:3px; }
 .maplegend .dot { display:inline-block; width:12px; height:12px; border-radius:50%; margin-right:5px; vertical-align:-1px; }
 .maplegend .sq { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
-.backbtn { position:absolute; top:12px; left:12px; z-index:4; padding:6px 13px; border:1px solid #dbe2ea;
-  border-radius:18px; background:rgba(255,255,255,.9); backdrop-filter:blur(6px); cursor:pointer; font-size:12.5px; color:#1e293b; box-shadow:0 1px 2px rgba(16,24,40,.08), 0 4px 12px -6px rgba(16,24,40,.25); }
-.backbtn:hover { background:#fff; border-color:#b6c2d1; }
-.tip { position:absolute; z-index:5; background:rgba(15,37,64,.92); color:#fff; font-size:12px; padding:5px 10px;
+.backbtn { position:absolute; top:12px; left:12px; z-index:4; padding:6px 13px; border:1px solid #C5DFEF;
+  border-radius:18px; background:rgba(255,255,255,.9); backdrop-filter:blur(6px); cursor:pointer; font-size:12.5px; color:#262626; box-shadow:0 1px 2px rgba(16,24,40,.08), 0 4px 12px -6px rgba(16,24,40,.25); }
+.backbtn:hover { background:#FFFFFF; border-color:#BFBFBF; }
+.tip { position:absolute; z-index:5; background:rgba(15,37,64,.92); color:#FFFFFF; font-size:12px; padding:5px 10px;
   border-radius:6px; pointer-events:none; white-space:nowrap; transform:translate(-50%,-135%); box-shadow:0 4px 12px -4px rgba(0,0,0,.35); }
 /* sidebar (info-pop styling) */
-.side { background:#fff; border:1px solid #e6eaef; border-radius:12px; padding:12px 16px 16px;
+.side { background:#FFFFFF; border:1px solid #E3EDF6; border-radius:12px; padding:12px 16px 16px;
   overflow-y:auto; scrollbar-gutter:stable; font-size:12.5px; line-height:1.45; color:var(--ink); box-shadow:0 1px 2px rgba(16,24,40,.06), 0 8px 24px -12px rgba(16,24,40,.18); box-sizing:border-box; }
 .side a { color:var(--ocha); }
-.side h3 { margin:2px 0 4px; font-size:17px; color:#16324f; } .side h4 { margin:14px 0 4px; font-size:11.5px;
+.side h3 { margin:2px 0 4px; font-size:17px; color:#004987; } .side h4 { margin:14px 0 4px; font-size:11.5px;
   text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
 .crumb { font-size:12px; color:var(--muted); margin-bottom:8px; } .crumb a { cursor:pointer; text-decoration:none; }
 .crumb a:hover { text-decoration:underline; }
 .fwlist .fcardx { border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin:8px 0; cursor:pointer;
-  border-left:4px solid var(--hz,#999); transition: background .15s; }
-.fwlist .fcardx:hover { background:#f6f9fc; }
+  transition: background .15s; }   /* no bar down the left (D262): the hazard's icon beside the name carries the hazard */
+.fwlist .fcardx:hover { background:#F2F2F2; }
 .fhead { display:flex; justify-content:space-between; align-items:center; gap:8px; }
 .fhead b { font-size:13.5px; display:inline-flex; align-items:center; gap:6px; }
 .fhead .iconbox { width:20px; height:20px; cursor:default; } .fhead .iconbox svg.hz { width:13px; height:13px; }
 .badge { display:inline-block; padding:1px 7px; border-radius:9px; font-size:11px; font-weight:600; white-space:nowrap; }
-.b-endorsed { background:#e2f3e6; color:#1e7a37; } .b-recently-triggered { background:#fce4cd; color:#b5650a; }
-.b-expired { background:#f1ead0; color:#7d6b1a; } .b-development { background:#fdf0d5; color:#8a5c0a; }
-.b-updating { background:linear-gradient(135deg,#dbeafe 0 50%,#eef4fa 50% 100%); color:#1a5fa0; border:1px solid #9ecae1; }
-.b-tech { background:#f3e8ff; color:#6b21a8; }
+.b-endorsed { background:#E6EFD0; color:#006747; } .b-recently-triggered { background:#FFEAD5; color:#C15025; }
+.b-expired { background:#FAF0BB; color:#815017; } .b-development { background:#FAF0BB; color:#815017; }
+.b-updating { background:linear-gradient(135deg,#E3EDF6 0 50%,#E3EDF6 50% 100%); color:#005392; border:1px solid #64BDEA; }
+.b-tech { background:#E4D7E8; color:#5B2C86; }
 .pillars { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:12px 0 8px; }
 .pillars.four { grid-template-columns:repeat(4,1fr); }
-.pillar { border:1px solid #dfe6ee; border-radius:10px; padding:8px 10px; cursor:pointer; background:#fff; transition:border-color .15s, background .15s; }
-.pillar:hover { border-color:#9ecae1; } .pillar.on { border-color:var(--ocha); background:#eef5fc; box-shadow:inset 0 -3px 0 var(--ocha); }
-.pillar .pk { font-size:10.5px; text-transform:uppercase; letter-spacing:.04em; color:#64748b; }
-.pillar .pv { font-size:15px; font-weight:700; color:#0f2540; margin-top:2px; line-height:1.2; }
-.pillar .ps { font-size:11px; color:#475569; margin-top:2px; }
+.pillar { border:1px solid #E3EDF6; border-radius:10px; padding:8px 10px; cursor:pointer; background:#FFFFFF; transition:border-color .15s, background .15s; }
+.pillar:hover { border-color:#64BDEA; } .pillar.on { border-color:var(--ocha); background:#E3EDF6; box-shadow:inset 0 -3px 0 var(--ocha); }
+.pillar .pk { font-size:10.5px; text-transform:uppercase; letter-spacing:.04em; color:#737373; }
+.pillar .pv { font-size:15px; font-weight:700; color:#262626; margin-top:2px; line-height:1.2; }
+.pillar .ps { font-size:11px; color:#4D4D4D; margin-top:2px; }
 @media (max-width:759px){ .pillars, .pillars.four { grid-template-columns:repeat(2,1fr); } }
-.b-retired, .b-superseded { background:#e8e8e8; color:#666; } .b-pre-development { background:#e5eefb; color:#15c; }
+.b-retired, .b-superseded { background:#E6E6E6; color:#737373; } .b-pre-development { background:#E3EDF6; color:#005392; }
 table.mini { border-collapse:collapse; font-size:12px; width:100%; }
-table.mini td, table.mini th { padding:3px 6px; border-bottom:1px solid #eef1f5; vertical-align:top; text-align:left; }
-table.mini th { font-weight:600; color:#556; background:#f1f4f7; white-space:nowrap; }
+table.mini td, table.mini th { padding:3px 6px; border-bottom:1px solid #F2F2F2; vertical-align:top; text-align:left; }
+table.mini th { font-weight:600; color:#4D4D4D; background:#F2F2F2; white-space:nowrap; }
 table.mini td.lbl { color:var(--muted); width:118px; white-space:nowrap; }
 table.mini td.num { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
 .mm { display:inline-grid; place-items:center; width:17px; height:17px; font-size:9px;
-  border-radius:3px; background:#f0f2f5; color:#5b6472; margin-right:1px; }
-.mm.on { background:#2171b5; color:#fff; }
+  border-radius:3px; background:#F2F2F2; color:#737373; margin-right:1px; }
+.mm.on { background:#0074B7; color:#FFFFFF; }
 .mm { position:relative; }
-.mm.act::after { content:''; position:absolute; top:-3px; right:-3px; width:7px; height:7px; border-radius:50%; background:#e3322d; box-shadow:0 0 0 1.5px #fff; }
+.mm.act::after { content:''; position:absolute; top:-3px; right:-3px; width:7px; height:7px; border-radius:50%; background:#ED1847; box-shadow:0 0 0 1.5px #FFFFFF; }
 .muted { color:var(--muted); font-size:12px; }
-.small { font-size:11.5px; color:#556; }
+.small { font-size:11.5px; color:#4D4D4D; }
 .verbar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:8px 0 4px; }
-.verbar select { padding:4px 8px; border:1px solid #bbb; border-radius:5px; font-size:12.5px; background:#fff; }
-.docbtn { display:inline-block; padding:5px 11px; border-radius:5px; background:var(--ocha); color:#fff !important;
+.verbar select { padding:4px 8px; border:1px solid #BFBFBF; border-radius:5px; font-size:12.5px; background:#FFFFFF; }
+.docbtn { display:inline-block; padding:5px 11px; border-radius:5px; background:var(--ocha); color:#FFFFFF !important;
   text-decoration:none; font-size:12.5px; font-weight:600; }
-.warnbox { background:#fff4d6; border:1px solid #e6cf8f; color:#6b5310; border-radius:6px; padding:6px 10px; font-size:12px; margin:8px 0; }
-.trig { border:1px solid var(--line); border-radius:6px; padding:7px 10px; margin:6px 0; background:#f8fafc; }
+.warnbox { background:#FAF0BB; border:1px solid #FFC800; color:#815017; border-radius:6px; padding:6px 10px; font-size:12px; margin:8px 0; }
+.trig { border:1px solid var(--line); border-radius:6px; padding:7px 10px; margin:6px 0; background:#FFFFFF; }
 .trig .tn { font-weight:650; color:var(--ocha); } .trig .tt { margin-top:2px; }
 .trig .tm { color:var(--muted); font-size:11.5px; margin-top:3px; }
-.actrow { border-bottom:1px solid #eef1f5; padding:6px 0; }
+.actrow { border-bottom:1px solid #F2F2F2; padding:6px 0; }
 .actrow .ah { display:flex; justify-content:space-between; gap:8px; align-items:baseline; }
-.actrow .ad { font-weight:650; white-space:nowrap; color:#b3261e; }
-.actrow .ad a { color:#b3261e; }
-.vtag { display:inline-block; font-size:10.5px; padding:0 6px; border-radius:8px; background:#eceff5; color:#4a5670; margin-left:6px; font-family:ui-monospace,monospace; }
-.vtag.other { background:#fdf1dc; color:#8a5c0a; }
-.chips span { display:inline-block; background:#f0f2f5; border-radius:9px; padding:0 7px; font-size:11px; margin:2px 3px 2px 0; }
-.scopelist { font-size:12px; color:#334; line-height:1.5; margin:3px 0; }
-table.bt th { position:sticky; top:0; } table.bt td { padding:2px 6px; } table.bt tr.bt-on td { background:#fbfcfe; }
+.actrow .ad { font-weight:650; white-space:nowrap; color:#A71F36; }
+.actrow .ad a { color:#A71F36; }
+.vtag { display:inline-block; font-size:10.5px; padding:0 6px; border-radius:8px; background:#E3EDF6; color:#4D4D4D; margin-left:6px; font-family:ui-monospace,monospace; }
+.vtag.other { background:#FAF0BB; color:#815017; }
+.chips span { display:inline-block; background:#F2F2F2; border-radius:9px; padding:0 7px; font-size:11px; margin:2px 3px 2px 0; }
+.scopelist { font-size:12px; color:#262626; line-height:1.5; margin:3px 0; }
+table.bt th { position:sticky; top:0; } table.bt td { padding:2px 6px; } table.bt tr.bt-on td { background:#FFFFFF; }
 table.bt .bt-c { text-align:center; min-width:40px; } table.bt td.lbl { width:auto; min-width:44px; }
 .bt-dot { display:inline-block; width:9px; height:9px; border-radius:50%; }
 /* headline tiles follow the map layers; when a country is open they step back as the GLOBAL
    portfolio (caption + subdued) and the country's own figures sit at the top of the sidebar */
 .yearbar { display:flex; flex-wrap:wrap; align-items:center; gap:4px; margin:-4px 0 6px; font-size:12px; }
-.yearbar .yl { color:#64748b; font-size:11px; text-transform:uppercase; letter-spacing:.05em; margin-right:4px; }
-.yearbar button { font:inherit; padding:2px 9px; border:1px solid #d5dbe3; border-radius:12px; background:#fff; color:#334155; cursor:pointer; }
-.yearbar button:hover { border-color:#2171b5; }
-.yearbar button.on { background:#2171b5; border-color:#2171b5; color:#fff; font-weight:600; }
-.yearnote { margin-left:6px; font-size:11.5px; color:#92400e; background:#fffbeb; border:1px solid #fde68a; border-radius:12px; padding:1px 4px 1px 9px; white-space:nowrap; }
+.yearbar .yl { color:#737373; font-size:11px; text-transform:uppercase; letter-spacing:.05em; margin-right:4px; }
+.yearbar button { font:inherit; padding:2px 9px; border:1px solid #C5DFEF; border-radius:12px; background:#FFFFFF; color:#4D4D4D; cursor:pointer; }
+.yearbar button:hover { border-color:#0074B7; }
+.yearbar button.on { background:#0074B7; border-color:#0074B7; color:#FFFFFF; font-weight:600; }
+.yearnote { margin-left:6px; font-size:11.5px; color:#90371C; background:#FAF0BB; border:1px solid #F8E66B; border-radius:12px; padding:1px 4px 1px 9px; white-space:nowrap; }
 .yearnote.off { visibility:hidden; }
 .info.down::after { bottom:auto; top:calc(100% + 6px); left:auto; right:-4px; transform:none; max-width:300px; }
 /* lockTiles(): natural heights while measuring */
 .gtiles.measuring { align-items:start; } .gtiles.measuring > * { min-height:0 !important; }
-.drv { display:inline-block; margin-left:5px; padding:0 5px; border:1px dashed #b45309; border-radius:6px; font-size:10px; font-weight:600; color:#b45309; vertical-align:1px; cursor:help; }
+.drv { display:inline-block; margin-left:5px; padding:0 5px; border:1px dashed #C15025; border-radius:6px; font-size:10px; font-weight:600; color:#C15025; vertical-align:1px; cursor:help; }
 /* six figures in one row: three as at now (frameworks, pre-arranged, people covered), then three
    to date (activations, released, people reached); the labels wrap inside equal columns */
 .gtiles { position:relative; display:grid; grid-template-columns:repeat(6, minmax(0, 1fr)); gap:10px; }
 .gtiles .tile { min-width:0; padding:10px 14px; }
-.gtiles .tile .k { display:flex; align-items:center; gap:7px; font-size:15px; font-weight:700; color:#0f2540; line-height:1.2; margin-bottom:3px; }
-.gtiles .tile .k svg { width:22px; height:22px; flex:0 0 auto; fill:none; stroke:var(--ocha); stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+/* a key figure, as OCHA sets one: the heading and the lines under it in Roboto Condensed, the figure in Roboto bold */
+.gtiles .tile .k { display:flex; align-items:center; gap:7px; font-family:var(--font-cond); font-size:16px; font-weight:700; color:#262626; line-height:1.2; margin-bottom:3px; }
+.gtiles .tile .l { font-family:var(--font-cond); }
+.gtiles .tile .k svg { width:24px; height:24px; flex:0 0 auto; fill:#009EDB; }
 .gtiles .tile .v { font-size:24px; line-height:1.15; }
 /* the activations tile: '$39M released in 14 activations', the two figures in bold (owner, 2026-10-28) */
-.gtiles .tile .v.vs { font-size:13.5px; font-weight:400; line-height:1.3; color:#0f2540; }
+.gtiles .tile .v.vs { font-size:13.5px; font-weight:400; line-height:1.3; color:#262626; }
 .gtiles .tile .v.vs b { font-size:22px; font-weight:700; }
 .gtiles .tile .v.vs b:nth-of-type(2)::before { content:"\A"; white-space:pre; }   /* the count on its own line */
 @media (max-width:759px){ .gtiles .tile .v.vs b { font-size:18px; } }
-.gtiles .gcap { grid-column:1 / -1; font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:#64748b; margin:-2px 0 -6px 2px; }
+.gtiles .gcap { grid-column:1 / -1; font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:#737373; margin:-2px 0 -6px 2px; }
 @media (max-width:1199px){ .gtiles { grid-template-columns:repeat(3, minmax(0, 1fr)); } }
 @media (max-width:759px){ .gtiles { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; }
-  .gtiles .tile .k { font-size:13.5px; gap:5px; } .gtiles .tile .k svg { width:18px; height:18px; } .gtiles .tile .v { font-size:19px; } }
+  .gtiles .tile .k { font-size:13.5px; gap:5px; } .gtiles .tile .k svg { width:20px; height:20px; } .gtiles .tile .v { font-size:19px; } }
 /* tile captions (owner's review, 2026-10-27): a short lead line, bullet lines, and the notes in a
    popover on hover, focus or tap; an 'i' in the tile's name says there is one */
 .gtiles .tile { position:relative; }
 .gtiles .tile .l ul.tb { margin:2px 0 0; padding:0 0 0 15px; } .gtiles .tile .l ul.tb li { margin:0; }
-.tmark { color:#b45309; font-weight:700; margin-left:2px; }
+.tmark { color:#C15025; font-weight:700; margin-left:2px; }
 .gtiles .tile.hasnote { cursor:help; }
 .gtiles .tile.hasnote .k::after { content:'i'; display:inline-grid; place-items:center; width:13px; height:13px; border-radius:50%; margin-left:auto;
-  font:700 9.5px/1 Georgia,serif; color:#fff; background:#64748b; flex:0 0 auto; }
+  font:700 9.5px/1 Georgia,serif; color:#FFFFFF; background:#737373; flex:0 0 auto; }
 .gtiles .tile:focus { outline:none; } .gtiles .tile:focus-visible { outline:2px solid var(--ocha); outline-offset:2px; }
-.tnote { display:none; position:absolute; left:0; right:0; top:calc(100% + 4px); z-index:8; background:rgba(15,37,64,.95); color:#fff;
+.tnote { display:none; position:absolute; left:0; right:0; top:calc(100% + 4px); z-index:8; background:rgba(15,37,64,.95); color:#FFFFFF;
   font-size:11.5px; font-weight:400; line-height:1.4; padding:7px 10px; border-radius:6px; box-shadow:0 4px 12px -4px rgba(0,0,0,.35); }
 .gtiles .tile.hasnote:hover .tnote, .gtiles .tile.hasnote:focus .tnote { display:block; }
 /* what's new (9 Oct 2026 meeting; owner, 2026-10-27): the last 30 days, the sixth box of the tiles'
@@ -2657,22 +2698,23 @@ table.bt .bt-c { text-align:center; min-width:40px; } table.bt td.lbl { width:au
    height (the box's own content does not count: contain:size) and the list scrolls inside it */
 .toprow { display:flex; gap:14px; align-items:stretch; margin:4px 0 14px; }
 .toprow > .policy { flex:1 1 0; min-width:0; margin:0; max-width:none; }
-.toprow > .news { flex:0 0 330px; min-width:0; contain:size; min-height:150px; display:flex; flex-direction:column; padding:10px 14px; }
-.toprow .news .k { display:flex; flex-wrap:wrap; align-items:center; gap:7px; row-gap:0; font-size:15px; font-weight:700; color:#0f2540; line-height:1.2; margin-bottom:3px; }
-.toprow .news .k svg { width:22px; height:22px; flex:0 0 auto; fill:none; stroke:var(--ocha); stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
-.toprow .news .news-w { font-size:11.5px; font-weight:400; color:#64748b; }
+/* set apart by a light background, like the definition box beside it: no border, no icon (D262) */
+.toprow > .news { flex:0 0 330px; min-width:0; contain:size; min-height:150px; display:flex; flex-direction:column; padding:12px 16px;
+  background:#F2F2F2; border:0; border-radius:10px; box-shadow:none; }
+.toprow .news .k { display:flex; flex-wrap:wrap; align-items:center; gap:7px; row-gap:0; font-size:15px; font-weight:700; color:#262626; line-height:1.2; margin-bottom:3px; }
+.toprow .news .news-w { font-size:11.5px; font-weight:400; color:#4D4D4D; }
 /* the list scrolls inside the tile; a fade at the foot shows there is more, instead of a line cut in half
    (the bottom padding keeps the last entry clear of the fade when everything fits) */
 .news-l { list-style:none; margin:2px 0 0; padding:0 0 14px; font-size:12px; line-height:1.35; flex:1 1 auto; height:0; overflow-y:auto;
-  -webkit-mask-image:linear-gradient(#000 calc(100% - 14px), transparent); mask-image:linear-gradient(#000 calc(100% - 14px), transparent); }
+  -webkit-mask-image:linear-gradient(#000000 calc(100% - 14px), transparent); mask-image:linear-gradient(#000000 calc(100% - 14px), transparent); }
 .news-l li { padding:2px 0; }
-.news-l button { background:none; border:0; padding:0; font:inherit; color:#334155; text-align:left; cursor:pointer; }
+.news-l button { background:none; border:0; padding:0; font:inherit; color:#4D4D4D; text-align:left; cursor:pointer; }
 .news-l button:hover, .news-l button:focus-visible { color:var(--ocha); text-decoration:underline; }
-.news-l .nd { color:#b3261e; font-weight:650; margin-right:2px; }
-.news-l li.news-a { color:#0f2540; font-weight:600; }   /* the team's announcements (D246) */
-.news-l li.news-a a { color:#1a5ea8; }
-.news-0 { color:#64748b; }
-.gtiles .tile .l .tsub { color:#334155; font-weight:600; margin-top:2px; }
+.news-l .nd { color:#A71F36; font-weight:650; margin-right:2px; }
+.news-l li.news-a { color:#262626; font-weight:600; }   /* the team's announcements (D246) */
+.news-l li.news-a a { color:#005392; }
+.news-0 { color:#737373; }
+.gtiles .tile .l .tsub { color:#4D4D4D; font-weight:600; margin-top:2px; }
 @media (max-width:759px){ .news-l { height:auto; max-height:150px; }
   .toprow { flex-direction:column; gap:10px; } .toprow > .news { flex:none; contain:none; min-height:0; } }
 /* the legend's definitions (they replace the status diagram, 2026-10-27) */
@@ -2681,7 +2723,7 @@ table.bt .bt-c { text-align:center; min-width:40px; } table.bt td.lbl { width:au
 .hasdef { position:relative; cursor:help; }
 .hasdef:focus { outline:none; } .hasdef:focus-visible { outline:2px solid var(--ocha); outline-offset:1px; border-radius:3px; }
 .hasdef::after { content:attr(data-tip); position:absolute; left:0; bottom:calc(100% + 6px); width:max-content; max-width:240px; background:rgba(15,37,64,.95);
-  color:#fff; font-size:11.5px; font-weight:400; line-height:1.35; padding:6px 9px; border-radius:6px; white-space:normal; text-align:left;
+  color:#FFFFFF; font-size:11.5px; font-weight:400; line-height:1.35; padding:6px 9px; border-radius:6px; white-space:normal; text-align:left;
   box-shadow:0 4px 12px -4px rgba(0,0,0,.35); display:none; z-index:6; }
 .hasdef:hover::after, .hasdef:focus::after { display:block; }
 .maplegend .deflink { display:block; margin-top:6px; font-size:12px; color:var(--ocha); text-decoration:none; } .maplegend .deflink:hover { text-decoration:underline; }
@@ -2693,37 +2735,37 @@ table.bt .bt-c { text-align:center; min-width:40px; } table.bt td.lbl { width:au
 .gtiles.global .tile { background:rgba(246,248,250,.72); border-color:rgba(230,234,239,.72); border-style:dashed; box-shadow:none; }
 .gtiles .gcap, .gtiles .tile > :not(.tnote) { transition:opacity .3s; }
 .gtiles.global .gcap, .gtiles.global .tile > :not(.tnote) { opacity:.72; }
-.gtiles.global .tile .v { font-size:18px; color:#475569; } .gtiles.global .tile .k { color:#475569; } .gtiles.global .tile .k svg { stroke:#64748b; } .gtiles.global .gcap { color:#b45309; font-weight:700; }
+.gtiles.global .tile .v { font-size:18px; color:#4D4D4D; } .gtiles.global .tile .k { color:#4D4D4D; } .gtiles.global .tile .k svg { fill:#737373; } .gtiles.global .gcap { color:#C15025; font-weight:700; }
 .ctiles { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin:8px 0 4px; }
-.ctiles .ctile { background:#eef5fc; border:1px solid #cfe1f3; border-radius:8px; padding:6px 8px; }
-.ctiles .ctile .v { font-size:15px; font-weight:700; color:#0f2540; line-height:1.2; } .ctiles .ctile .l { font-size:10.5px; color:#475569; }
+.ctiles .ctile { background:#E3EDF6; border:1px solid #C5DFEF; border-radius:8px; padding:6px 8px; }
+.ctiles .ctile .v { font-size:15px; font-weight:700; color:#262626; line-height:1.2; } .ctiles .ctile .l { font-size:10.5px; color:#4D4D4D; }
 .ctiles { position:relative; }
 .ctiles .ctile.hasnote { cursor:help; }
 .ctiles .ctile.hasnote .v::after { content:'i'; display:inline-grid; place-items:center; width:12px; height:12px; border-radius:50%; margin-left:5px;
-  vertical-align:2px; font:700 9px/1 Georgia,serif; color:#fff; background:#64748b; }
+  vertical-align:2px; font:700 9px/1 Georgia,serif; color:#FFFFFF; background:#737373; }
 .ctiles .ctile:focus { outline:none; } .ctiles .ctile:focus-visible { outline:2px solid var(--ocha); outline-offset:1px; }
 .ctiles .ctile.hasnote:hover .tnote, .ctiles .ctile.hasnote:focus .tnote { display:block; }
-.ctiles .ctile ul.cb { margin:2px 0 0; padding-left:13px; font-size:10px; color:#475569; } .ctiles .ctile ul.cb li { margin:0; }
-.ctiles .ccap { grid-column:1 / -1; font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; color:#1a5fa0; font-weight:700; margin-bottom:-2px; }
+.ctiles .ctile ul.cb { margin:2px 0 0; padding-left:13px; font-size:10px; color:#4D4D4D; } .ctiles .ctile ul.cb li { margin:0; }
+.ctiles .ccap { grid-column:1 / -1; font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; color:#005392; font-weight:700; margin-bottom:-2px; }
 @media (max-width:759px){ .ctiles { grid-template-columns:repeat(2,1fr); } }
 /* map layer toggles (world legend) */
-.layerctl { display:flex; flex-direction:column; gap:1px; margin:0 0 5px; padding-bottom:5px; border-bottom:1px solid #e2e8f0; }
+.layerctl { display:flex; flex-direction:column; gap:1px; margin:0 0 5px; padding-bottom:5px; border-bottom:1px solid #E3EDF6; }
 .maplegend { width:max-content; font-variant-numeric:tabular-nums; }
-.maplegend .cnt { color:#64748b; display:inline-block; min-width:1.6em; }
-.maplegend .lsub { display:flex; gap:10px; white-space:nowrap; font-size:10.5px; color:#475569; }
+.maplegend .cnt { color:#737373; display:inline-block; min-width:1.6em; }
+.maplegend .lsub { display:flex; gap:10px; white-space:nowrap; font-size:10.5px; color:#4D4D4D; }
 .layerctl .lsub { margin:0 0 2px 22px; }
 /* the fund switch (D201): one row under the layers, its three boxes side by side */
 .fundctl .lrow { gap:10px; flex-wrap:wrap; }
-.fundctl .lhead { color:#334155; font-weight:600; }
+.fundctl .lhead { color:#4D4D4D; font-weight:600; }
 .fundctl label { gap:4px; }
 .maplegend .lsub.off { opacity:.35; }
 .maplegend .lsub .dot { width:9px; height:9px; margin-right:4px; }
-.maplegend .dot-dev { border:1.5px dashed #0f2540; box-sizing:border-box; }
+.maplegend .dot-dev { border:1.5px dashed #262626; box-sizing:border-box; }
 .maplegend .lsub .dot-dev { width:12px; height:12px; }   /* at 9 px the dashes read as dots */
 .layerctl label { display:flex; align-items:center; gap:6px; cursor:pointer; white-space:nowrap; }
-.layerctl input { margin:0; accent-color:#2171b5; }
-.layerctl .cnt { color:#64748b; }
-.maplegend .dot-hollow { background:#fff !important; border:2.5px solid #2a9d8f; box-sizing:border-box; }
+.layerctl input { margin:0; accent-color:#0074B7; }
+.layerctl .cnt { color:#737373; }
+.maplegend .dot-hollow { background:#FFFFFF !important; border:2.5px solid #763F98; box-sizing:border-box; }
 /* a phone (D260): the legend under the map is as wide as the map and no wider, and its rows wrap.
    A row that cannot wrap would widen the page's one column, and the page would scroll sideways.
    These rules come after the legend's general ones because they override them. */
@@ -2734,17 +2776,17 @@ table.bt .bt-c { text-align:center; min-width:40px; } table.bt td.lbl { width:au
   .maplegend.below .lsub { white-space:normal; flex-wrap:wrap; gap:2px 10px; }
   .maplegend.below .layerctl label { white-space:normal; }
 }
-.maphelp { font-size:13px; color:#334155; line-height:1.55; margin:10px 2px 6px; max-width:980px; }
+.maphelp { font-size:13px; color:#4D4D4D; line-height:1.55; margin:10px 2px 6px; max-width:980px; }
 /* technical support: a hollow teal pin (the glyph takes the teal too) */
-.iconbox.tech { background:#fff !important; border:2px solid #2a9d8f; }
-.iconbox.tech svg.hz [fill='#fff'] { fill:#2a9d8f; } .iconbox.tech svg.hz [stroke='#fff'] { stroke:#2a9d8f; }
-.b-adhoc { background:#e3f4e1; color:#2a7a2f; } .b-pipeline { background:#f1f5f9; color:#475569; }
+.iconbox.tech { background:#FFFFFF !important; border:2px solid #763F98; }
+.iconbox.tech svg.hz { fill:#763F98; color:#763F98; }
+.b-adhoc { background:#E6EFD0; color:#006747; } .b-pipeline { background:#F2F2F2; color:#4D4D4D; }
 /* plain-language help: ⓘ with a hover / focus tooltip (keyboard reachable) */
 .info { display:inline-grid; place-items:center; width:13px; height:13px; border-radius:50%; font-size:9.5px; font-weight:700; line-height:1;
-  color:#fff; background:#64748b; margin-left:3px; cursor:help; position:relative; vertical-align:2px; font-style:normal; user-select:none; text-transform:none; letter-spacing:0; font-family:Georgia,serif; }
+  color:#FFFFFF; background:#737373; margin-left:3px; cursor:help; position:relative; vertical-align:2px; font-style:normal; user-select:none; text-transform:none; letter-spacing:0; font-family:Georgia,serif; }
 .info:hover, .info:focus { background:var(--ocha); outline:none; }
 .info::after { content:attr(data-tip); position:absolute; left:50%; bottom:calc(100% + 6px); transform:translateX(-50%); width:max-content; max-width:240px;
-  background:rgba(15,37,64,.95); color:#fff; font-size:11.5px; font-weight:400; line-height:1.35; padding:6px 9px; border-radius:6px; text-align:left; white-space:normal;
+  background:rgba(15,37,64,.95); color:#FFFFFF; font-size:11.5px; font-weight:400; line-height:1.35; padding:6px 9px; border-radius:6px; text-align:left; white-space:normal;
   box-shadow:0 4px 12px -4px rgba(0,0,0,.35); display:none; z-index:6; text-transform:none; letter-spacing:0; }
 .info:hover::after, .info:focus::after, .info:focus-visible::after { display:block; }
 .info.left::after { left:auto; right:-4px; transform:none; }
@@ -2752,48 +2794,48 @@ table.bt .bt-c { text-align:center; min-width:40px; } table.bt td.lbl { width:au
    kept inside the window: a tip drawn by ::after was cut off by the side panel, which scrolls,
    and by the window's edge (owner, 2026-11-03). Without the script the ::after tips stay. */
 .ftip { position:fixed; z-index:50; display:none; width:max-content; max-width:min(240px, calc(100% - 16px));
-  background:rgba(15,37,64,.95); color:#fff; font-size:11.5px; font-weight:400; line-height:1.35; padding:6px 9px; border-radius:6px;
+  background:rgba(15,37,64,.95); color:#FFFFFF; font-size:11.5px; font-weight:400; line-height:1.35; padding:6px 9px; border-radius:6px;
   text-align:left; white-space:normal; box-shadow:0 4px 12px -4px rgba(0,0,0,.35); }
 .ftip.wide { max-width:min(300px, calc(100% - 16px)); }
 /* the pointer crosses the 6px gap to the tip without leaving it */
 .ftip::before { content:''; position:absolute; left:0; right:0; height:8px; top:-8px; }
 .ftip.above::before { top:auto; bottom:-8px; }
 .jstip .info::after, .jstip .hasdef::after { display:none !important; }
-abbr[title] { text-decoration:underline dotted #94a3b8; text-underline-offset:2px; cursor:help; }
+abbr[title] { text-decoration:underline dotted #999999; text-underline-offset:2px; cursor:help; }
 /* partners */
-.pgrp { margin:6px 0 2px; font-weight:650; color:#16324f; font-size:12px; }
+.pgrp { margin:6px 0 2px; font-weight:650; color:#004987; font-size:12px; }
 .prow { font-size:12px; padding:2px 0 2px 8px; }
 .act { font-size:12px; margin:5px 0 0; line-height:1.4; }
-.act .ag { font-weight:650; color:#16324f; }
-.rtag { display:inline-block; font-size:10px; padding:0 6px; border-radius:8px; background:#eef2f7; color:#4a5670; margin-left:4px; vertical-align:1px; }
-.dtag { display:inline-block; font-size:10px; padding:0 6px; border-radius:8px; background:#f3e8ff; color:#6b21a8; margin-left:4px; vertical-align:1px; }
-.warntag { display:inline-block; font-size:10.5px; padding:0 7px; border-radius:8px; background:#fde2e1; color:#b3261e; font-weight:600; margin-left:6px; }
+.act .ag { font-weight:650; color:#004987; }
+.rtag { display:inline-block; font-size:10px; padding:0 6px; border-radius:8px; background:#F2F2F2; color:#4D4D4D; margin-left:4px; vertical-align:1px; }
+.dtag { display:inline-block; font-size:10px; padding:0 6px; border-radius:8px; background:#E4D7E8; color:#5B2C86; margin-left:4px; vertical-align:1px; }
+.warntag { display:inline-block; font-size:10.5px; padding:0 7px; border-radius:8px; background:#F7DFDF; color:#A71F36; font-weight:600; margin-left:6px; }
 .tdoc { font-size:12px; margin:4px 0; }
 /* the frameworks table under the map */
-.fwt { margin-top:14px; background:#fff; border:1px solid #e6eaef; border-radius:12px; padding:12px 16px; }
+.fwt { margin-top:14px; background:#FFFFFF; border:1px solid #E3EDF6; border-radius:12px; padding:12px 16px; }
 .fwt-head { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
-.fwt h2 { font-size:17px; margin:0; color:#0f2540; }
-.fwt-cap { font-size:12.5px; color:#475569; margin:6px 0 8px; }
-.fwt-note { font-size:12px; color:#64748b; margin:8px 0 0; line-height:1.45; }
+.fwt h2 { font-size:17px; margin:0; color:#262626; }
+.fwt-cap { font-size:12.5px; color:#4D4D4D; margin:6px 0 8px; }
+.fwt-note { font-size:12px; color:#737373; margin:8px 0 0; line-height:1.45; }
 .fwt-scroll { overflow-x:auto; }   /* a phone scrolls the table, never the page */
 table.fwtab { border-collapse:collapse; width:100%; font-size:12.5px; }
-table.fwtab th { text-align:left; font-weight:600; color:#334155; background:#f4f6f9; border-bottom:2px solid #cbd6e2;
+table.fwtab th { text-align:left; font-weight:600; color:#4D4D4D; background:#F2F2F2; border-bottom:2px solid #C5DFEF;
   padding:6px 8px; line-height:1.25; white-space:normal; cursor:pointer; user-select:none; vertical-align:bottom; }
 table.fwtab th.num { max-width:110px; } table.fwtab th.nosort { cursor:default; }
 table.fwtab .sortbtn { background:none; border:0; padding:0; margin:0; font:inherit; color:inherit; text-align:inherit; cursor:pointer; }
 table.fwtab th:hover { color:var(--ocha); }
-table.fwtab th .ar { color:#64748b; font-size:10px; margin-left:3px; }
+table.fwtab th .ar { color:#737373; font-size:10px; margin-left:3px; }
 table.fwtab th.sub { font-weight:500; font-size:11.5px; }
-table.fwtab td { padding:5px 8px; border-bottom:1px solid #eef1f5; vertical-align:middle; }
-table.fwtab tbody tr:hover td { background:#f5f9fd; }
+table.fwtab td { padding:5px 8px; border-bottom:1px solid #F2F2F2; vertical-align:middle; }
+table.fwtab tbody tr:hover td { background:#F2F2F2; }
 table.fwtab .num { text-align:right; font-variant-numeric:tabular-nums; } table.fwtab td.num { white-space:nowrap; }
-table.fwtab td .sm { display:block; font-size:10.5px; color:#64748b; white-space:nowrap; }
-table.fwtab tfoot td { font-weight:700; background:#f8fafc; border-top:2px solid #cbd6e2; border-bottom:none; }
-table.fwtab tfoot tr.x td { font-weight:400; color:#475569; border-top:1px solid #e2e8f0; }
+table.fwtab td .sm { display:block; font-size:10.5px; color:#737373; white-space:nowrap; }
+table.fwtab tfoot td { font-weight:700; background:#FFFFFF; border-top:2px solid #C5DFEF; border-bottom:none; }
+table.fwtab tfoot tr.x td { font-weight:400; color:#4D4D4D; border-top:1px solid #E3EDF6; }
 table.fwtab .mstrip, table.fwtab td.nw { white-space:nowrap; }
 table.fwtab .mm { width:14px; height:15px; font-size:8.5px; }
 /* the standard UN map disclaimer, under the map (owner, 2026-10-29) */
-.mapdisc { font-size:11.5px; color:#5f6470; margin:6px 0 2px; font-style:italic; }
+.mapdisc { font-size:11.5px; line-height:1.4; color:#737373; margin:6px 0 2px; font-style:italic; }
 """
 
 LANDING_JS = r"""
@@ -3097,12 +3139,12 @@ function money(v){ return v==null ? '—' : v>=1e6 ? '$'+(v/1e6).toFixed(v>=1e7?
 const tileMoney = v => v > 0 && v < 1e7 ? money(v) : '$' + Math.round(v / 1e6) + 'M';
 function num(v){ return v==null ? '—' : Math.round(v).toLocaleString('en-US'); }   // one number format in every language
 function esc(s){ return s==null ? '' : String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
-const SPLIT = `linear-gradient(135deg,${'#2171b5'} 0 50%,${'#9ecae1'} 50% 100%)`;   // 'being updated': half active, half development
+const SPLIT = `linear-gradient(135deg,${'#0074B7'} 0 50%,${'#64BDEA'} 50% 100%)`;   // 'being updated': half active, half development
 function bgFor(st){ return st==='updating' ? SPLIT : (COLOR[st] || COLOR.development); }
 // pin background for a pair given the layer it is drawn on
 function pinStyle(f){ const l = visLayer(f) || f.layer;
   if(l==='framework') return {bg: bgFor(f.disp), cls: f.disp==='updating' ? 'upd' : f.disp==='development' ? 'dev' : ''};
-  if(l==='tech') return {bg: '#fff', cls: 'tech'};
+  if(l==='tech') return {bg: '#FFFFFF', cls: 'tech'};
   return {bg: LAYER_COLOR[l], cls: l}; }
 function techBadge(){ return `<span class='badge b-tech'>${esc(tr8('technical support'))}</span>`; }
 function badge(st, label){ st = st || 'development';
@@ -3111,13 +3153,13 @@ function badge(st, label){ st = st || 'development';
 function verBadge(st){ st=st||''; const m = {endorsed:'endorsed', superseded:'superseded', development:'development', 'pre-development':'pre-development', retired:'retired'};
   const lbl = {development:'in development', 'pre-development':'pre-development'}[st] || st || '?';
   return `<span class='badge b-${m[st]||'retired'}'>${esc(tr8(lbl))}</span>`; }
-function hzColor(h){ return HAZ[h] || '#7a8699'; }
+function hzColor(h){ return HAZ[h] || '#737373'; }
 // a pin: status colour, the amber ring in its monitoring season, the red ring for 30 days after
 // a framework activation (recentAct: static, so a screenshot keeps it — the dot no longer blinks)
 function iconHTML(f, extra=''){ const ps = pinStyle(f), n = dotActs(f).length;
   const ttl = tr8(n > 1 ? '{0} activations' : '{0} activation', n);
   return `<span class='iconbox ${f.ring==='now'?'able-now':''} ${recentAct(f)?'act-recent':''} ${ps.cls} ${extra}' style='background:${ps.bg}' data-hz='${f.hazard}'>`
-  + `<svg viewBox='0 0 24 24' class='hz' aria-hidden='true'>${GLYPH[f.glyph]||GLYPH.other}</svg>`
+  + `<svg viewBox='${(GLYPH[f.glyph]||GLYPH.other)[0]}' class='hz' aria-hidden='true'>${(GLYPH[f.glyph]||GLYPH.other)[1]}</svg>`
   + (n ? `<span class='actdots' aria-hidden='true' title='${ttl}'>${'<span class="actdot"></span>'.repeat(Math.min(n, 16))}</span>` : '') + `</span>`; }
 // ---------- projections
 // World: Equal Earth (UN GA A/80/L.104, Sep 2026), centred on EE.lam0, fitted to the view box.
@@ -3194,7 +3236,7 @@ function buildOverview(){
   ov.innerHTML = ovBoxes().map(([x, y, bw, bh], i) => {
     const r = 3.6 * bw / w;   // a dot of about 3.6 px whatever the panel's scale
     const paths = OVPATHS.filter(o => o.b[2] > x && o.b[0] < x + bw && o.b[3] > y && o.b[1] < y + bh)
-      .map(o => `<path class='cty${L[o.iso] && vis(L[o.iso]).length ? ' on' : ''}' data-iso='${o.iso}' d='${o.d}'/>`).join('');
+      .map(o => `<path class='cty${L[o.iso] && vis(L[o.iso]).length ? ' on' : ''}${WORLD[o.iso].x ? ' xa' : ''}' data-iso='${o.iso}' d='${o.d}'/>`).join('') + linesHTML();
     const dots = Object.entries(L).filter(([iso, c]) => c.centroid && vis(c).length).map(([iso, c]) => {
       const q = worldProj(c.centroid[1], c.centroid[0]);
       return `<circle class='ovdot' data-iso='${iso}' cx='${q[0].toFixed(1)}' cy='${q[1].toFixed(1)}' r='${r.toFixed(2)}'/>`; }).join('');
@@ -3205,6 +3247,16 @@ ov.addEventListener('click', ev => { const t = ev.target.closest('[data-iso]'), 
   if(c && vis(c).length) selectCountry(t.dataset.iso, null, null, {focus: true}); });
 let P = worldProj;                                    // projection the country layers use
 function ringsD(rings, proj=P){ let d=''; for(const r of rings){ let first=true; for(const [x,y] of r){ const q=proj(x,y); d += (first?'M':'L') + q[0].toFixed(1) + ',' + q[1].toFixed(1); first=false; } d+='Z'; } return d; }
+// the UN's boundary lines over the shapes (D262): a shape's own edge is drawn only as a
+// coastline, so under a dashed or dotted line a wider stroke of the land's colour first covers
+// the two shapes' edges, and the line reads dashed or dotted, never solid
+function lineD(l){ let d = ''; l.forEach(([x, y], i) => { const q = worldProj(x, y); d += (i ? 'L' : 'M') + q[0].toFixed(1) + ',' + q[1].toFixed(1); }); return d; }
+let WLD = null;
+function linesHTML(){
+  if(!WLD) WLD = Object.fromEntries(Object.entries(WLINES).map(([t, ls]) => [t, ls.map(lineD).join('')]));
+  return ['3', '4'].map(t => WLD[t] ? `<path class='blx' d='${WLD[t]}'/>` : '').join('')
+       + Object.entries(WLD).map(([t, d]) => d ? `<path class='bl bl${t}' d='${d}'/>` : '').join('');
+}
 function kpx(){ return svg.getBoundingClientRect().width / VB.w; }
 function toPx(lon, lat){ const [x,y]=worldProj(lon,lat), k=kpx(); return [x*k, y*k]; }
 
@@ -3212,8 +3264,9 @@ function toPx(lon, lat){ const [x,y]=worldProj(lon,lat), k=kpx(); return [x*k, y
 const WP = {};   // iso -> {el, w: Float64Array (world coords), n: ring lengths}
 function buildWorld(){
   let html = '';
-  for(const [iso, c] of Object.entries(WORLD)) html += `<path class='cty${c.on?' on':''}' data-iso='${iso}' data-name='${esc(c.n)}' d='${ringsD(c.r, worldProj)}'/>`;
+  for(const [iso, c] of Object.entries(WORLD)) html += `<path class='cty${c.on?' on':''}${c.x?' xa':''}' data-iso='${iso}' data-name='${esc(c.n)}' d='${ringsD(c.r, worldProj)}'/>`;
   world.innerHTML = html;
+  document.getElementById('wlines').innerHTML = linesHTML();
   for(const [iso, c] of Object.entries(WORLD)){
     const n = c.r.reduce((s,r)=>s+r.length, 0), w = new Float64Array(n*2); let k = 0;
     for(const r of c.r) for(const [lon,lat] of r){ const q = worldProj(lon,lat); w[k++]=q[0]; w[k++]=q[1]; }
@@ -3424,9 +3477,9 @@ function worldLegend(){
   const fundctl = `<div class='layerctl fundctl' role='group' aria-label='${esc(tr8('Funds'))}'><div class='lrow'><span class='lhead'>${esc(tr8('Funds'))}</span>`
     + FKEYS.map(fbox).join('') + defInfo('funds') + `</div></div>`;
   legend.innerHTML = `<div class='layerctl' role='group' aria-label='${esc(tr8('Map layers'))}'>` + row('framework') + st + row('adhoc') + row('retired') + row('tech') + `</div>` + fundctl
-    + `<div class='lsub'><span><span class='dot' style='background:#e3322d'></span>${esc(YEAR != null ? tr8('Activations in {0}', YEAR) : tr8('Activations'))} <span class='cnt'>${nAct}</span></span>`
-    + (pastY() ? '' : `<span><span class='dot' style='background:#fff;border:3px solid #e3322d;box-sizing:border-box'></span>${esc(tr8('Activated in the last {0} days', RECENT_DAYS))} <span class='cnt'>${nRec}</span></span>`
-      + `<span><span class='dot' style='background:#fff;border:2px solid #f5a300;box-sizing:border-box'></span>${esc(tr8('In monitoring season'))} <span class='cnt'>${nNow}</span></span>`) + `</div>`
+    + `<div class='lsub'><span><span class='dot' style='background:#ED1847'></span>${esc(YEAR != null ? tr8('Activations in {0}', YEAR) : tr8('Activations'))} <span class='cnt'>${nAct}</span></span>`
+    + (pastY() ? '' : `<span><span class='dot' style='background:#FFFFFF;border:3px solid #ED1847;box-sizing:border-box'></span>${esc(tr8('Activated in the last {0} days', RECENT_DAYS))} <span class='cnt'>${nRec}</span></span>`
+      + `<span><span class='dot' style='background:#FFFFFF;border:2px solid #FFC800;box-sizing:border-box'></span>${esc(tr8('In monitoring season'))} <span class='cnt'>${nNow}</span></span>`) + `</div>`
     + `<a class='deflink' href='definitions.html'>${esc(tr8('Definitions'))} →</a>`;
   placeLegend();
 }
@@ -4134,7 +4187,7 @@ function countryTiles(c){
 function hiddenNote(c){
   const h = hidden(c); if(!h.length) return '';
   // its layer on: the fund switch hides it (D201) — the link ticks every fund
-  return `<div class='small' style='margin:6px 0;color:#64748b'>${esc(tr8('Not drawn by the current layers:'))} ` + h.map(f => f.layers.some(l => LAYERS[l])
+  return `<div class='small' style='margin:6px 0;color:#737373'>${esc(tr8('Not drawn by the current layers:'))} ` + h.map(f => f.layers.some(l => LAYERS[l])
       ? `${esc(tr8(f.hz_label))} (<a style='cursor:pointer' onclick='allFundsOn()'>${esc(tr8('no money from {0}', fundWords()))}</a>)`
       : `${esc(tr8(f.hz_label))} (<a style='cursor:pointer' onclick='setLayer("${f.layer}", true)'>${esc(tr8(LAYER_LABEL[f.layer]).toLowerCase())}</a>)`).join(', ') + `</div>`;
 }
@@ -4380,7 +4433,7 @@ function adhocBlock(f){
       ${p.title?`<div class='tm'>${esc(p.title)}</div>`:''}
       ${p.part?`<div class='tm'>${esc(x.usd != null ? tr8('Only {0} of this {1} CERF allocation was anticipatory action. The people, agencies and sectors shown here are the whole allocation’s.', money(x.usd), money(p.usd)) : tr8('Only part of this {0} CERF allocation was anticipatory action. The people, agencies and sectors shown here are the whole allocation’s.', money(p.usd)))}</div>`:''}
       ${p.agencies.length?`<div class='small' style='margin-top:4px'><b>${esc(tr8('Agencies'))}</b></div>` + hbarsSVG(p.agencies.map(x=>({label:x.agency, v:x.usd})), {width:CW, fmt:money, colorBy:'a', label:tr8('CERF allocation by agency')}):''}
-      ${p.sectors.length?`<div class='small' style='margin-top:4px'><b>${esc(tr8('Sectors'))}</b></div>` + hbarsSVG(p.sectors.map(x=>({label:x.sector, v:x.usd})), {width:CW, fmt:money, color:'#64748b', label:tr8('CERF allocation by sector')}):''}
+      ${p.sectors.length?`<div class='small' style='margin-top:4px'><b>${esc(tr8('Sectors'))}</b></div>` + hbarsSVG(p.sectors.map(x=>({label:x.sector, v:x.usd})), {width:CW, fmt:money, color:'#737373', label:tr8('CERF allocation by sector')}):''}
       <div class='tm'>${esc(tr8(p.how==='recorded allocation code' ? 'Allocation code recorded with the non-framework allocation.' : 'Matched to the CERF allocation of the same country, year and emergency type (no code recorded).'))}</div>`; };
   const rows = acts.flatMap(a => (a.funding && a.funding.length ? a.funding : [{fund: null, usd: null}]).map(x => ({a, x})));
   return `<h4>${esc(tr8('Non-framework allocations ({0})', rows.length))}</h4>` + rows.map(({a, x}) => {
@@ -4392,7 +4445,7 @@ function adhocBlock(f){
 function groupBy(rows, kf, vf){ const m = {}; rows.forEach(r=>{ const k = kf(r); m[k] = (m[k]||0) + (vf(r)||0); }); return m; }
 function fwHeader(c, f){
   return `<h3 style='display:flex;align-items:center;gap:8px'>${iconHTML(f)}<span>${esc(tr8(c.name))} — ${esc(tr8(f.hz_label))}</span></h3>
-   <div>${pastY() && !f.layers.length ? `<span class='badge b-retired'>${esc(tr8('no framework at the end of {0}', YEAR))}</span>` : f.general ? '' : badge(f.disp) + (pastY() ? DRV(statusNote(f).slice(3)) : '')}${f.tech?` <span class='badge b-tech'>${esc(tr8('OCHA technical support'))}</span>`:''}${actChip(f)} ${f.ring ? `<span class='small' style='color:#8f6200'>&bull; ${esc(tr8('in its monitoring season'))}</span>` : ''}
+   <div>${pastY() && !f.layers.length ? `<span class='badge b-retired'>${esc(tr8('no framework at the end of {0}', YEAR))}</span>` : f.general ? '' : badge(f.disp) + (pastY() ? DRV(statusNote(f).slice(3)) : '')}${f.tech?` <span class='badge b-tech'>${esc(tr8('OCHA technical support'))}</span>`:''}${actChip(f)} ${f.ring ? `<span class='small' style='color:#815017'>&bull; ${esc(tr8('in its monitoring season'))}</span>` : ''}
    ${f.in_force && f.in_force!==f.current ? ` <span class='muted'>· ${esc(tr8('tracking view in force: {0}', f.in_force))}</span>` : ''}</div>`;
 }
 function versionBar(f, v, isCur){
@@ -4426,14 +4479,14 @@ function triggersBlock(v){
       html += `<div class='trig'><div class='tn'>${esc(name)}${sub?` <span class='muted'>· ${esc(sub)}</span>`:''}</div>
         <div class='tt'>${esc(ind)}${ind&&thr?' — ':''}<b>${esc(thr)}</b></div>
         ${meta.length?`<div class='tm'>${esc(meta.join(' · '))}</div>`:''}
-        ${bt?`<div class='tm'>${bt.triggered===true?`<b style='color:#b45309'>${esc(tr8('triggered'))}${bt.triggered_on?' '+bt.triggered_on:''}</b> · `:''}${esc(tr8('backtest:'))} ${bt.rp?esc(tr8('1-in-{0} yr', bt.rp.toFixed(1))):''}${bt.prob?' · ' + esc(tr8('{0}%/yr', (bt.prob*100).toFixed(0))):''}${bt.sim!=null?' · ' + esc(tr8('{0} in {1} yrs', bt.sim, bt.years)):''}${bt.budget?' · ' + esc(tr8('budget {0}', money(bt.budget))):''}</div>`:''}
+        ${bt?`<div class='tm'>${bt.triggered===true?`<b style='color:#C15025'>${esc(tr8('triggered'))}${bt.triggered_on?' '+bt.triggered_on:''}</b> · `:''}${esc(tr8('backtest:'))} ${bt.rp?esc(tr8('1-in-{0} yr', bt.rp.toFixed(1))):''}${bt.prob?' · ' + esc(tr8('{0}%/yr', (bt.prob*100).toFixed(0))):''}${bt.sim!=null?' · ' + esc(tr8('{0} in {1} yrs', bt.sim, bt.years)):''}${bt.budget?' · ' + esc(tr8('budget {0}', money(bt.budget))):''}</div>`:''}
       </div>`;
     });
   }
   const extra = v.windows.filter(w => !v.triggers.some(t => sameWin(w.name, t.window || t.trigger || Object.values(t)[0])));
   if(extra.length){
     html += `<h4>${esc(tr8(v.triggers.length?'Other backtested windows':'Windows (backtest registry)'))}</h4><table class='mini'><tr>${['window','basis','state','budget','return period','annual prob'].map(h=>`<th>${esc(tr8(h))}</th>`).join('')}</tr>` +
-      extra.map(w=>`<tr><td>${esc(w.name)}</td><td>${esc(w.basis||'')}${w.all_in===true?' · ' + esc(tr8('all-in')):''}</td><td>${w.triggered===true?`<b style='color:#b45309'>${esc(tr8('triggered'))}</b>${w.triggered_on?` <span class='muted'>${w.triggered_on}</span>`:''}`:w.triggered===false?`<span class="muted">${esc(tr8('not triggered'))}</span>`:''}</td><td class='num'>${money(w.budget)}</td><td class='num'>${w.rp?esc(tr8('{0} yr', w.rp.toFixed(1))):''}</td><td class='num'>${w.prob?(w.prob*100).toFixed(0)+'%':''}</td></tr>`).join('') + `</table>`;
+      extra.map(w=>`<tr><td>${esc(w.name)}</td><td>${esc(w.basis||'')}${w.all_in===true?' · ' + esc(tr8('all-in')):''}</td><td>${w.triggered===true?`<b style='color:#C15025'>${esc(tr8('triggered'))}</b>${w.triggered_on?` <span class='muted'>${w.triggered_on}</span>`:''}`:w.triggered===false?`<span class="muted">${esc(tr8('not triggered'))}</span>`:''}</td><td class='num'>${money(w.budget)}</td><td class='num'>${w.rp?esc(tr8('{0} yr', w.rp.toFixed(1))):''}</td><td class='num'>${w.prob?(w.prob*100).toFixed(0)+'%':''}</td></tr>`).join('') + `</table>`;
   }
   if(!html) html = `<h4>${esc(tr8('Triggers'))}</h4><div class='muted'>${esc(tr8('No structured trigger information for this version yet — see the framework document.'))}</div>`;
   return html;
@@ -4456,7 +4509,7 @@ function fundingBlock(v){
   if(CO.length) html += `<div class='small muted'>${esc(tr8('Co-financing, not in the split:'))} ${CO.map(x=>`${esc(fundName(x.from))} ${money(x.usd)}`).join(' · ')}</div>`;
   const CW = Math.max(280, Math.min(560, (side.clientWidth || 420) - 36));
   const bars = (rows, label) => { const m = groupBy(rows, x=>x[label], x=>x.usd);
-    return hbarsSVG(Object.entries(m).sort((a,b)=>b[1]-a[1]).map(([k,u])=>({label:k, v:u})), {width:CW, fmt:money, label:tr8(label === 'agency' ? 'budget by agency' : 'budget by sector'), colorBy: label==='agency' ? 'a' : null, color:'#64748b'}); };
+    return hbarsSVG(Object.entries(m).sort((a,b)=>b[1]-a[1]).map(([k,u])=>({label:k, v:u})), {width:CW, fmt:money, label:tr8(label === 'agency' ? 'budget by agency' : 'budget by sector'), colorBy: label==='agency' ? 'a' : null, color:'#737373'}); };
   if(F.agency.length) html += `<h4>${esc(tr8('Budget by agency'))}</h4>` + bars(F.agency, 'agency');
   if(F.sector.length) html += `<h4>${esc(tr8('Budget by sector'))}</h4>` + bars(F.sector, 'sector');
   if((F.pair||[]).length > 1){
@@ -4479,7 +4532,7 @@ function scopeBlock(v){
   } else if(s.national && !s.approx) html += `<div class='scopelist'>${esc(tr8('National trigger — whole country.'))}</div>`;
   else if(s.pcodes.length) html += `<div class='scopelist'>${nm(s.pcodes).map(esc).join(', ')}</div>`;
   if(!s.national && !s.pcodes.length && !s.inherited_from) html += `<div class='muted'>${esc(tr8('Scope not extracted for this version yet.'))}</div>`;
-  if(s.unmatched.length && !s.approx) html += `<div class='small' style='margin-top:4px;color:#8a5c0a'>${esc(tr8('Not on the map (no boundary match):'))} ${s.unmatched.map(esc).join('; ')}</div>`;
+  if(s.unmatched.length && !s.approx) html += `<div class='small' style='margin-top:4px;color:#815017'>${esc(tr8('Not on the map (no boundary match):'))} ${s.unmatched.map(esc).join('; ')}</div>`;
   return html;
 }
 // the link for a real activation: its announcement, else its CERF allocation page
