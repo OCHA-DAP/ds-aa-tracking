@@ -107,16 +107,15 @@ POLICY = {
 
 
 def policy_box(page_name):
-    """The box for a page (empty string if none). Marked as draft until the text is agreed."""
+    """The box for a page (empty string if none). It carried a "draft" mark until D264."""
     if page_name not in POLICY:
         return ""
-    from site_i18n import ATTR, T, TB
+    from site_i18n import T, TB
     title, body = POLICY[page_name]
     # always open, on every screen (D243; owner, 2026-11-18: "let's have all these definitions be
     # non-collapsible"). It was a <details> box folded to its heading on phones (owner, 2026-10-28:
     # "too big" on mobile)
-    return (f"<section class='policy'><h2 class='policy-h'>{T(title)}"
-            f"<span class='policy-draft' {ATTR('title', 'wording under review')}>{T('draft')}</span></h2>"
+    return (f"<section class='policy'><h2 class='policy-h'>{T(title)}</h2>"
             f"<div class='policy-b'>{TB(body)}</div></section>")
 
 
@@ -130,6 +129,4 @@ POLICY_CSS = """
 .policy-q { margin:2px 0 8px; padding:0 0 0 14px; font-style:italic; color:#262626; }
 .policy-q cite { display:block; font-style:normal; font-size:12.5px; color:#4D4D4D; margin-top:3px; }
 .policy-p { margin:0; }
-.policy-draft { font-weight:500; font-size:10.5px; text-transform:uppercase; letter-spacing:.04em; color:#815017;
-                background:#FAF0BB; border-radius:4px; padding:1px 6px; margin-left:8px; vertical-align:2px; }
 """

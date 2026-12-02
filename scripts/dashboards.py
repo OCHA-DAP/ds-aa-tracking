@@ -187,6 +187,8 @@ def canonical(df, keys):
             .drop(columns="_p"))
 
 
+INSURANCE_PAGE = "dash-insurance.html"     # the insurance portfolio: a sub-tab of Financing (D264)
+
 DASH_CSS = """
 td.na { background:#F2F2F2; }
 .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr)); gap:16px; }   /* min(): never wider than a phone */
@@ -3091,7 +3093,8 @@ def build_funding(page, d):
 
     # the insurance portfolio (D198): the annex's cover per framework and, beside it, the CERF
     # money released on the framework's activations in the period, each activation a loss
-    # statement. A fixed list of frameworks: the filter bar does not apply (the page says so).
+    # statement. A page of its own, a sub-tab of Financing (D264; it was the last section of this
+    # page): a fixed list of frameworks, which no filter applies to.
     import insurance
     ins = insurance.monitor(d["activation"])
     ins_rel, ins_n = sum(r["released"] for r in ins), sum(r["n"] for r in ins)
@@ -3117,9 +3120,7 @@ def build_funding(page, d):
 .ins-m {{ display:inline-block; width:56px; height:6px; background:#E3EDF6; border-radius:3px; vertical-align:middle; margin-left:4px; }}
 .ins-m span {{ display:block; height:100%; background:#0077B8; border-radius:3px; }}
 </style>
-<h2>{T("Insurance portfolio")}</h2>
-<p class='meta'>{TB("The anticipatory action frameworks covered by the insurance, " + insurance.PERIOD_TEXT + ", and the CERF money released on their activations since the period began. The <b>loss statement</b> is CERF's notification that a framework is triggered: each activation counted here is one.")}</p>
-<p class='fwnote'>{T("Not affected by the filters above: the insurance covers a fixed list of frameworks.")}</p>
+<div class='card'>{TB("The anticipatory action frameworks covered by the insurance, " + insurance.PERIOD_TEXT + ", and the CERF money released on their activations since the period began. The <b>loss statement</b> is CERF's notification that a framework is triggered: each activation counted here is one.")}</div>
 <div class='tiles'>
  <div class='tile'><div class='v'>${ins_cover / 1e6:,.1f}M</div><div class='l'>{TF("cover limit per season — OCHA policy: {c} countries, {n} frameworks", c=n_ins_c, n=len(ins))}</div></div>
  <div class='tile'><div class='v'>{ins_n}</div><div class='l'>{T("loss statements since " + since + " — activations of a covered framework")}</div></div>
@@ -3277,8 +3278,8 @@ def build_funding(page, d):
  <div class='panel'><h3>{T("Share of CERF AA sub-grants to local and national actors, by year")}</h3><canvas id='c10' height='280'></canvas>
    {how("Each bar is the part of one year's CERF money released that went to partners, the partner part of the chart on the left (100%): to local and national actors (national / local NGOs, government, national Red Cross / Red Crescent societies), to international NGOs, and to partners not yet typed in the reports. The label is the local and national share; the recent years fill in as partners are typed. Follows the same filters as the chart on the left.")}</div>
 </div>
-</div>
-{ins_html}"""
+</div>"""
+    page(INSURANCE_PAGE, "Insurance portfolio", f"{ins_html}<style>{DASH_CSS}</style>")
 
     # pre-arranged now outside a framework: on the non-framework layer, after the framework figures
     # above were taken (the tiles as the page opens, the envelope notes)

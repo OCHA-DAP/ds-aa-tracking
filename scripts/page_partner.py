@@ -67,6 +67,16 @@ ROLES = {"implementing": "implementing", "coordination": "coordination", "techni
 ORG_TYPE = {"UN": "un", "INGO": "ingo", "NNGO": "nngo", "Red Cross": "rcrc"}   # older rows' spellings
 
 
+# the full names of the UN agencies the money flows name by acronym: other names the list's
+# filter answers to (D264)
+UN_FULL = {"WFP": "World Food Programme", "UNICEF": "United Nations Children's Fund",
+           "FAO": "Food and Agriculture Organization of the United Nations",
+           "IOM": "International Organization for Migration", "WHO": "World Health Organization",
+           "PAHO": "Pan American Health Organization", "UNFPA": "United Nations Population Fund",
+           "UNHCR": "United Nations High Commissioner for Refugees, UN Refugee Agency",
+           "UNDP": "United Nations Development Programme"}
+
+
 def _fold(s):
     """One key per name: entities decoded; case, accents, spaces and punctuation ignored (the
     page's script folds what is typed the same way)."""
@@ -423,6 +433,11 @@ def assemble(d):
         k = f"un|{(_un_short(en) or '').casefold()}"
         if k in ent:
             ent[k]["al"].add(alias.upper())
+    # and to its full name, which the money flows never write (the list's filter: "world food")
+    for short, full in UN_FULL.items():
+        k = f"un|{(_un_short(short) or '').casefold()}"
+        if k in ent:
+            ent[k]["al"].add(full)
     idx = {k: i for i, k in enumerate(order)}
     assert all(key[0] in idx for key, v in agg.items() if v >= 0.5)
     orgs = [{"n": e["n"], "k": e["k"], "l": sorted([f, rs] for f, rs in e["l"].items()), "c": e["c"],
@@ -444,8 +459,6 @@ CSS = """
 .ppick button:hover, .pchips button:hover { background:#F2F2F2; }
 .pchips { display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 10px; align-items:center; font-size:13px; }
 .pchips button[aria-pressed=true] { background:#004987; color:#FFFFFF; border-color:#004987; }
-.pmsg { font-size:13px; color:#4D4D4D; margin:2px 0 8px; min-height:18px; }
-.pmsg button { font-size:12.5px; margin:2px 4px 2px 0; padding:3px 8px; border:1px solid #BFBFBF; border-radius:6px; background:#FFFFFF; cursor:pointer; }
 .pfbar { display:flex; flex-wrap:wrap; gap:6px 16px; align-items:center; font-size:13px; margin:4px 0 10px;
   padding:6px 10px; background:#F2F2F2; border-radius:6px; }
 .pfbar .pft { font-weight:600; }
@@ -460,6 +473,10 @@ table.pp td, table.pp th { vertical-align:top; }
 table.pp tr.tot td { font-weight:600; border-top:2px solid #C5DFEF; }
 table.pp button.lnk { border:0; background:none; padding:0; color:#005392; cursor:pointer; font:inherit; text-align:left; }
 table.pp button.lnk:hover { text-decoration:underline; }
+table.pp th button.sb { background:none; border:0; padding:0; margin:0; font:inherit; color:inherit; text-align:inherit; cursor:pointer; }
+table.pp th button.sb:hover { color:#005392; } table.pp th button.sb:focus-visible { outline:2px solid #0074B7; outline-offset:2px; border-radius:2px; }
+table.pp th .ar { color:#4D4D4D; font-size:10px; margin-left:3px; }
+.phead button.dl { margin-left:auto; }
 .muted { color:#737373; }
 #ppOut { position:relative; }
 /* the list's pages (D242) */
@@ -527,17 +544,47 @@ const cofOf = i => sum(O[i].c.filter(c => !c[2]).map(c => c[1]));
 // with pagination"), with the number of frameworks it is in and their names on hover
 const PAGE_N = 25;
 let pg = 0;
-function drawList(){
-  const o = opts();
+// what is typed filters the list as it is typed (D264): the organisations whose name holds it, or
+// with it in another name ('PAM', 'world food': WFP; three letters or more, else the whole other name)
+let q = '';
+const named = (x, k) => fold(x.n).includes(k) || x.al.some(a => k.length > 2 ? fold(a).includes(k) : fold(a) === k);
+// the list's columns: a click on a heading sorts by it (again: the other way); with no column
+// chosen, the most money now and released first
+const COLS = [['n', 'organisation'], ['k', 'kind'], ['fw', 'frameworks', 1], ['pre', 'pre-arranged now', 1],
+              ['rel', null, 1], ['sub', 'through sub-grants', 1], ['cof', 'co-financing now', 1]];
+const VAL = {n: r => r.x.n, k: r => tr8(KIND[r.x.k]), fw: r => r.fws.length, pre: r => r.f.preNow, rel: r => r.f.rel,
+             sub: r => r.f.sub, cof: r => r.cof};
+let sortK = null, sortD = 1;
+function listRows(){
+  const o = opts(), k = fold(q);
   const all = O.map((x, i) => { const f = figures(i, o), cof = cofOf(i);
       // the frameworks of its profile's table: not a non-framework allocation, nor a country's money of no single framework
       const fws = [...perFramework(i, o, f).keys()].filter(k => FW[k].h && !FW[k].a)
         .sort((a, b) => fwName(FW[a]).localeCompare(fwName(FW[b])));
       return {i, x, f, cof, fws}; })
     // every organisation of the profile with money under the boxes ticked: also one pre-arranged for only in an
-    // earlier year, or co-financing only jointly with others (its figures then show '–')
-    .filter(r => r.f.preNow || r.f.rel || r.f.sub || r.cof || r.f.pre.some(v => v) || r.x.c.length)
-    .sort((a, b) => (b.f.preNow + b.f.rel + b.f.sub) - (a.f.preNow + a.f.rel + a.f.sub) || b.cof - a.cof || a.x.n.localeCompare(b.x.n));
+    // earlier year, or co-financing only jointly with others (its figures then show '–'); with a name typed,
+    // every organisation of that name, whatever the boxes
+    .filter(r => k ? named(r.x, k) : r.f.preNow || r.f.rel || r.f.sub || r.cof || r.f.pre.some(v => v) || r.x.c.length);
+  const byMoney = (a, b) => (b.f.preNow + b.f.rel + b.f.sub) - (a.f.preNow + a.f.rel + a.f.sub) || b.cof - a.cof || a.x.n.localeCompare(b.x.n);
+  if(!sortK) return all.sort(byMoney);
+  const v = VAL[sortK];
+  return all.sort((a, b) => { const x = v(a), y = v(b);
+    return sortD * (typeof x === 'string' ? x.localeCompare(y) : x - y) || byMoney(a, b); });
+}
+function listCsv(){
+  const cell = v => v == null ? '' : /[",\\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v);
+  const o = opts(), funds = ['CERF', 'CBPF', 'RHPF'].filter((f, j) => [o.fu.c, o.fu.p, o.fu.r][j]).join(' ');
+  const lines = [['organisation', 'kind', 'frameworks', 'framework_names', 'prearranged_now_usd', `released_${YS[0]}_${CY}_usd`,
+                  'through_subgrants_usd', 'cofinancing_now_usd', 'funds_counted', 'non_framework_allocations_counted'].join(',')]
+    .concat(listRows().map(r => [r.x.n, KIND[r.x.k], r.fws.length, r.fws.map(k => fwName(FW[k])).join('; '), Math.round(r.f.preNow),
+      Math.round(r.f.rel), Math.round(r.f.sub), Math.round(r.cof), funds, o.adh ? 'yes' : 'no'].map(cell).join(',')));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\\ufeff' + lines.join('\\n') + '\\n'], {type: 'text/csv;charset=utf-8'}));
+  a.download = 'aa-partner-organisations.csv'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(a.href);
+}
+function drawList(){
+  const all = listRows();
   const pages = Math.max(1, Math.ceil(all.length / PAGE_N));
   pg = Math.min(Math.max(pg, 0), pages - 1);
   const shown = all.slice(pg * PAGE_N, (pg + 1) * PAGE_N);
@@ -548,16 +595,18 @@ function drawList(){
   const nfw = r => { if(!r.fws.length) return '–';
     const names = r.fws.map(k => fwName(FW[k]));
     return `<button type="button" class="nfw" data-fw="${esc(JSON.stringify(names))}" aria-label="${esc((r.fws.length === 1 ? tr8('1 framework:') : tr8('{0} frameworks:', r.fws.length)) + ' ' + names.join(', '))}">${r.fws.length}</button>`; };
-  el('ppOut').innerHTML = `<h2>${tr8('Organisations')}</h2>
-<p class="meta">${tr8('The {0} organisations with pre-arranged or released money since {1}, money through sub-grants or co-financing, the most money now and released first. Choose one for its profile.', all.length, YS[0])}</p>
-${nav}<div class="scroll" style="max-height:none"><table class="data pp"><thead><tr><th>${tr8('organisation')}</th><th>${tr8('kind')}</th>
-<th class="num" title="${esc(tr8('the frameworks that name it in their partner list, give it money or record its co-financing: hover the number for their names'))}">${tr8('frameworks')}</th>
-<th class="num">${tr8('pre-arranged now')}</th><th class="num">${tr8('released, {0}–{1}', YS[0], CY)}</th>
-<th class="num">${tr8('through sub-grants')}</th><th class="num">${tr8('co-financing now')}</th></tr></thead><tbody>` +
+  const head = COLS.map(([k, lab, num]) => { const on = sortK === k;
+    const tip = k === 'fw' ? ` title="${esc(tr8('the frameworks that name it in their partner list, give it money or record its co-financing: hover the number for their names'))}"` : '';
+    return `<th${num ? ' class="num"' : ''} data-k="${k}" aria-sort="${on ? (sortD > 0 ? 'ascending' : 'descending') : 'none'}"${tip}><button type="button" class="sb">${esc(lab ? tr8(lab) : tr8('released, {0}–{1}', YS[0], CY))}<span class="ar" aria-hidden="true">${on ? (sortD > 0 ? '▲' : '▼') : ''}</span></button></th>`; }).join('');
+  const what = q.trim() ? (all.length === 1 ? tr8('1 organisation with “{0}” in its name.', q.trim()) : tr8('{0} organisations with “{1}” in their name.', all.length, q.trim()))
+    : tr8('The {0} organisations with pre-arranged or released money since {1}, money through sub-grants or co-financing.', all.length, YS[0]);
+  el('ppOut').innerHTML = `<div class="phead"><h2>${tr8('Organisations')}</h2><button type="button" class="dl" id="ppCsv"${all.length ? '' : ' disabled'}>${tr8('Download CSV')}</button></div>
+<p class="meta">${what} ${all.length ? tr8('Choose one for its profile; a column heading sorts the list.') : ''}</p>
+${all.length ? `${nav}<div class="scroll" style="max-height:none"><table class="data pp"><thead><tr>${head}</tr></thead><tbody>` +
     shown.map(r => `<tr><td><button type="button" class="lnk" data-i="${r.i}">${esc(r.x.n)}</button></td><td>${tr8(KIND[r.x.k])}</td>
 <td class="num">${nfw(r)}</td>
 <td class="num">${r.f.preNow ? usd(r.f.preNow) : '–'}</td><td class="num">${r.f.rel ? usd(r.f.rel) : '–'}</td>
-<td class="num">${r.f.sub ? usd(r.f.sub) : '–'}</td><td class="num">${r.cof ? usd(r.cof) : '–'}</td></tr>`).join('') + `</tbody></table></div>${nav}
+<td class="num">${r.f.sub ? usd(r.f.sub) : '–'}</td><td class="num">${r.cof ? usd(r.cof) : '–'}</td></tr>`).join('') + `</tbody></table></div>${nav}` : ''}
 <div class="pftip" id="ppTip" role="tooltip" hidden></div>`;
 }
 // the frameworks behind a number of the list, on hover or keyboard focus
@@ -651,35 +700,16 @@ ${secs.length ? `<div class="scroll" style="max-height:none"><table class="data 
 
 function draw(){
   document.querySelectorAll('#ppChips button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.i === cur)));
-  el('ppBack').hidden = cur == null;
+  el('ppBack').hidden = cur == null && !el('ppS').value;
   if(cur == null) drawList(); else drawProfile(cur);
 }
-function choose(i, keepText){
-  cur = i; el('ppMsg').textContent = '';
-  if(!keepText) el('ppS').value = i == null ? '' : O[i].n;
+function choose(i){
+  cur = i; q = ''; pg = 0;
+  el('ppS').value = i == null ? '' : O[i].n;
   try { history.replaceState(null, '', i == null ? location.pathname + location.search : '#' + encodeURIComponent(O[i].n)); } catch(e){}
   draw();
 }
-// what is typed: the organisation of that name, else those whose name holds it (one: chosen;
-// several: offered as buttons)
-function find(q){
-  const k = fold(q); if(!k){ choose(null); return; }
-  const exact = O.findIndex(x => fold(x.n) === k);
-  if(exact >= 0){ choose(exact); return; }
-  const alias = O.map((x, i) => i).filter(i => O[i].al.some(a => fold(a) === k));   // 'PAM': WFP
-  if(alias.length === 1){ choose(alias[0]); return; }
-  const hits = O.map((x, i) => i).filter(i => fold(O[i].n).includes(k) || O[i].al.some(a => fold(a) === k));
-  if(hits.length === 1){ choose(hits[0]); return; }
-  const m = el('ppMsg');
-  if(!hits.length){ m.textContent = tr8('No organisation with “{0}” in its name.', q.trim()); return; }
-  const money_ = i => sum((BY.get(i) || []).map(r => r[6]));
-  hits.sort((a, b) => money_(b) - money_(a));
-  m.innerHTML = esc(tr8('{0} organisations have “{1}” in their name:', hits.length, q.trim())) + ' ' +
-    hits.slice(0, 12).map(i => `<button type="button" data-i="${i}">${esc(O[i].n)}</button>`).join('') +
-    (hits.length > 12 ? ' ' + esc(tr8('and {0} more: type more of the name.', hits.length - 12)) : '');
-}
 function setup(){
-  el('ppList').innerHTML = O.map(x => `<option value="${esc(x.n)}">`).join('');
   // the UN agencies with money, by what they hold now and have received: one click each
   const held = i => sum(BY.get(i).filter(r => r[4] !== 'a' && (r[1] === 'R' || r[1] === 'S' || (r[1] === 'P' && r[2] === CY))).map(r => r[6]));
   const un = O.map((x, i) => i).filter(i => O[i].k === 'un' && BY.has(i)).sort((a, b) => held(b) - held(a));
@@ -690,11 +720,22 @@ function setup(){
   const i = h ? O.findIndex(x => fold(x.n) === fold(h)) : -1;
   if(i >= 0) choose(i); else { if(h) try { history.replaceState(null, '', location.pathname + location.search); } catch(e){} draw(); }
 }
-el('ppForm').addEventListener('submit', e => { e.preventDefault(); find(el('ppS').value); });
-el('ppS').addEventListener('change', () => { const i = O.findIndex(x => x.n === el('ppS').value); if(i >= 0) choose(i); });
-el('ppBack').addEventListener('click', () => choose(null));
-document.addEventListener('click', e => { const b = e.target.closest('#ppChips button, #ppMsg button, #ppOut button.lnk');
-  if(b) choose(+b.dataset.i); });
+// typing filters the list (and leaves an open profile for it); Enter opens the organisation when
+// one is left
+el('ppS').addEventListener('input', () => { q = el('ppS').value; pg = 0;
+  if(cur != null){ cur = null; try { history.replaceState(null, '', location.pathname + location.search); } catch(e){} }
+  draw(); });
+el('ppForm').addEventListener('submit', e => { e.preventDefault(); if(cur != null) return;
+  const rows = listRows(), k = fold(q), exact = rows.filter(r => fold(r.x.n) === k || r.x.al.some(a => fold(a) === k));
+  if(rows.length === 1) choose(rows[0].i); else if(k && exact.length === 1) choose(exact[0].i); });
+el('ppBack').addEventListener('click', () => { choose(null); el('ppS').focus(); });
+document.addEventListener('click', e => { const b = e.target.closest('#ppChips button, #ppOut button.lnk');
+  if(b){ choose(+b.dataset.i); return; }
+  if(e.target.closest('#ppCsv')){ listCsv(); return; }
+  const th = e.target.closest('#ppOut th[data-k]');
+  if(th){ const k = th.dataset.k, num = COLS.find(c => c[0] === k)[2];
+    if(sortK === k) sortD = -sortD; else { sortK = k; sortD = num ? -1 : 1; }
+    pg = 0; drawList(); el('ppOut').querySelector(`th[data-k="${k}"] button`)?.focus(); } });
 ['ppAdh', 'ppC', 'ppP', 'ppR'].forEach(id => el(id).addEventListener('change', () => { pg = 0; draw(); }));
 document.addEventListener('aalang', () => { setup(); });
 setup();
@@ -729,15 +770,12 @@ def build_partner(page, d):
     panels = f"""
 <form class='ppick' id='ppForm' role='search'>
  <label for='ppS'>{T("Organisation")}</label>
- <input type='search' id='ppS' list='ppList' autocomplete='off' {ATTR("placeholder", "type a name, for instance WHO")}>
- <datalist id='ppList'></datalist>
- <button type='submit'>{T("Show")}</button>
- <button type='button' id='ppBack' hidden>{T("All organisations")}</button>
+ <input type='search' id='ppS' autocomplete='off' {ATTR("placeholder", "type a name to filter the list, for instance WHO")}>
+ <button type='button' id='ppBack' hidden>{T("Clear")}</button>
 </form>
 <div class='pchips' id='ppChips'></div>
-<div class='pmsg' id='ppMsg' role='status' aria-live='polite'></div>
-<div class='pfbar' role='group' {ATTR("aria-label", "What the money figures count")}>
- <span class='pft'>{T("The money figures count:")}</span>
+<div class='pfbar' role='group' {ATTR("aria-label", "Allocations included in the money figures")}>
+ <span class='pft'>{T("Allocations included:")}</span>
  <label><input type='checkbox' id='ppC' checked> CERF</label>
  <label><input type='checkbox' id='ppP' checked> CBPF</label>
  <label><input type='checkbox' id='ppR' checked> RHPF</label>

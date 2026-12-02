@@ -19,6 +19,7 @@ pillar-history.html
 pillar-plan.html
 pillar-partners.html
 dash-funding.html
+dash-insurance.html
 media.html
 climate-adaptation.html
 climate-coding-accuracy.html
