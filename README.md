@@ -153,7 +153,7 @@ are kept forever (the year-end official state, for the map's time view).
   home page (`llm_layer.HOME`) and is written only while that page is open, so opening a page
   puts its data live with it. Today, the Learning page (`aa-learning.json` / `.csv`: the documents
   it lists) and the map: at the site root `llms.txt` (the index: what the
-  site is, the caveat, the counting rules, every file, the dictionary of the map's data,
+  site is, the counting rules, every file, the dictionary of the map's data,
   `scripts/open_map_fields.py`), `aa-map.md` (the map's headline figures as it opens with the
   map's own notes on them, its frameworks, this year's activations), `aa-map-data.json` (the open
   map's own data as its page embeds it, minus the drawing: whatever the map shows, including the
