@@ -251,18 +251,19 @@ def announcements(path=ANNOUNCEMENTS):
 # the UN's service). The edge of a shape is drawn only as a coastline; every boundary on land is
 # one of the service's lines, in the style of its type (LINE_STYLE), so a line the UN draws dashed
 # or dotted is never redrawn solid. The areas the UN shows apart (Jammu and Kashmir, Aksai Chin,
-# Arunachal Pradesh) are shapes of their own, under the service's codes, never part of a country.
+# Arunachal Pradesh, and a group of islands the service holds without a name) are shapes of their
+# own, under the service's codes, never part of a country.
 UN_WORLD = ROOT / "reference" / "un_clear_map_world.json"
 # the service's line types as drawn here: 1 international boundary and 2 special boundary line
 # solid (as the service draws both at world scale), 3 armistice or international administrative
 # line dashed, 4 other line of separation dotted (the Line of Control in Jammu and Kashmir)
 LINE_TYPES = ("1", "2", "3", "4")
 # the notes the UN asks for beside a map that draws these lines (brand.unocha.org, map
-# disclaimers): the line types that call for each
+# disclaimers): the line that calls for each, as its type and the two areas it runs between
 MAP_NOTES = (
-    ("4", "Dotted line represents approximately the Line of Control in Jammu and Kashmir agreed upon by India "
+    ("4", ("IND", "PAK"), "Dotted line represents approximately the Line of Control in Jammu and Kashmir agreed upon by India "
           "and Pakistan. The final status of Jammu and Kashmir has not yet been agreed upon by the parties."),
-    ("3", "Final boundary between the Republic of Sudan and the Republic of South Sudan has not yet been determined."),
+    ("3", ("SSD", "SDN"), "Final boundary between the Republic of Sudan and the Republic of South Sudan has not yet been determined."),
 )
 _UN = {}
 
@@ -270,7 +271,7 @@ _UN = {}
 def un_world():
     if "d" not in _UN:
         d = json.loads(UN_WORLD.read_text())
-        if set(d["lines"]) != set(LINE_TYPES) or not d["areas"]:
+        if set(d["lines"]) != set(LINE_TYPES) or not d["areas"] or "of" not in d["lines"]["3"]:
             raise SystemExit(f"FATAL: {UN_WORLD.name}: not the file scripts/fetch_un_boundaries.py writes")
         _UN["d"] = d
     return _UN["d"]
@@ -295,11 +296,18 @@ def world_lines():
     return {t: un_world()["lines"][t]["l"] for t in LINE_TYPES}
 
 
+def world_line_sides():
+    """For each dashed line (type 3), in the order of world_lines()["3"]: the two areas it runs
+    between, as codes of the world base where the service's code is one. The page gives the
+    line's underlay the colour of the land on its two sides."""
+    return un_world()["lines"]["3"]["of"]
+
+
 def map_notes():
     """The disclaimer under a world map: the UN's short form, then the note for each special
     line the base draws (as paragraphs marked for translation)."""
-    lines = world_lines()
-    notes = [n for typ, n in MAP_NOTES if lines[typ]]
+    drawn = {t: {frozenset(p) for p in un_world()["lines"][t].get("of", [])} for t in LINE_TYPES}
+    notes = [n for typ, pair, n in MAP_NOTES if frozenset(pair) in drawn[typ]]
     return (f"<p class='mapdisc'>{T('The boundaries and names shown and the designations used on this map do not imply official endorsement or acceptance by the United Nations.')}"
             + "".join(f" {T(n)}" for n in notes) + f" {T('World boundaries: United Nations Geospatial.')}</p>")
 
@@ -344,8 +352,8 @@ def world_data(shown_iso, country_names):
         big = max(polys, key=lambda p: p.area)
         bboxes[iso] = [float(x) for x in big.bounds]
     missing = sorted(set(shown_iso) - set(data))
-    if missing:
-        raise SystemExit(f"FATAL: no shape in {UN_WORLD.name} for {', '.join(missing)}: a country with a framework would be missing from the map")
+    if missing:     # the build goes on (a nightly refresh must not stop on one code): the log says so
+        print(f"  ! landing: no shape in {UN_WORLD.name} for {', '.join(missing)}: not drawn on the world map")
     # the map is a picture for assistive technology: the country names and pins over it (the
     # callouts) are the buttons a keyboard reaches, and the frameworks table lists the same
     svg = (f"<svg id='map' viewBox='0 0 {VB_W:.1f} {VB_H:.1f}' preserveAspectRatio='xMidYMid meet' role='img' tabindex='-1' "
@@ -939,7 +947,7 @@ def status_help_html(open_=False):
     body = f"""<details id='statushelp' class='statushelp'{' open' if open_ else ''}><summary>{T("How statuses work — version lifecycle and the framework status inferred from it")}</summary>
  <div class='sh-grid'>
   <svg viewBox='0 0 960 392' class='sh-svg' role='img' {ATTR("aria-label", "Status diagram")}>
-   <defs><linearGradient id='shsplit' x1='0' y1='0' x2='1' y2='1'><stop offset='50%' stop-color='#E3EDF6'/><stop offset='50%' stop-color='#E3EDF6'/></linearGradient><marker id='arr' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#737373'/></marker></defs>
+   <defs><linearGradient id='shsplit' x1='0' y1='0' x2='1' y2='1'><stop offset='50%' stop-color='#C5DFEF'/><stop offset='50%' stop-color='#E3EDF6'/></linearGradient><marker id='arr' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#737373'/></marker></defs>
    <text x='10' y='22' class='sh-h'>Framework VERSION status (stored: one of three, recorded by the team)</text>
    <g class='sh-box'><rect x='10' y='40' width='120' height='40' rx='8'/><text x='70' y='65'>pre-development</text></g>
    <g class='sh-box'><rect x='170' y='40' width='120' height='40' rx='8'/><text x='230' y='65'>in development</text></g>
@@ -987,7 +995,7 @@ STATUS_HELP_CSS = r"""
 .sh-grid { overflow-x:auto; padding:8px 0 4px; } .sh-svg { width:100%; max-width:960px; height:auto; display:block; font-family:inherit; }
 .sh-h { font-size:12px; font-weight:700; fill:#262626; } .sh-note { font-size:10.5px; fill:#4D4D4D; }
 .sh-box rect { fill:#F2F2F2; stroke:#C5DFEF; } .sh-box text { font-size:11px; fill:#262626; text-anchor:middle; font-weight:600; }
-.sh-box.sh-on rect { fill:#E3EDF6; stroke:#0074B7; } .sh-box.sh-dev rect { fill:#E3EDF6; stroke:#64BDEA; }
+.sh-box.sh-on rect { fill:#C5DFEF; stroke:#0074B7; } .sh-box.sh-dev rect { fill:#E3EDF6; stroke:#64BDEA; }
 .sh-box.sh-ev rect { fill:#FAF0BB; stroke:#CF9220; } .sh-box.sh-off rect { fill:#F2F2F2; stroke:#999999; }
 .sh-box.sh-upd rect { fill:url(#shsplit); stroke:#0074B7; }
 .sh-arr { stroke:#737373; stroke-width:1.4; marker-end:url(#arr); }
@@ -2402,7 +2410,7 @@ window.HAZ = {json.dumps(HAZ_COLOR)}; window.COLOR = {json.dumps(STATUS_COLOR)};
 window.DISPLABEL = {json.dumps(DISP_LABEL)}; window.GLYPH = {json.dumps(HAZARD_SVG)};
 window.LAYER_ORDER = {json.dumps(list(LAYER_ORDER))}; window.LAYER_COLOR = {json.dumps(LAYER_COLOR)};
 window.LAYER_LABEL = {json.dumps(LAYER_LABEL)}; window.TRIGGER_VALIDATION_URL = {json.dumps(TRIGGER_VALIDATION_URL)};
-window.WORLD = /*AA_W*/null; window.WLINES = {json.dumps(world_lines(), separators=(",", ":"))};
+window.WORLD = /*AA_W*/null; window.WLINES = {json.dumps(world_lines(), separators=(",", ":"))}; window.WSIDES = {json.dumps(world_line_sides(), separators=(",", ":"))};
 window.VB = {{w:{VB_W:.2f}, h:{VB_H:.2f}}}; window.EEBOX = {json.dumps([round(x, 6) for x in EE_BBOX])};
 window.EE = {{lam0:{EE_LAM0}, smax:{S_MAX_DEG}}};
 window.CURMONTH = {json.dumps(TODAY.strftime("%B %Y"))};
@@ -2438,7 +2446,7 @@ window.YEARS = {json.dumps({"first": YEAR_FIRST, "now": TODAY.year, "today": TOD
 
 
 LANDING_CSS = r"""
-:root { --ocha:#0077B8; --ink:#262626; --muted:#737373; --line:#E6E6E6; }   /* --muted #737373 was 4.48:1 on white */
+:root { --ocha:#0077B8; --ink:#262626; --muted:#737373; --line:#E6E6E6; }   /* --muted #737373 is 4.7:1 on white; on a tinted box text takes #4D4D4D */
 .hero { text-align:left; padding:6px 0 2px; }
 .hero p { color:#4D4D4D; max-width:860px; font-size:13.5px; }
 .tiles { display:flex; gap:14px; flex-wrap:wrap; margin:12px 0; }
@@ -2496,7 +2504,7 @@ LANDING_CSS = r"""
 .mapbox { background:#E1E8F6; border-radius:12px; box-shadow:0 1px 2px rgba(16,24,40,.06), 0 8px 24px -12px rgba(16,24,40,.18); position:relative; overflow:hidden; border:1px solid #E3EDF6; height:var(--maph); }
 #map { width:100%; height:100%; display:block; }
 /* OCHA's map style (D262): the sea, the countries around in grey, the countries with a framework
-   in a step of the blue ramp, an area the UN shows apart in the no-data grey; a shape's edge is
+   in white, an area the UN shows apart in grey whatever its neighbours' colour; a shape's edge is
    the coastline, the boundaries are the UN's lines */
 .cty { fill:#E6E7E8; stroke:#64BDEA; stroke-width:.5; vector-effect:non-scaling-stroke; stroke-linejoin:round; transition: opacity .5s, fill .3s; }
 .cty.on { fill:#FFFFFF; cursor:pointer; }
@@ -2506,11 +2514,11 @@ LANDING_CSS = r"""
 .bl { stroke:#737373; stroke-width:.6; }
 .bl3 { stroke-dasharray:3.5 2.5; }
 .bl4 { stroke-width:1.1; stroke-linecap:round; stroke-dasharray:.1 2.6; }
-.blx { stroke:#E6E7E8; stroke-width:1.4; }
+.blx { stroke:#E6E7E8; stroke-width:1.2; } .blx.w { stroke:#FFFFFF; }
 #wlines { transition: opacity .3s; }
 #map.zoomed #wlines, #map.zooming #wlines { opacity:0; transition:none; }
 #map.zoomed .cty { opacity:0; pointer-events:none; }
-#map.zooming .cty { transition: none; }
+#map.zooming .cty { transition: none; stroke:none; }   /* no shape edge may read as a boundary while the UN's lines are off */
 #map.zooming .cty.on { fill:#FFFFFF; }
 .nb { fill:#F2F2F2; stroke:#BFBFBF; stroke-width:.6; vector-effect:non-scaling-stroke; stroke-linejoin:round; }
 .nb:hover { fill:#F2F2F2; }
@@ -2586,7 +2594,7 @@ table.acttbl tr.oldv td { background:#FFFFFF; }
 .backbtn { position:absolute; top:12px; left:12px; z-index:4; padding:6px 13px; border:1px solid #C5DFEF;
   border-radius:18px; background:rgba(255,255,255,.9); backdrop-filter:blur(6px); cursor:pointer; font-size:12.5px; color:#262626; box-shadow:0 1px 2px rgba(16,24,40,.08), 0 4px 12px -6px rgba(16,24,40,.25); }
 .backbtn:hover { background:#FFFFFF; border-color:#BFBFBF; }
-.tip { position:absolute; z-index:5; background:rgba(15,37,64,.92); color:#FFFFFF; font-size:12px; padding:5px 10px;
+.tip { position:absolute; z-index:5; background:rgba(0,46,110,.94); color:#FFFFFF; font-size:12px; padding:5px 10px;
   border-radius:6px; pointer-events:none; white-space:nowrap; transform:translate(-50%,-135%); box-shadow:0 4px 12px -4px rgba(0,0,0,.35); }
 /* sidebar (info-pop styling) */
 .side { background:#FFFFFF; border:1px solid #E3EDF6; border-radius:12px; padding:12px 16px 16px;
@@ -2605,24 +2613,24 @@ table.acttbl tr.oldv td { background:#FFFFFF; }
 .badge { display:inline-block; padding:1px 7px; border-radius:9px; font-size:11px; font-weight:600; white-space:nowrap; }
 .b-endorsed { background:#E6EFD0; color:#006747; } .b-recently-triggered { background:#FFEAD5; color:#C15025; }
 .b-expired { background:#FAF0BB; color:#815017; } .b-development { background:#FAF0BB; color:#815017; }
-.b-updating { background:linear-gradient(135deg,#E3EDF6 0 50%,#E3EDF6 50% 100%); color:#005392; border:1px solid #64BDEA; }
+.b-updating { background:linear-gradient(135deg,#C5DFEF 0 50%,#E3EDF6 50% 100%); color:#005392; border:1px solid #64BDEA; }
 .b-tech { background:#E4D7E8; color:#5B2C86; }
 .pillars { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:12px 0 8px; }
 .pillars.four { grid-template-columns:repeat(4,1fr); }
 .pillar { border:1px solid #E3EDF6; border-radius:10px; padding:8px 10px; cursor:pointer; background:#FFFFFF; transition:border-color .15s, background .15s; }
 .pillar:hover { border-color:#64BDEA; } .pillar.on { border-color:var(--ocha); background:#E3EDF6; box-shadow:inset 0 -3px 0 var(--ocha); }
-.pillar .pk { font-size:10.5px; text-transform:uppercase; letter-spacing:.04em; color:#737373; }
+.pillar .pk { font-size:10.5px; text-transform:uppercase; letter-spacing:.04em; color:#4D4D4D; }
 .pillar .pv { font-size:15px; font-weight:700; color:#262626; margin-top:2px; line-height:1.2; }
 .pillar .ps { font-size:11px; color:#4D4D4D; margin-top:2px; }
 @media (max-width:759px){ .pillars, .pillars.four { grid-template-columns:repeat(2,1fr); } }
-.b-retired, .b-superseded { background:#E6E6E6; color:#737373; } .b-pre-development { background:#E3EDF6; color:#005392; }
+.b-retired, .b-superseded { background:#E6E6E6; color:#4D4D4D; } .b-pre-development { background:#E3EDF6; color:#005392; }
 table.mini { border-collapse:collapse; font-size:12px; width:100%; }
 table.mini td, table.mini th { padding:3px 6px; border-bottom:1px solid #F2F2F2; vertical-align:top; text-align:left; }
 table.mini th { font-weight:600; color:#4D4D4D; background:#F2F2F2; white-space:nowrap; }
 table.mini td.lbl { color:var(--muted); width:118px; white-space:nowrap; }
 table.mini td.num { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
 .mm { display:inline-grid; place-items:center; width:17px; height:17px; font-size:9px;
-  border-radius:3px; background:#F2F2F2; color:#737373; margin-right:1px; }
+  border-radius:3px; background:#F2F2F2; color:#4D4D4D; margin-right:1px; }
 .mm.on { background:#0074B7; color:#FFFFFF; }
 .mm { position:relative; }
 .mm.act::after { content:''; position:absolute; top:-3px; right:-3px; width:7px; height:7px; border-radius:50%; background:#ED1847; box-shadow:0 0 0 1.5px #FFFFFF; }
@@ -2687,7 +2695,7 @@ table.bt .bt-c { text-align:center; min-width:40px; } table.bt td.lbl { width:au
 .gtiles .tile.hasnote .k::after { content:'i'; display:inline-grid; place-items:center; width:13px; height:13px; border-radius:50%; margin-left:auto;
   font:700 9.5px/1 Georgia,serif; color:#FFFFFF; background:#737373; flex:0 0 auto; }
 .gtiles .tile:focus { outline:none; } .gtiles .tile:focus-visible { outline:2px solid var(--ocha); outline-offset:2px; }
-.tnote { display:none; position:absolute; left:0; right:0; top:calc(100% + 4px); z-index:8; background:rgba(15,37,64,.95); color:#FFFFFF;
+.tnote { display:none; position:absolute; left:0; right:0; top:calc(100% + 4px); z-index:8; background:rgba(0,46,110,.95); color:#FFFFFF;
   font-size:11.5px; font-weight:400; line-height:1.4; padding:7px 10px; border-radius:6px; box-shadow:0 4px 12px -4px rgba(0,0,0,.35); }
 .gtiles .tile.hasnote:hover .tnote, .gtiles .tile.hasnote:focus .tnote { display:block; }
 /* what's new (9 Oct 2026 meeting; owner, 2026-10-27): the last 30 days, the sixth box of the tiles'
@@ -2713,7 +2721,7 @@ table.bt .bt-c { text-align:center; min-width:40px; } table.bt td.lbl { width:au
 .news-l .nd { color:#A71F36; font-weight:650; margin-right:2px; }
 .news-l li.news-a { color:#262626; font-weight:600; }   /* the team's announcements (D246) */
 .news-l li.news-a a { color:#005392; }
-.news-0 { color:#737373; }
+.news-0 { color:#4D4D4D; }
 .gtiles .tile .l .tsub { color:#4D4D4D; font-weight:600; margin-top:2px; }
 @media (max-width:759px){ .news-l { height:auto; max-height:150px; }
   .toprow { flex-direction:column; gap:10px; } .toprow > .news { flex:none; contain:none; min-height:0; } }
@@ -2722,7 +2730,7 @@ table.bt .bt-c { text-align:center; min-width:40px; } table.bt td.lbl { width:au
 .maplegend .info::after { left:0; transform:none; }
 .hasdef { position:relative; cursor:help; }
 .hasdef:focus { outline:none; } .hasdef:focus-visible { outline:2px solid var(--ocha); outline-offset:1px; border-radius:3px; }
-.hasdef::after { content:attr(data-tip); position:absolute; left:0; bottom:calc(100% + 6px); width:max-content; max-width:240px; background:rgba(15,37,64,.95);
+.hasdef::after { content:attr(data-tip); position:absolute; left:0; bottom:calc(100% + 6px); width:max-content; max-width:240px; background:rgba(0,46,110,.95);
   color:#FFFFFF; font-size:11.5px; font-weight:400; line-height:1.35; padding:6px 9px; border-radius:6px; white-space:normal; text-align:left;
   box-shadow:0 4px 12px -4px rgba(0,0,0,.35); display:none; z-index:6; }
 .hasdef:hover::after, .hasdef:focus::after { display:block; }
@@ -2786,7 +2794,7 @@ table.bt .bt-c { text-align:center; min-width:40px; } table.bt td.lbl { width:au
   color:#FFFFFF; background:#737373; margin-left:3px; cursor:help; position:relative; vertical-align:2px; font-style:normal; user-select:none; text-transform:none; letter-spacing:0; font-family:Georgia,serif; }
 .info:hover, .info:focus { background:var(--ocha); outline:none; }
 .info::after { content:attr(data-tip); position:absolute; left:50%; bottom:calc(100% + 6px); transform:translateX(-50%); width:max-content; max-width:240px;
-  background:rgba(15,37,64,.95); color:#FFFFFF; font-size:11.5px; font-weight:400; line-height:1.35; padding:6px 9px; border-radius:6px; text-align:left; white-space:normal;
+  background:rgba(0,46,110,.95); color:#FFFFFF; font-size:11.5px; font-weight:400; line-height:1.35; padding:6px 9px; border-radius:6px; text-align:left; white-space:normal;
   box-shadow:0 4px 12px -4px rgba(0,0,0,.35); display:none; z-index:6; text-transform:none; letter-spacing:0; }
 .info:hover::after, .info:focus::after, .info:focus-visible::after { display:block; }
 .info.left::after { left:auto; right:-4px; transform:none; }
@@ -2794,7 +2802,7 @@ table.bt .bt-c { text-align:center; min-width:40px; } table.bt td.lbl { width:au
    kept inside the window: a tip drawn by ::after was cut off by the side panel, which scrolls,
    and by the window's edge (owner, 2026-11-03). Without the script the ::after tips stay. */
 .ftip { position:fixed; z-index:50; display:none; width:max-content; max-width:min(240px, calc(100% - 16px));
-  background:rgba(15,37,64,.95); color:#FFFFFF; font-size:11.5px; font-weight:400; line-height:1.35; padding:6px 9px; border-radius:6px;
+  background:rgba(0,46,110,.95); color:#FFFFFF; font-size:11.5px; font-weight:400; line-height:1.35; padding:6px 9px; border-radius:6px;
   text-align:left; white-space:normal; box-shadow:0 4px 12px -4px rgba(0,0,0,.35); }
 .ftip.wide { max-width:min(300px, calc(100% - 16px)); }
 /* the pointer crosses the 6px gap to the tip without leaving it */
@@ -3251,10 +3259,13 @@ function ringsD(rings, proj=P){ let d=''; for(const r of rings){ let first=true;
 // coastline, so under a dashed or dotted line a wider stroke of the land's colour first covers
 // the two shapes' edges, and the line reads dashed or dotted, never solid
 function lineD(l){ let d = ''; l.forEach(([x, y], i) => { const q = worldProj(x, y); d += (i ? 'L' : 'M') + q[0].toFixed(1) + ',' + q[1].toFixed(1); }); return d; }
-let WLD = null;
+// the underlay of a dashed line is white where the areas on both its sides are white, else grey
+let WLD = null, WLC = null;
+const shownIso = iso => !!(L[iso] && vis(L[iso]).length);
 function linesHTML(){
-  if(!WLD) WLD = Object.fromEntries(Object.entries(WLINES).map(([t, ls]) => [t, ls.map(lineD).join('')]));
-  return ['3', '4'].map(t => WLD[t] ? `<path class='blx' d='${WLD[t]}'/>` : '').join('')
+  if(!WLD){ WLD = Object.fromEntries(Object.entries(WLINES).map(([t, ls]) => [t, ls.map(lineD).join('')])); WLC = WLINES['3'].map(lineD); }
+  return WLC.map((d, i) => `<path class='blx${WSIDES[i].every(shownIso) ? ' w' : ''}' data-s='${WSIDES[i].join(' ')}' d='${d}'/>`).join('')
+       + (WLD['4'] ? `<path class='blx' d='${WLD['4']}'/>` : '')
        + Object.entries(WLD).map(([t, d]) => d ? `<path class='bl bl${t}' d='${d}'/>` : '').join('');
 }
 function kpx(){ return svg.getBoundingClientRect().width / VB.w; }
@@ -3495,7 +3506,8 @@ function nounCount(fs){
   return out.join(' · ') || tr8('nothing shown');
 }
 // re-draw everything that depends on the layer set: pins, callouts, legend, tiles, sidebar
-function syncOn(){ for(const [iso, c] of Object.entries(L)){ const el = WP[iso] && WP[iso].el; if(el) el.classList.toggle('on', vis(c).length > 0); } }
+function syncOn(){ for(const [iso, c] of Object.entries(L)){ const el = WP[iso] && WP[iso].el; if(el) el.classList.toggle('on', vis(c).length > 0); }
+  document.querySelectorAll('.blx[data-s]').forEach(p => p.classList.toggle('w', p.dataset.s.split(' ').every(shownIso))); }
 function applyLayers(){
   syncOn(); worldLegend(); updateTiles(); buildNews(); buildFwTable();
   if(state.iso){ renderSide(); if(GEO[state.iso]) drawAdmin(state.iso, false); }

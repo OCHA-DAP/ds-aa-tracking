@@ -71,8 +71,8 @@ CSS = """
 .ha-t thead tr.r1 th.y { background:#004987; }
 .ha-t tbody td { text-align:center; cursor:default; }
 .ha-t td.fe, .ha-t th.fe { border-right:2px solid #999999; }
-.ha-t td.yes { background:#338C46; color:#FFFFFF; font-weight:600; }
-.ha-t td.no { background:#FFFFFF; color:#999999; }
+.ha-t td.yes { background:#006747; color:#FFFFFF; font-weight:600; }
+.ha-t td.no { background:#FFFFFF; color:#737373; }
 .ha-t td.gap { background:repeating-linear-gradient(45deg, #FAF0BB, #FAF0BB 4px, #FFFFFF 4px, #FFFFFF 8px); color:#815017; font-size:10px; }
 .ha-t td.out { background:#F2F2F2; color:#F2F2F2; }
 .ha-t td.mid { background:#FFFFFF; }
@@ -131,8 +131,8 @@ name count. Fix a value in the <a href='admin.html#trigger_event'>data admin</a>
  <label><input type='checkbox' id='ha-hide'> hide rows with nothing recorded</label>
 </div>
 <div class='ha-key'>
- <span><span class='c' style='background:#338C46;color:#FFFFFF;font-weight:600'>Yes</span>would have triggered</span>
- <span><span class='c' style='color:#999999'>No</span>assessed, not triggered</span>
+ <span><span class='c' style='background:#006747;color:#FFFFFF;font-weight:600'>Yes</span>would have triggered</span>
+ <span><span class='c' style='color:#737373'>No</span>assessed, not triggered</span>
  <span><span class='c' style='background:repeating-linear-gradient(45deg,#FAF0BB,#FAF0BB 4px,#FFFFFF 4px,#FFFFFF 8px);color:#815017'>no data</span>inside the analysis years, could not be assessed</span>
  <span><span class='c' style='background:#F2F2F2'>&nbsp;</span>outside the analysis years</span>
  <span><span class='c' style='border:1.5px solid #004987;border-radius:8px;min-width:0;font-weight:700;font-size:10.5px'>R</span>the version really activated</span>

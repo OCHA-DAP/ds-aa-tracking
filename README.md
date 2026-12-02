@@ -269,8 +269,9 @@ are kept forever (the year-end official state, for the map's time view).
   the header's logo is OCHA's file, unchanged (`site_src/ocha-logo.svg`); the icons are OCHA's
   Humanitarian Icons (`scripts/ocha_icons.py`, written by `scripts/make_ocha_icons.py` from
   https://github.com/UN-OCHA/humanitarian-icons-2026-BDU, CC BY 4.0, credited in every page's
-  footer). A new file the pages load is added in three places: `build_site.BRAND_ASSETS`, the
-  two copy loops of `publish.sh`, and its check of the files allowed under `dev/`
+  footer). A new file the pages load is added in four places: `build_site.BRAND_ASSETS`, the
+  two copy loops of `publish.sh`, its check of the files allowed under `dev/`, and
+  `site_src/open_addresses.txt`
 - `scripts/landing.py` — landing map (base: the United Nations Clear Map, its areas and boundary
   lines, read from `reference/un_clear_map_world.json`, D262; refreshed by hand with
   `scripts/fetch_un_boundaries.py`; zoom: FieldMaps edge-matched COD-AB for every country in view,

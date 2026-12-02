@@ -26,8 +26,10 @@ What this script does to the data, and nothing else:
     (isoclr) has them;
   - the areas the UN shows apart (stscod 99) stay apart, under the service's own codes;
   - shapes and lines are simplified to 0.03 degrees and written to 3 decimals; islets under
-    0.01 square degrees (about 100 km2) are left out, except an area's three largest pieces and
-    every piece of an area smaller than 1 square degree (the small island states).
+    0.01 square degrees (about 100 km2) are left out, except an area's three largest pieces; in
+    an area smaller than 1 square degree (the small island states) the limit is 0.001;
+  - a line that is not an international boundary (types 2 to 4) is written with the two areas it
+    runs between ("of").
 """
 
 import datetime as dt
@@ -128,18 +130,26 @@ def main():
     # ---- lines: the boundaries by type, each line once (the layer holds every line twice)
     lines = {}
     for typ in (1, 2, 3, 4):
-        seen, geoms, pairs = set(), [], set()
+        seen, by_pair = set(), {}
         for f in pages(LINES, f"bdytyp = {typ}", 1000, outFields="bdytyp,iso3cd", maxAllowableOffset=0.008):
             g = shape(f["geometry"])
             key = shapely.to_wkb(shapely.set_precision(shapely.normalize(g), 0.001))
             if g.is_empty or key in seen:
                 continue
             seen.add(key)
-            geoms.append(g)
-            pairs.add(f["properties"]["iso3cd"])
-        parts = merge(geoms)
-        lines[str(typ)] = {"between": sorted(pairs),
+            by_pair.setdefault(f["properties"]["iso3cd"], []).append(g)
+        if typ == 1:           # the international boundaries: one set of lines, joined where they meet
+            parts, of = merge([g for gs in by_pair.values() for g in gs]), None
+        else:                  # the other lines: joined within a pair only, each line with its pair
+            parts, of = [], []
+            for pair, gs in sorted(by_pair.items()):
+                for part in merge(gs):
+                    parts.append(part)
+                    of.append([FOLD.get(c, c) for c in pair.split("_")])
+        lines[str(typ)] = {"between": sorted(by_pair),
                            "l": [[[round(x, 3), round(y, 3)] for x, y in p.simplify(TOL).coords] for p in parts]}
+        if of is not None:     # the two areas a line runs between, as the codes of "areas" where the
+            lines[str(typ)]["of"] = of     # service's code is one (the page colours the line's underlay by them)
     # ---- every edge two areas share is followed by one of the service's lines
     from shapely.geometry import MultiLineString, MultiPolygon
     drawn = MultiLineString([l for v in lines.values() for l in v["l"]]).buffer(0.12)

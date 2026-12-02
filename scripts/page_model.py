@@ -927,7 +927,7 @@ TL_JS = r"""
                            'aria-label': tr8('{0}: trigger windows by framework', tr8(p.title))});
     host.replaceChildren(svg);
     const gid = 'tl-upd-' + p.key, gr = mk('linearGradient', {id: gid, x1: 0, y1: 0, x2: 1, y2: 1});
-    [['0', '#E3EDF6'], ['0.5', '#E3EDF6'], ['0.5', '#E3EDF6'], ['1', '#E3EDF6']].forEach(([o, c]) => gr.appendChild(mk('stop', {offset: o, 'stop-color': c})));
+    [['0', '#C5DFEF'], ['0.5', '#C5DFEF'], ['0.5', '#E3EDF6'], ['1', '#E3EDF6']].forEach(([o, c]) => gr.appendChild(mk('stop', {offset: o, 'stop-color': c})));
     const defs = mk('defs'); defs.appendChild(gr); svg.appendChild(defs);
     // grid + axis labels (month names between the gridlines on the calendar view)
     ticks.forEach(t => { svg.appendChild(mk('line', {x1: x(t), x2: x(t), y1: top - 6, y2: H - 22, stroke: 'var(--tl-grid)', 'stroke-width': 1}));
@@ -1049,10 +1049,10 @@ table.fwm td.thc { min-width:220px; }
 .fwm .badge, .lfbar .badge { padding:1px 7px; border-radius:9px; font-size:11px; font-weight:600; margin:0;
                              white-space:nowrap; }
 .b-endorsed { background:#E6EFD0; color:#006747; } .b-development { background:#FAF0BB; color:#815017; }
-.b-updating { background:linear-gradient(135deg,#E3EDF6 0 50%,#E3EDF6 50% 100%); color:#005392; border:1px solid #64BDEA; }
+.b-updating { background:linear-gradient(135deg,#C5DFEF 0 50%,#E3EDF6 50% 100%); color:#005392; border:1px solid #64BDEA; }
 .fwm .mstrip { display:inline-flex; gap:1px; }
 .fwm .mm { display:inline-grid; place-items:center; width:14px; height:15px; font-size:8.5px; border-radius:3px;
-           background:#F2F2F2; color:#737373; }
+           background:#F2F2F2; color:#4D4D4D; }
 .fwm .mm.on { background:#0074B7; color:#FFFFFF; }
 /* a long threshold: cut, the cell opens on the full text */
 details.thr > summary { cursor:pointer; list-style:none; }

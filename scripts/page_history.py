@@ -998,7 +998,7 @@ def build_history(page, d):
 <p class='meta' id='tl-f-head'></p>
 <div class='tl' id='tl-f'><div class='tll'></div><div class='tlsc'><svg role='group'
  {ATTR("aria-label", "One framework: its versions, simulated and real activations by date")}></svg></div></div>
-<p class='legend'>{TBF("<span class='tlk sq' style='background:#E3EDF6;box-shadow:inset 0 0 0 1px #64BDEA'></span> version endorsed · <span class='tlk sq' style='background:#FAF0BB;box-shadow:inset 0 0 0 1px #FFC800'></span> version in development · <span class='tlk sq' style='background:#F2F2F2;box-shadow:inset 0 0 0 1px #BFBFBF'></span> version of an earlier framework, replaced by a new one · <span class='tlk sq' style='background:#E3EDF6'></span> years its backtest analysed, written in the version's row (no mark: would not have activated) · <span class='tlk sq na'></span> not in the analysed period, or no backtest recorded: no simulation there · <span class='tlk sq use'></span> the version in use, from the year it took effect to its end: real activations only · <span class='tlk sq' style='background:{sim}'></span> would have activated: a block for the year, a square on the day or hour · <span class='tlk' style='background:{red}'></span> real activation, sized by the money released.", sim=SIM_COL, red=ACT_RED)}</p>"""
+<p class='legend'>{TBF("<span class='tlk sq' style='background:#C5DFEF;box-shadow:inset 0 0 0 1px #64BDEA'></span> version endorsed · <span class='tlk sq' style='background:#FAF0BB;box-shadow:inset 0 0 0 1px #FFC800'></span> version in development · <span class='tlk sq' style='background:#F2F2F2;box-shadow:inset 0 0 0 1px #BFBFBF'></span> version of an earlier framework, replaced by a new one · <span class='tlk sq' style='background:#E3EDF6'></span> years its backtest analysed, written in the version's row (no mark: would not have activated) · <span class='tlk sq na'></span> not in the analysed period, or no backtest recorded: no simulation there · <span class='tlk sq use'></span> the version in use, from the year it took effect to its end: real activations only · <span class='tlk sq' style='background:{sim}'></span> would have activated: a block for the year, a square on the day or hour · <span class='tlk' style='background:{red}'></span> real activation, sized by the money released.", sim=SIM_COL, red=ACT_RED)}</p>"""
     grid_note = TB(
         "The version simulated is the current one; where the current version has no recorded backtest, the "
         "latest version that has one, as the row says. A solid red marker is an activation under the version "
@@ -1024,7 +1024,7 @@ def build_history(page, d):
     panels = f"""
 <style>
 .lf {{ display:inline-block; padding:0 8px; border-radius:9px; font-size:11px; font-weight:600; white-space:nowrap; }}
-.lf-active {{ background:#E3EDF6; color:#004987; }} .lf-updating {{ background:#E3EDF6; color:#005392; }}
+.lf-active {{ background:#C5DFEF; color:#004987; }} .lf-updating {{ background:#E3EDF6; color:#005392; }}
 .lf-development {{ background:#FAF0BB; color:#815017; }}
 .muted {{ color:#737373; }}
 .fbar input[type=checkbox] {{ vertical-align:-2px; }}
@@ -1078,7 +1078,7 @@ p.legend .sw {{ display:inline-block; width:14px; height:12px; background:#FFFFF
 .tl .tlsel {{ fill:#0074B7; fill-opacity:.12; pointer-events:none; }}
 .tl .tlext {{ opacity:.22; pointer-events:none; }}
 .tl .tlamt, .tl .tlbt {{ font-size:10px; fill:#262626; pointer-events:none; }}
-.tl .tlband {{ fill:#E3EDF6; stroke:#64BDEA; }} .tl .tlband.open {{ fill-opacity:.55; }}
+.tl .tlband {{ fill:#C5DFEF; stroke:#64BDEA; }} .tl .tlband.open {{ fill-opacity:.55; }}
 .tl .tlband.dev {{ fill:#FAF0BB; stroke:#FFC800; stroke-dasharray:4 3; }}
 .tl .tlband.old {{ fill:#F2F2F2; stroke:#BFBFBF; }}   /* an earlier framework, replaced by a new one */
 .tl .tluse {{ fill:#FAF0BB; }}   /* the version in use: the grid's cream (td.use), a shade deeper on the white rows */

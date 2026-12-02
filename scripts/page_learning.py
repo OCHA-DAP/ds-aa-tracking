@@ -308,7 +308,14 @@ def _world(on):
                 continue
             segs.append("M" + "L".join(f"{x:.1f},{y:.1f}" for x, y in pts))
         ld[typ] = "".join(segs)
-    lines = ("".join(f"<path class='blx' d='{ld[typ]}'/>" for typ in ("3", "4") if ld[typ])
+    # a dashed line's underlay: white where the areas on both its sides are white, else grey
+    cover = []
+    for line, sides in zip(landing.world_lines()["3"], landing.world_line_sides()):
+        pts = [xy(lon, lat) for lon, lat in line]
+        if not any(abs(a[0] - b[0]) > W / 2 for a, b in itertools.pairwise(pts)):
+            cover.append(f"<path class='blx{' w' if all(s in on for s in sides) else ''}' d='M"
+                         + "L".join(f"{x:.1f},{y:.1f}" for x, y in pts) + "'/>")
+    lines = ("".join(cover) + (f"<path class='blx' d='{ld['4']}'/>" if ld["4"] else "")
              + "".join(f"<path class='bl bl{typ}' d='{d}'/>" for typ, d in ld.items() if d))
     return "".join(paths) + f"<g id='lwl'>{lines}</g>", names, boxes, xy
 
@@ -569,7 +576,7 @@ LEARNING_CSS = r"""
 .lmapbox .bl { stroke:#737373; stroke-width:.6; }
 .lmapbox .bl3 { stroke-dasharray:3.5 2.5; }
 .lmapbox .bl4 { stroke-width:1.1; stroke-linecap:round; stroke-dasharray:.1 2.6; }
-.lmapbox .blx { stroke:#E6E7E8; stroke-width:1.4; }
+.lmapbox .blx { stroke:#E6E7E8; stroke-width:1.2; } .lmapbox .blx.w { stroke:#FFFFFF; }
 .lmapbox .ldot { fill:#737373; stroke:#FFFFFF; stroke-width:1.2; vector-effect:non-scaling-stroke; cursor:pointer; }
 .lmapbox .ldot.feat { fill:#262626; stroke-width:1.8; }
 .lmapbox .lpip { stroke:#FFFFFF; stroke-width:.8; vector-effect:non-scaling-stroke; pointer-events:none; }
@@ -653,7 +660,6 @@ table.ldocs { border:1px solid #E6E6E6; }
 table.ldocs td { padding:7px 8px; font-size:13px; max-width:none; }
 table.ldocs tbody tr { cursor:pointer; }
 table.ldocs tbody tr.sel td { background:#E3EDF6; }
-table.ldocs tbody tr.sel td.lt { box-shadow:inset 4px 0 0 #0074B7; }
 table.ldocs tbody tr:focus-visible { outline:2px solid #0074B7; outline-offset:-2px; }
 table.ldocs td.lt { width:58%; } .lt-t { font-weight:600; color:#262626; } .lt-p { color:#4D4D4D; font-size:12px; margin-left:8px; }
 table.ldocs td.yr, table.ldocs th.yr { text-align:right; white-space:nowrap; }

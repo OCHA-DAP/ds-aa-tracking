@@ -23,7 +23,7 @@ out.write_text(f'''"""OCHA Humanitarian Icons used on the site (D262): the hazar
 
 Source: https://github.com/UN-OCHA/humanitarian-icons-2026-BDU (svg/<name>.svg) at commit
 {commit}.
-Licence: CC BY 4.0, credit to OCHA (the site's accessibility page and the README give the credit).
+Licence: CC BY 4.0, credit to OCHA (the footer of every page and the README give the credit).
 Each entry is the icon's viewBox and its shapes as drawn by OCHA, unchanged; the file's own colour
 (#009edb, set in a <style>) is left out so that the page's CSS colours the icon: UN blue beside a
 key figure, white inside a map pin. Written by scripts/make_ocha_icons.py, never edited by hand.

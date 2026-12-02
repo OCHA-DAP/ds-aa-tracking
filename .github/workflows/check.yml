@@ -6,7 +6,7 @@
 name: Check
 on:
   pull_request:
-    paths: ["scripts/**", "src/**", "site_src/**", "i18n/**", ".github/workflows/**", "pyproject.toml", "uv.lock"]
+    paths: ["scripts/**", "src/**", "site_src/**", "i18n/**", "reference/**", ".github/workflows/**", "pyproject.toml", "uv.lock"]
 
 # a new push to the pull request replaces its running check
 concurrency:

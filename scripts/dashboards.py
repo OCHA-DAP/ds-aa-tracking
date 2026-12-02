@@ -241,7 +241,7 @@ table.data.acts { min-width:560px; } table.data.acts td:first-child { white-spac
 canvas { max-height:300px; }
 .cal { border-collapse:collapse; font-size:11px; }
 .cal td, .cal th { border:1px solid #F2F2F2; padding:2px 5px; text-align:center; }
-.cal td.on, table.data tr:hover td.on { background:#72BF44; }   /* the row hover must not wipe the months */
+.cal td.on, table.data tr:hover td.on { background:#72BF44; color:#262626; }   /* the row hover must not wipe the months */
 .covered { color:#006747; font-weight:600; } .partial { color:#815017; font-weight:600; }
 .missing { color:#A71F36; font-weight:600; }
 .doctag { display:inline-block; padding:0 7px; border-radius:9px; font-size:10.5px; font-weight:600;
@@ -5120,7 +5120,7 @@ FORM_CSS = """
 .months span { width:26px; height:26px; display:grid; place-items:center;
   border:1px solid #BFBFBF; border-radius:5px; font-size:11px; cursor:pointer;
   user-select:none; }
-.months span.on { background:#72BF44; color:#FFFFFF; border-color:#72BF44; }
+.months span.on { background:#27833A; color:#FFFFFF; border-color:#27833A; }
 .rep { background:#F2F2F2; border-radius:8px; padding:8px 12px; margin:8px 0; }
 button.small { padding:4px 10px; border:1px solid #BFBFBF; border-radius:5px;
   background:#FFFFFF; cursor:pointer; font-size:12px; }
