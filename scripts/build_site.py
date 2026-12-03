@@ -101,6 +101,7 @@ header a:focus-visible, header button:focus-visible { outline:3px solid var(--bl
         border-radius:0 0 4px 0; font-weight:600; text-decoration:none; }
 .skip:focus { left:0; top:0; outline:3px solid var(--blue-light); }
 .foot { max-width:1500px; margin:8px auto 18px; padding:0 28px; font-size:12px; color:var(--muted); } .foot a { color:var(--text); }
+.foot .gen { margin:4px 0 0; }
 main:focus { outline:none; }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior:auto !important; } }
 header nav.pub a.sub { color:var(--blue-text); font-weight:400; font-size:12.5px; margin-left:-10px; white-space:nowrap; border-bottom-width:2px; }
@@ -203,7 +204,7 @@ function dlcsv(id, name) {
 # to the admin site, and never carries the data service's token.
 PUBLIC_TABS = ("index.html", "pillar-model.html", "pillar-history.html", "pillar-plan.html",
                "pillar-partners.html",
-               "dash-funding.html", "pillar-learning.html", "media.html", "definitions.html",
+               "dash-funding.html", "dash-insurance.html", "pillar-learning.html", "media.html", "definitions.html",
                "climate-adaptation.html", "climate-coding-accuracy.html", "accessibility.html",
                "privacy.html")
               # definitions, accessibility and privacy: public and linked (the legend, the foot), not tabs
@@ -297,7 +298,7 @@ NAV = f"""
    <a href="index.html">{T("Map")}</a>
    <a href="pillar-model.html">{T("Model")}</a><a class="sub" href="pillar-history.html" {ATTR("title", "simulated and real activations of the current triggers")}>{T("historical activations")}</a>
    <a href="pillar-plan.html">{T("Activities")}</a><a class="sub" href="pillar-partners.html" {ATTR("title", "one organisation: its frameworks, money, co-financing and sectors")}>{T("partner profile")}</a>
-   <a href="dash-funding.html">{T("Financing")}</a>
+   <a href="dash-funding.html">{T("Financing")}</a><a class="sub" href="dash-insurance.html" {ATTR("title", "the frameworks covered by the insurance and the CERF money released on their activations")}>{T("insurance")}</a>
    <a href="pillar-learning.html">{T("Learning")}</a>
    <a href="media.html">{T("Media")}</a>
   </nav>
@@ -405,11 +406,13 @@ def public_pages():
     return {n for n in _PAGES if n in PUBLIC_TABS or n in on_map}
 
 
-def _render(name, title, body, nav, meta, public=False, banner=ADMIN_BANNER, policy=True, head=""):
+def _render(name, title, body, nav, meta, public=False, banner=ADMIN_BANNER, policy=True, head="", lead=""):
     """A page. A public page follows the language toggle (site_i18n): its head applies the
     stored language and carries the translations its scripts need; the admin site stays
     English (its pages carry no toggle and ignore the stored choice). policy=False: no
-    definition box (a "Coming soon" page); head: extra tags for the head."""
+    definition box (a "Coming soon" page); head: extra tags for the head. meta: when the page
+    was generated and its data date, at the foot of a public page (D264) and under the title of
+    an admin page; lead: a line under the title of a public page (the open pages' D183 line)."""
     lang_js, h1 = i18n.LANG_STUB_JS, html.escape(title)
     if public:
         h1 = T(title)
@@ -429,7 +432,8 @@ def _render(name, title, body, nav, meta, public=False, banner=ADMIN_BANNER, pol
     foot = (f"<footer class='foot'><a href='accessibility.html'>{T('Accessibility')}</a> · "
             f"<a href='privacy.html'>{T('Privacy')}</a> · "
             + TB("Icons: <a href='https://github.com/UN-OCHA/humanitarian-icons-2026-BDU'>OCHA Humanitarian Icons</a>, CC BY 4.0")
-            + "</footer>") if public else ""
+            + (f"<p class='gen'>{meta}</p>" if meta else "") + "</footer>") if public else ""
+    under = lead if public else meta
     # the page's definition box: at the top, or where the page puts its placeholder (the Map:
     # beside What's new)
     pb = policy_box(name) if policy else ""
@@ -449,7 +453,7 @@ def _render(name, title, body, nav, meta, public=False, banner=ADMIN_BANNER, pol
 <script>{lang_js}{FILTER_JS}</script></head><body>
 <a class="skip" href="#main">{skip}</a>
 {banner}{nav}<main id="main" tabindex="-1"><h1>{h1}</h1>
-<p class="meta">{meta}</p>
+{f'<p class="meta">{under}</p>' if under else ""}
 {body}</main>{foot}</body></html>"""
 
 
@@ -779,7 +783,7 @@ def write_site():
                "title='This page as Markdown'>") if "aa-map.md" in open_files else open_head
     # and in their visible text, at the top: a tool that reads a page as text drops the head's links
     # (a web-fetch reader never found the files, 2026-11-03; owner: "yup do the changes")
-    llms_line = (" · " + TB(LLMS_LINE)) if "llms.txt" in open_files else ""
+    llms_line = TB(LLMS_LINE) if "llms.txt" in open_files else ""
     # no database wording on a public page (owner, 2026-10-27): the data date, when a snapshot
     meta = TF("Generated {stamp}", stamp=stamp) + (" · " + TF("data snapshot {at} UTC", at=SNAPSHOT_AT)
                                                     if SNAPSHOT_AT else "")
@@ -828,10 +832,10 @@ def write_site():
                 if name not in _OPEN_BODY:      # never the development map by default
                     raise SystemExit("FATAL: the map gave no body for the open site (page(..., prod_body=))")
                 doc = public_doc(name, title, _OPEN_BODY[name], BANNER, record=False, head=map_alt + COUNT_HEAD,
-                                 meta=meta + llms_line)
+                                 lead=llms_line)
             elif name in OPEN_PAGES:            # the same page as on dev/ (Learning carries its own data, all public)
                 doc = public_doc(name, title, _OPEN_BODY.get(name, body), BANNER, record=False,
-                                 head=open_head + COUNT_HEAD, meta=meta + llms_line)
+                                 head=open_head + COUNT_HEAD, lead=llms_line)
             else:
                 doc = public_doc(name, title, _soon_body(name), BANNER, record=False, head=OPEN_META + COUNT_HEAD,
                                  policy=False, meta="")

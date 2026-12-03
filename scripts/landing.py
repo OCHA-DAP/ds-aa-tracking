@@ -2377,7 +2377,7 @@ def build_landing(page, d, e):
       for y in range(TODAY.year, YEAR_FIRST - 1, -1))}
   <button type='button' data-y='' aria-pressed='false'>{T("All years, to today")}</button>
   <!-- beside the years, its room kept while hidden: showing it moves nothing (owner, 2026-10-30) -->
-  <span class='yearnote off' id='yearnote' aria-hidden='true'>{T("Past years are reconstructed")}<span class='info down' id='yearnote-i' role='note' {ATTR("aria-label", "Past years are reconstructed from the framework records (version dates and status history): a framework counts for a year if a version was valid at any time during it. They will be replaced by the official year-end figures once those are loaded.")}>i</span></span>
+  <span class='yearnote off' id='yearnote' aria-hidden='true'>{T("Not based on live data")}<span class='info down' id='yearnote-i' role='note' {ATTR("aria-label", "A past year is not based on live data. It is reconstructed from the framework records (version dates and status history): a framework counts for a year if a version was valid at any time during it, and one whose validity ended during the year still counts as active for that year. Where a year has no reported pre-arranged figure, the envelope of the version valid during the year is used. Past years will be replaced by the official year-end figures once those are loaded.")}>i</span></span>
  </div>
  <div class='tiles gtiles' id='gtiles'>
   <div class='gcap' id='gcap'>Global portfolio — all layers currently shown on the map · {Y}, as of today</div>
@@ -2673,7 +2673,6 @@ table.bt .bt-c { text-align:center; min-width:40px; } table.bt td.lbl { width:au
 .info.down::after { bottom:auto; top:calc(100% + 6px); left:auto; right:-4px; transform:none; max-width:300px; }
 /* lockTiles(): natural heights while measuring */
 .gtiles.measuring { align-items:start; } .gtiles.measuring > * { min-height:0 !important; }
-.drv { display:inline-block; margin-left:5px; padding:0 5px; border:1px dashed #C15025; border-radius:6px; font-size:10px; font-weight:600; color:#C15025; vertical-align:1px; cursor:help; }
 /* six figures in one row: three as at now (frameworks, pre-arranged, people covered), then three
    to date (activations, released, people reached); the labels wrap inside equal columns */
 .gtiles { position:relative; display:grid; grid-template-columns:repeat(6, minmax(0, 1fr)); gap:10px; }
@@ -3142,11 +3141,8 @@ function setYear(y){
 }
 function c_has(iso, hz){ const f = L[iso].fws.find(x => x.hazard === hz); return !!(f && f.layers.length); }
 document.querySelectorAll('#yearbar button').forEach(b => b.addEventListener('click', () => setYear(b.dataset.y)));
-// a status 'as at' a past year is derived: say so wherever it is shown
-const DRV = (t) => `<span class='drv' title='${esc(t || tr8('Reconstructed from the framework records (version dates and status history)'))}'>${esc(tr8('derived'))}</span>`;
-function statusNote(f){ if(!pastY()) return '';
-  return ' · ' + (f.disp === 'retired' ? tr8('retired by the end of {0} (retirement date derived: {1})', YEAR, tr8((f.hist||{}).ret_note || 'no date recorded'))
-       : tr8('status at the end of {0} (derived)', YEAR)); }
+// a past year is reconstructed: the note beside the years says so, once (D264; each status and
+// figure carried a mark of its own before)
 
 function money(v){ return v==null ? '—' : v>=1e6 ? '$'+(v/1e6).toFixed(v>=1e7?0:1)+'M' : v>=1e3 ? '$'+Math.round(v/1e3)+'k' : '$'+Math.round(v); }
 // a money tile's figure: whole millions, but $3.3M under $10M (a single fund's total, D201) — _tile_money()
@@ -3660,14 +3656,14 @@ function updateTiles(){
   const shown = Object.values(L).flatMap(c=>c.fws).filter(f=>visLayer(f));
   const fw = shown.filter(f=>visLayer(f) === 'framework');   // drawn as a framework (with a fund ticked: money from it there)
   const n = k => fw.filter(f=>f.disp===k).length;
-  // a tile: its figure, a short lead line (+ the 'derived' marker; '*' when a past year's total
+  // a tile: its figure, a short lead line ('*' when a past year's total
   // leaves out frameworks with no figure), bullet lines, and its notes in a popover shown on hover,
   // focus or tap (owner's review, 2026-10-27: captions short, caveats in the note). The static
   // HTML is the same markup (tile() in build_landing).
   const set = (id, v, lead, o = {}) => { const el = document.getElementById(id); if(!el) return;
     const vb = el.querySelector('.v'); vb.classList.toggle('vs', !!o.vhtml);
     if(o.vhtml) vb.innerHTML = v; else vb.textContent = v;
-    el.querySelector('.l').innerHTML = esc(lead) + (o.mark ? "<span class='tmark'>*</span>" : '') + (o.drv ? DRV(o.drv === true ? null : o.drv) : '')
+    el.querySelector('.l').innerHTML = esc(lead) + (o.mark ? "<span class='tmark'>*</span>" : '')
       + (o.sub ? `<div class='tsub'>${esc(o.sub)}</div>` : '')
       + (o.bul && o.bul.length ? `<ul class='tb'>${o.bul.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '');
     const note = (o.note || []).filter(Boolean).join(' '), nb = el.querySelector('.tnote');
@@ -3681,8 +3677,7 @@ function updateTiles(){
   set('t-fw', fw.length, past ? (nC === 1 ? tr8('frameworks in 1 country on the map at the end of {0}', YEAR) : tr8('frameworks in {1} countries on the map at the end of {0}', YEAR, nC))
       : YEAR != null ? (nC === 1 ? tr8('frameworks in 1 country on the map today') : tr8('frameworks in {0} countries on the map today', nC))
       : (nC === 1 ? tr8('frameworks in 1 country on the map') : tr8('frameworks in {0} countries on the map', nC)),
-      {bul: [tr8('{0} active', n('active')), tr8('{0} being updated', n('updating')), tr8('{0} in development', n('development'))],
-       drv: past && tr8('Which frameworks existed at 31 December, and their status, are reconstructed from the version dates and status history; a framework whose validity ended during the year still counts as active for that year')});
+      {bul: [tr8('{0} active', n('active')), tr8('{0} being updated', n('updating')), tr8('{0} in development', n('development'))]});
   const noEnv = []; Object.values(L).forEach(c => c.fws.forEach(f => { if(fw.includes(f) && !preOf(f)) noEnv.push(`${tr8(c.name)} ${tr8(f.hz_label).toLowerCase()}`); }));
   // pre-arranged outside a framework, not yet released (D223): counted while the non-framework
   // layer is on, named under the figure; off, the note says what the layer would add
@@ -3700,7 +3695,6 @@ function updateTiles(){
       {bul: past ? [] : fundBullets(withPreAd(partsOf(fw), pad)),   // a past year: no bullets (its split by fund only filters)
        sub: preAd ? tr8('{0} of it outside a framework, not yet released', money(preAd)) : '',
        mark: past && noEnv.length > 0,
-       drv: past && fw.some(f => f.pre_drv) && tr8("Part of this year's figure is inferred from the envelope of the version valid during the year (no reported figure for that framework-year)"),
        note: !fw.length ? [padNote] : !past ? [preNote(), switchNote()].concat(apyTileNotes(apyFw), [padNote]) : [preNote(), switchNote()].concat(apyTileNotes(apyFw), [padNote,
          noEnv.length ? '* ' + tr8('No figure for {0}: {1}.', YEAR, noEnv.join(', ')) : '',
          tr8('A stock for {0}: each framework valid at any time in the year, counted once; never summed over years.', YEAR),
@@ -3794,7 +3788,7 @@ function buildCallouts(){
       ib.setAttribute('role', 'button'); ib.tabIndex = 0;
       ib.setAttribute('aria-label', `${tr8(c.name)} — ${tr8(fb.hz_label)}: ${tr8(fb.general ? 'technical support' : fb.disp_label)}`);
       ib.onmouseenter = ev => { const f = c.fws.find(x=>x.hazard===ib.dataset.hz); const nA = f.n_act_all;
-        showTip(ev, `${tr8(c.name)} — ${tr8(f.hz_label)}${f.general ? '' : ': ' + tr8(f.disp_label) + statusNote(f)}${f.tech ? ' · ' + tr8('technical support') : ''}`
+        showTip(ev, `${tr8(c.name)} — ${tr8(f.hz_label)}${f.general ? '' : ': ' + tr8(f.disp_label)}${f.tech ? ' · ' + tr8('technical support') : ''}`
           + (nA ? ' · ' + (YEAR != null ? tr8(nA > 1 ? '{0} activations in {1}' : '{0} activation in {1}', nA, YEAR) : tr8(nA > 1 ? '{0} activations' : '{0} activation', nA)) : '')
           + (recentAct(f) ? ' · ' + actLabel(recentAct(f)) : '')); };
       ib.onmouseleave = () => tip.hidden = true; });
@@ -4219,7 +4213,7 @@ function renderSide(){
       `<div class='fwlist'>` + fws.map(f => {
         const v = f.versions.find(x=>x.v===f.current);
         return `<div class='fcardx' style='--hz:${hzColor(f.hazard)}' onclick='selectFramework("${f.hazard}")'>
-          <div class='fhead'><b>${iconHTML(f)}${esc(tr8(f.hz_label))}</b><span>${f.general ? '' : badge(f.disp)}${actChip(f)}</span>${pastY()?DRV(statusNote(f).slice(3)):''}${f.tech?` <span class='badge b-tech'>${esc(tr8('technical support'))}</span>`:''}</div>
+          <div class='fhead'><b>${iconHTML(f)}${esc(tr8(f.hz_label))}</b><span>${f.general ? '' : badge(f.disp)}${actChip(f)}</span>${f.tech?` <span class='badge b-tech'>${esc(tr8('technical support'))}</span>`:''}</div>
           <table class='mini'>
            <tr><td class='lbl'>${esc(pastY() ? tr8('Version, end of {0}', YEAR) : tr8('Latest version'))}</td><td>${f.current ? `<code>${f.current}</code> <span class='muted'>${esc(tr8('({0} total)', f.versions.length))}</span>` : `<span class="muted">${esc(tr8('no framework version'))}</span>`}</td></tr>
            <tr><td class='lbl'>${esc(tr8('Pre-arranged'))}</td><td>${f.pre_now == null && preAdOn([f]).length ? money(usdOf(preAdOn([f]))) + ` <span class='muted'>(${esc(tr8('outside a framework, not yet released'))})</span>` : money(f.pre_now ?? f.prearranged)}${f.pre_now==null && f.prearranged_year?` <span class='muted'>(${f.prearranged_year})</span>`:''}${apyOf(f) && f.pre_now != null ? apyMark(apyOf(f)) + `<div class='muted'>† ${esc(apyNote(apyOf(f)))}</div>` : ''}</td></tr>
@@ -4463,7 +4457,7 @@ function adhocBlock(f){
 function groupBy(rows, kf, vf){ const m = {}; rows.forEach(r=>{ const k = kf(r); m[k] = (m[k]||0) + (vf(r)||0); }); return m; }
 function fwHeader(c, f){
   return `<h3 style='display:flex;align-items:center;gap:8px'>${iconHTML(f)}<span>${esc(tr8(c.name))} — ${esc(tr8(f.hz_label))}</span></h3>
-   <div>${pastY() && !f.layers.length ? `<span class='badge b-retired'>${esc(tr8('no framework at the end of {0}', YEAR))}</span>` : f.general ? '' : badge(f.disp) + (pastY() ? DRV(statusNote(f).slice(3)) : '')}${f.tech?` <span class='badge b-tech'>${esc(tr8('OCHA technical support'))}</span>`:''}${actChip(f)} ${f.ring ? `<span class='small' style='color:#815017'>&bull; ${esc(tr8('in its monitoring season'))}</span>` : ''}
+   <div>${pastY() && !f.layers.length ? `<span class='badge b-retired'>${esc(tr8('no framework at the end of {0}', YEAR))}</span>` : f.general ? '' : badge(f.disp)}${f.tech?` <span class='badge b-tech'>${esc(tr8('OCHA technical support'))}</span>`:''}${actChip(f)} ${f.ring ? `<span class='small' style='color:#815017'>&bull; ${esc(tr8('in its monitoring season'))}</span>` : ''}
    ${f.in_force && f.in_force!==f.current ? ` <span class='muted'>· ${esc(tr8('tracking view in force: {0}', f.in_force))}</span>` : ''}</div>`;
 }
 function versionBar(f, v, isCur){
@@ -4769,15 +4763,14 @@ function buildFwTable(){
     const notes = [r.pre_v && r.pre_v !== f.current ? tr8('envelope of version {0}', r.pre_v) : null,
                    r.all ? tr8('not split by fund') : null,
                    r.pad ? (r.pad < r.pre ? tr8('{0} of it outside a framework, not yet released', money(r.pad)) : tr8('outside a framework, not yet released')) : null].filter(Boolean).map(t => `<span class='sm'>${esc(t)}</span>`).join('');
-    const drvPre = past && f.pre_drv ? DRV(tr8('Inferred from the envelope of the version valid during the year (no reported figure for that framework-year)')) : '';
     const cell = {
       // the country opens the framework on the map above, not its framework page (owner, 2026-10-30)
       country: `<a class='fwopen' href='#${esc(hashFor([r.iso, f.hazard]))}' data-iso='${esc(r.iso)}' data-hz='${esc(f.hazard)}'>${esc(r.country)}</a>`, hazard: esc(r.hazard),
       status: r.lay === 'tech' ? `<span class='badge b-tech'>${esc(tr8('technical support'))}</span>`
-        : r.lay === 'framework' ? badge(f.disp) + (past ? DRV(statusNote(f).slice(3)) : actChip(f)) : badge(r.st),
+        : r.lay === 'framework' ? badge(f.disp) + (past ? '' : actChip(f)) : badge(r.st),
       rp: r.rp == null ? '—' : `<span title='${esc(rpTitle(r.v))}'>${esc(rpText(r.rp))}</span>`,
       n: r.n || '—', covered: num(r.covered),
-      pre: usd(r.pre) + mk + drvPre + notes, cerf: usd(r.cerf) + (r.cerf != null ? mk : ''), cbpf: usd(r.cbpf), rhpf: usd(r.rhpf),
+      pre: usd(r.pre) + mk + notes, cerf: usd(r.cerf) + (r.cerf != null ? mk : ''), cbpf: usd(r.cbpf), rhpf: usd(r.rhpf),
       cofin: usd(r.cofin), released: usd(r.released), rel_cerf: usd(r.rel_cerf), rel_cbpf: usd(r.rel_cbpf), rel_rhpf: usd(r.rel_rhpf)};
     return '<tr>' + cols.map(([k, , isNum]) => k == null ? `<td class='mstrip'>${r.months.length || Object.keys(r.am).length ? monthStrip(r.months, r.am) : '—'}</td>`
       : `<td class='${isNum ? 'num' : k === 'status' ? 'nw' : ''}'>${cell[k]}</td>`).join('') + '</tr>'; }).join('') + '</tbody>';
@@ -4802,7 +4795,7 @@ function buildFwTable(){
     const xs = ns.map(k => '† ' + apyNote(k)).concat(dots ? [YEAR != null ? tr8('A red dot on a month: the framework activated that month in {0}.', YEAR) : tr8('A red dot on a month: the framework activated that month (any year).')] : []);
     foot0.hidden = !xs.length; foot0.textContent = xs.join(' '); }
   if(cap) cap.textContent = !n ? tr8('Nothing is shown on the map: switch on a layer in the map legend to list what it shows.')
-    : (past ? tr8('Everything shown on the map at the end of {0} ({1}); the totals are the figures at the top of the page. Status and figures for past years are reconstructed from the framework records.', YEAR, n)
+    : (past ? tr8('Everything shown on the map at the end of {0} ({1}); the totals are the figures at the top of the page.', YEAR, n)
             : tr8('Everything shown on the map ({0}); the totals are the figures at the top of the page. The table follows the map legend and the year above the map.', n))
       + (LAYERS.framework ? '' : ' ' + tr8('Pre-arranged money and people covered of the current frameworks are counted only while that layer is on.'))
       + (allFunds() ? '' : ' ' + tr8('Money from {0} only (the fund switch in the map legend).', fundWords()));
