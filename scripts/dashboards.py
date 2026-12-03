@@ -2428,7 +2428,7 @@ def _flow_panel(donors_on, donor_toggle=True, extra="", opens="r"):
   <span role='radiogroup' {ATTR('aria-label', 'which money')} style='display:inline-flex;border:1px solid #C5DFEF;border-radius:6px;overflow:hidden'>
    <label style='padding:3px 10px;cursor:pointer'><input type='radio' name='flM' value='p'{" checked" if opens == "p" else ""}> {T('pre-arranged')}</label>
    <label style='padding:3px 10px;cursor:pointer;border-left:1px solid #C5DFEF'><input type='radio' name='flM' value='r'{" checked" if opens != "p" else ""}> {T('released')}</label></span>
-  <label><span id='flYl'>{T('Released in')}</span> <select id='flY'></select></label>
+  <label><span style='display:inline-grid'><span id='flYlp' style='grid-area:1/1'>{T('In place in')}</span><span id='flYl' style='grid-area:1/1'>{T('Released in')}</span></span> <select id='flY'></select></label>
   <span role='group' {ATTR('aria-label', 'columns of the chart, from left to right')} style='display:contents'>
   {dctl}
   <label><input type='checkbox' id='flF' checked> {T('funds')}</label>
@@ -2438,6 +2438,7 @@ def _flow_panel(donors_on, donor_toggle=True, extra="", opens="r"):
   <label id='flPw'><input type='checkbox' id='flP' checked> {T('sub-grantees / implementing organisations')}</label>
   <label {ATTR('title', 'a last column that groups the recipients by type (UN agencies, NGOs, Red Cross / Red Crescent, government, other)')}><input type='checkbox' id='flK' checked> {T('recipient types')}</label>
   </span>
+  <span style='flex-basis:100%;height:0' aria-hidden='true'></span>
   <label>{T('Find')} <input type='search' id='flS' list='flSL' {ATTR('placeholder', 'a donor, country or organisation')} {ATTR('aria-label', 'Find a donor, country or organisation in the flows')} style='width:230px;max-width:100%;font-size:12.5px;padding:3px 6px'></label><datalist id='flSL'></datalist>
   <span id='flTot' class='muted'></span>
  </div>
@@ -2853,15 +2854,26 @@ function mountFlow(cfg){
   // the year list depends on the view: pre-arranged is one year's stock (no 'all years')
   function fillYears(){
     const mode = modeOf(), keepY = flY.value;
-    flY.innerHTML = '';
-    const ys = D.flowYears[mode].filter(y => +y !== noY);
-    ys.slice().reverse().forEach(y=>flY.add(new Option(yLab(y), y)));
-    if(mode==='r') flY.add(new Option(noY != null ? tr8('all years, to {0}', noY - 1) : tr8('all years'), 'all'));
+    const opts = m => { flY.innerHTML = '';
+      const ys = D.flowYears[m].filter(y => +y !== noY);
+      ys.slice().reverse().forEach(y=>flY.add(new Option(yLab(y), y)));
+      if(m==='r') flY.add(new Option(noY != null ? tr8('all years, to {0}', noY - 1) : tr8('all years'), 'all'));
+      return ys; };
+    // the list keeps the width of the wider of the two views' lists, and the two labels share one
+    // place: nothing after them moves when the view changes (D267)
+    flY.style.minWidth = ''; opts(mode==='p' ? 'r' : 'p'); const wOther = flY.offsetWidth;
+    const ys = opts(mode);
     // the default year, unless it is the one left out: then the latest shown
     const def = +D.flowDefault[mode] === noY ? Math.max(...ys) : D.flowDefault[mode];
     flY.value = [...flY.options].some(o=>o.value===keepY) && keepY!=='' ? keepY : String(def);
-    document.getElementById('flYl').textContent = mode==='p' ? tr8('In place in') : tr8('Released in');
-    document.getElementById('flPw').style.display = mode==='r' ? '' : 'none';
+    document.getElementById('flYlp').style.visibility = mode==='p' ? '' : 'hidden';
+    document.getElementById('flYl').style.visibility = mode==='p' ? 'hidden' : '';
+    flY.style.minWidth = Math.max(wOther, flY.offsetWidth) + 'px';
+    // the sub-grantee column has no rows for pre-arranged money: its box stays in place, switched
+    // off, so that nothing moves between the two views (D267)
+    const pw = document.getElementById('flPw'), pOn = mode==='r';
+    pw.querySelector('input').disabled = !pOn; pw.style.color = pOn ? '' : '#737373';
+    pw.title = pOn ? '' : tr8('Sub-grants are recorded for released money only.');
   }
   document.querySelectorAll("input[name='flM']").forEach(el=>el.addEventListener('change', ()=>{ fillYears(); drawFlow(); }));
   fillYears();
@@ -3260,11 +3272,13 @@ def build_funding(page, d):
         HEAT_COLORS, [TF("less than {n}", n="0.5"), "0.5–1", "1–2", "2–3", "3–5", TF("{n} or more", n="5")]))
     heat_html = f"""
 <style>
-.hm table.data {{ width:auto; min-width:100%; }}
+/* as wide as its columns (D267: the framework column no longer takes the rest of the page) */
+.panel.hm {{ width:fit-content; max-width:100%; box-sizing:border-box; }}
+.hm table.data {{ width:auto; }}
 .hm table.data th, .hm table.data td {{ white-space:nowrap; }}
 .hm thead th {{ vertical-align:bottom; text-align:center; }}
 /* every agency column the same width (D244; owner, 2026-11-18: "make the cols equal widths"): a
-   fixed width, a long name ("WHO (incl. PAHO)") on two lines; the framework column takes the rest */
+   fixed width, a long name ("WHO (incl. PAHO)") on two lines */
 .hm thead th:not(.fw), .hm td.c {{ width:76px; min-width:76px; max-width:76px; box-sizing:border-box; }}
 .hm table.data thead th:not(.fw) {{ white-space:normal; line-height:1.2; }}
 .hm th.fw {{ position:sticky; left:0; top:auto; z-index:1; background:#FFFFFF; text-align:left;
@@ -3352,7 +3366,7 @@ def build_funding(page, d):
  <div class='panel'><h3>{T("Co-financing pre-arranged now, by co-financer")}</h3><div id='cofWhoBox' style='position:relative;height:300px'><canvas id='cofWho' style='max-height:none'></canvas></div><p class='empty' id='cofWhoX' style='display:none'></p>
    {how(COF_WHO_HOW)}</div>
 </div>
-<h2>{T("Where the pre-arranged money goes")}</h2>
+<h2>{T("Pre-arranged recipients")}</h2>
 <p class='meta'>{T("The latest version of every current framework, split by agency and sector as the framework documents state it, stacked by fund.")}</p>
 <div class='grid'>
  <div class='panel'><h3>{T("Pre-arranged by agency")}</h3><canvas id='c7' height='320'></canvas>

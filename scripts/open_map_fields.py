@@ -146,7 +146,7 @@ MAP_FIELDS = {
                     "releases, ...)",
         "windows": "the trigger windows as recorded: [{name, basis, all_in, budget (usd), rp (the backtest's "
                    "return period, years), prob (annual activation probability), sim (simulated "
-                   "activations), years (years analysed), triggered, triggered_on}]",
+                   "activations), years (years analysed), from, to (the first and last year analysed), triggered, triggered_on}]",
         "backtest": "the historical simulation of the trigger: {start, end (years analysed), in_use_from, "
                     "in_use_to (the years the version was in use: from then on only real activations "
                     "count), windows, rows [{year, label, fired (the windows that would have activated), "
@@ -158,6 +158,7 @@ MAP_FIELDS = {
         "rp_st": "the return period the document states",
         "rp_bt": "the one from the backtest",
         "rp_src": "which of the two `rp` is: stated or backtest",
+        "rp_prob": "the overall probability of activation in a year (0 to 1), from the source `rp` is from",
         "apy": "activations the document allows before the version must be endorsed again",
         "funding": "the version's pre-arranged budget split: {src (document: the framework document; sheet: the team's "
                    "sheet), agency [{agency, fund, usd}], sector [{sector, fund, usd}], fund [{fund, usd}], "

@@ -698,8 +698,8 @@ ${keys.length ? `<div class="scroll" style="max-height:none"><table class="data 
 <td class="num">${f.on ? usd(f.on) : ''}</td><td class="num">${f.sub ? usd(f.sub) : ''}</td><td class="num">${cof ? usd(cof) : ''}</td></tr></tbody></table></div>`
   : `<p class="meta">${tr8('No framework names it and no framework money is recorded for it with these boxes ticked.')}</p>`}
 <h3>${tr8('Sectors')}</h3>
-${secs.length ? `<div class="scroll" style="max-height:none"><table class="data pp"><thead><tr><th>${tr8('sector')}</th><th>${tr8('current frameworks whose budget gives it this sector')}</th>
-<th class="num">${tr8('its projects paid by framework releases, all years')}</th></tr></thead><tbody>` +
+${secs.length ? `<div class="scroll" style="max-height:none"><table class="data pp"><thead><tr><th>${tr8('sector')}</th><th>${tr8('current frameworks')}</th>
+<th class="num">${tr8('released money, all years')}</th></tr></thead><tbody>` +
     secs.map(c => `<tr><td>${tr8(c)}</td><td>${(x.sb[c] || []).map(k => fwCell(FW[k])).join(', ')}</td>
 <td class="num">${sr[c] ? usd(sr[c]) + ' <span class="muted">' + pct(sr[c], srTot) + '</span>' : ''}</td></tr>`).join('') + '</tbody></table></div>'
   : `<p class="meta">${tr8('No sector is recorded for it: no framework budget gives it one, and no project of a framework release is recorded under its name.')}</p>`}`;

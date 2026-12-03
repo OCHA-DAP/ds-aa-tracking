@@ -821,11 +821,90 @@ RP_SQL = {"backtest": "SELECT country_iso3, hazard, version, overall_return_peri
                     "FROM aa.version_performance_reported WHERE overall_rp_reported IS NOT NULL"}
 
 
+# ... and its overall probability of activation in a year, from the same two places (the trigger
+# statistics box shows it beside the return period, from the same source: D267)
+PROB_SQL = {"backtest": "SELECT country_iso3, hazard, version, overall_activation_prob AS rp "
+                        "FROM aa.v_framework_performance WHERE overall_activation_prob IS NOT NULL",
+            "stated": "SELECT country_iso3, hazard, version, overall_prob_reported AS rp "
+                      "FROM aa.version_performance_reported WHERE overall_prob_reported IS NOT NULL"}
+
+
 def _rp_fields(bt, st):
     """A version's overall return period fields: rp (the one shown), rp_src, and both figures."""
     by = {"backtest": bt, "stated": st}
     src = next((k for k in RP_PREFER if by[k] is not None), None)
     return {"rp": by[src] if src else None, "rp_src": src, "rp_bt": bt, "rp_st": st}
+
+
+# A version's windows in the order a reader expects (owner, 2026-12-03: "Window 1 should come
+# before window 2. Readiness should come before activation or action"): by the number, letter
+# or Roman numeral a name opens with ('Fenêtre 1', 'Window B', 'Stage II', '2. ASAP'), then the
+# season by its first month ('MAM' before 'JJAS', 'Gu (Apr-Jun)' before 'Deyr (Oct-Dec)', Primera
+# before Postrera), then readiness, action (or forecast), observational within the windows of one
+# place or season — which keep their stored order (the windows query sorts by code, then name).
+_WIN_ORD = re.compile(r"^\s*(?:(?:window|fen[êe]tre|ventana|stage|sc[ée]nario|escenario|d[ée]clencheur|"
+                      r"trigger|disparador|phase|fase)\s+)?([0-9]+|[ivx]+|[a-d])(?=[\s.:)—–-]|$)", re.I)
+_WIN_ROMAN = {"i": 1, "ii": 2, "iii": 3, "iv": 4, "v": 5, "vi": 6}
+_WIN_STAGE = (("pre-activation", 0), ("readiness", 0), ("mobilisation", 0), ("mobilization", 0),
+              ("alistamiento", 0), ("early response", 2), ("réponse précoce", 2), ("observ", 2),
+              ("obsv", 2), ("action anticipatoire", 1), ("anticipatory action", 1),
+              ("acción anticipatoria", 1), ("action", 1), ("activation", 1), ("forecast", 1))
+_WIN_STAGE_CODE = re.compile(r"_(readiness|action|obsv|forecast)$")
+_WIN_MONTHS = tuple((w, m) for m, ws in enumerate((
+    "january jan janvier enero", "february feb février febrero", "march mar mars marzo",
+    "april apr avril abril", "may mai mayo", "june jun juin junio", "july jul juillet julio",
+    "august aug août agosto", "september sept sep septembre septiembre", "october oct octobre octubre",
+    "november nov novembre noviembre", "december dec décembre diciembre"), 1) for w in ws.split())
+_WIN_INITIALS = "JFMAMJJASOND"
+
+
+def _win_season(n):
+    """The month a window's season starts in (1-12), from a month word ('Jun–Sep', 'juillet') or
+    the months' initials ('MAM', 'JJAS'); Primera 5, Postrera 8; 0 when the name gives none."""
+    s = n or ""
+    low = s.lower()
+    hits = [(m.start(), mo) for w, mo in _WIN_MONTHS for m in re.finditer(rf"(?<![\w]){w}(?![\w])", low)]
+    for m in re.finditer(r"\b[JFMASOND]{3,6}\b", s):
+        k = next((k for k in range(12) if all(_WIN_INITIALS[(k + j) % 12] == c for j, c in enumerate(m.group(0)))), None)
+        if k is not None:
+            hits.append((m.start(), k + 1))
+    if hits:
+        return min(hits)[1]
+    return 8 if "postrera" in low and "primera" not in low else 5 if "primera" in low and "postrera" not in low else 0
+
+
+def window_order(names, codes=None):
+    """The positions of a version's windows in reading order (see above): a list of indexes."""
+    codes = list(codes) if codes is not None else [None] * len(names)
+
+    def ordinal(n):
+        m = _WIN_ORD.match(n or "")
+        if not m or not re.match(r"^\s*(?:\d|\w+\s+\S)", n):   # a bare word ('Action') is no ordinal
+            return 99
+        x = m.group(1).lower()
+        return int(x) if x.isdigit() else _WIN_ROMAN.get(x) or (ord(x) - 96 if len(x) == 1 else 99)
+
+    def stage(n, code):
+        m = _WIN_STAGE_CODE.search(code or "")
+        if m:
+            return {"readiness": 0, "action": 1, "forecast": 1, "obsv": 2}[m.group(1)]
+        low = (n or "").lower()
+        return next((r for w, r in _WIN_STAGE if w in low), 1)
+
+    def group(n, code):   # the place or season a stage belongs to
+        if code:
+            return _WIN_STAGE_CODE.sub("", code)
+        low = (n or "").lower()
+        for w, _ in _WIN_STAGE:   # whole words: 'Observational' leaves nothing behind, not 'ational'
+            low = re.sub(r"[\w-]*" + re.escape(w) + r"[\w-]*", " ", low)
+        return re.sub(r"\b(trigger|déclencheur|disparador)\b|[^a-z0-9]+", " ", low).strip()
+
+    first = {}
+    for i, (n, c) in enumerate(zip(names, codes)):
+        first.setdefault(group(n, c), i)
+    return sorted(range(len(names)), key=lambda i: (ordinal(names[i]), _win_season(names[i]),
+                                                    first[group(names[i], codes[i])],
+                                                    stage(names[i], codes[i]), i))
 
 
 def kb_key_match(series, version):
@@ -1347,10 +1426,10 @@ def assemble(d, e):
     old_v = d.get("old") or set()   # (country, hazard, version) of replaced frameworks (old_versions)
     win = pd.read_sql(
         """WITH w AS (
-             SELECT country_iso3, hazard, version, window_name, all_in, basis, allocation_usd
+             SELECT country_iso3, hazard, version, window_name, all_in, basis, allocation_usd, window_code
              FROM aa.window
              UNION ALL
-             SELECT e.country_iso3, e.hazard, e.version, e.window_name, NULL, e.basis, NULL
+             SELECT e.country_iso3, e.hazard, e.version, e.window_name, NULL, e.basis, NULL, NULL
              FROM aa.entered_window e
              WHERE NOT EXISTS (SELECT 1 FROM aa.window k
                                WHERE (k.country_iso3, k.hazard, k.version, k.window_name)
@@ -1362,7 +1441,9 @@ def assemble(d, e):
            FROM w LEFT JOIN aa.v_window_performance p
              USING (country_iso3, hazard, version, window_name)
            LEFT JOIN aa.window_status s
-             USING (country_iso3, hazard, version, window_name)""", e)
+             USING (country_iso3, hazard, version, window_name)
+           -- a stable stored order for window_order's ties (D267)
+           ORDER BY country_iso3, hazard, version, window_code NULLS LAST, window_name""", e)
     # the agency x sector split of each version's funding, per window (KB pages, sheets,
     # entered) — window_funding split rows; fund_source = pooled fund or financier
     fb = pd.read_sql(
@@ -1421,6 +1502,7 @@ def assemble(d, e):
     # the framework's OVERALL return period (any of its windows activating in a year), per version
     fperf = _try(RP_SQL["backtest"], ["country_iso3", "hazard", "version", "rp"])
     frep = _try(RP_SQL["stated"], ["country_iso3", "hazard", "version", "rp"])
+    fprob = {k: _try(q, ["country_iso3", "hazard", "version", "rp"]) for k, q in PROB_SQL.items()}
     freg = _fund_registry(_try)
     # versions that allow more than one activation a year (tropical cyclones: two storms in a
     # season; aa.framework_version.activations_per_year). Their pre-arranged money is multiplied
@@ -1579,10 +1661,16 @@ def assemble(d, e):
             # backtested windows for this version
             w_v = win[(win["country_iso3"] == c) & (win["hazard"] == h)
                       & kb_key_match(win["version"], v.version)]
+            # in reading order: window 1 before window 2, readiness before action (window_order)
+            w_v = w_v.iloc[window_order([str(x) for x in w_v["window_name"]],
+                                        [_s(x) for x in w_v["window_code"]])]
             windows = [{"name": w.window_name, "basis": _s(w.basis), "all_in": _f(w.all_in),
                         "budget": _num(w.allocation_usd), "rp": _num(w.return_period),
                         "prob": _num(w.activation_prob), "sim": _num(w.sim_activations),
                         "years": _num(w.analysis_years),
+                        # the window's analysis span, under its name in the statistics box (D267)
+                        "from": None if _f(w.analysis_start) is None else int(w.analysis_start),
+                        "to": None if _f(w.analysis_end) is None else int(w.analysis_end),
                         "triggered": (None if w.triggered is None or pd.isna(w.triggered)
                                       else bool(w.triggered)),
                         "triggered_on": _s(w.triggered_on)} for w in w_v.itertuples()]
@@ -1598,6 +1686,7 @@ def assemble(d, e):
             backtest = None
             if len(s_v) or n_after or t_rows:
                 wins_bt = list(dict.fromkeys(w.window_name for w in w_v.itertuples())) or sorted(s_v["window_name"].unique())
+                wins_bt = [wins_bt[i] for i in window_order(wins_bt)] if not len(w_v) else wins_bt
                 # a window never backtested gets no column (dashboards.untested_windows, D184), unless
                 # a real framework activation sits on it
                 fired = [_s(a.window_name) for a in a_f.itertuples()
@@ -1695,7 +1784,9 @@ def assemble(d, e):
                 "learning": [x for x in (fm.get("learning") or fm.get("lessons_learned") or [])
                              if isinstance(x, dict)],
                 "windows": windows, "backtest": backtest,
-                **_rp_fields(rp_of(fperf, c, h, v.version), rp_of(frep, c, h, v.version)),
+                **(rpf := _rp_fields(rp_of(fperf, c, h, v.version), rp_of(frep, c, h, v.version))),
+                # the overall probability of activation in a year, from the source `rp` is from
+                "rp_prob": rp_of(fprob[rpf["rp_src"]], c, h, v.version) if rpf["rp_src"] else None,
                 "apy": apy_of.get((c, h, str(v.version))),
                 "funding": {
                     "src": fund_src,
@@ -2378,9 +2469,9 @@ def build_landing(page, d, e):
   <button type='button' data-y='' aria-pressed='false'>{T("All years, to today")}</button>
   <!-- beside the years, its room kept while hidden: showing it moves nothing (owner, 2026-10-30) -->
   <span class='yearnote off' id='yearnote' aria-hidden='true'>{T("Not based on live data")}<span class='info down' id='yearnote-i' role='note' {ATTR("aria-label", "A past year is not based on live data. It is reconstructed from the framework records (version dates and status history): a framework counts for a year if a version was valid at any time during it, and one whose validity ended during the year still counts as active for that year. Where a year has no reported pre-arranged figure, the envelope of the version valid during the year is used. Past years will be replaced by the official year-end figures once those are loaded.")}>i</span></span>
+  <!-- what the tiles count, only while it is not the whole portfolio (a country open, the fund switch) -->
  </div>
  <div class='tiles gtiles' id='gtiles'>
-  <div class='gcap' id='gcap'>Global portfolio — all layers currently shown on the map · {Y}, as of today</div>
   {tiles}
  </div>
 </div>
@@ -2398,15 +2489,16 @@ def build_landing(page, d, e):
  </div>
 </div>
 {map_notes()}
-<p class='maphelp'>{TB("<b>Reading the map.</b> Published triggers, windows, pre-arranged financing and activations across the AA portfolio — CERF, country-based and regional pooled funds. Pin colour = framework status, inferred from the most recent version; each red dot = one past activation; a red ring = activated in the last 30 days; an amber ring = in its monitoring season this month. <b>Click a country or a pin</b> to zoom in and see the areas each framework covers; the <b>layer toggles</b> and the <b>fund switch</b> (CERF, CBPF, RHPF) in the map legend choose what is drawn, and the figures above follow them.")}
- {TB("<b>Keyboard.</b> Tab to a country name or a pin, Enter opens it, Escape goes back to the world; the table under the map lists the same frameworks. A dashed pin border = in development, a two-tone pin = being updated. <a href='accessibility.html'>Accessibility statement</a>.")}</p>
+<details class='maphelp'><summary>{T("Reading the map and keyboard use")}</summary>
+<p>{TB("Published triggers, windows, pre-arranged financing and activations across the AA portfolio — CERF, country-based and regional pooled funds. Pin colour = framework status, inferred from the most recent version; each red dot = one past activation; a red ring = activated in the last 30 days; an amber ring = in its monitoring season this month. <b>Click a country or a pin</b> to zoom in and see the areas each framework covers; the <b>layer toggles</b> and the <b>fund switch</b> (CERF, CBPF, RHPF) in the map legend choose what is drawn, and the figures above follow them.")}
+ {TB("<b>Keyboard.</b> Tab to a country name or a pin, Enter opens it, Escape goes back to the world; the table under the map lists the same frameworks. A dashed pin border = in development, a two-tone pin = being updated. <a href='accessibility.html'>Accessibility statement</a>.")}</p></details>
 <section class='fwt' id='fwt'>
  <div class='fwt-head'><h2>{T("Frameworks and allocations on the map")}</h2>
   {T("Download CSV").join(("<button type='button' class='dl' onclick='fwCSV()'>", "</button>"))}</div>
  <p class='fwt-cap' id='fwtcap'></p>
  <div class='fwt-scroll'><table class='fwtab' id='fwtab'></table></div>
  <p class='fwt-note' id='fwtfoot' hidden></p>
- <p class='fwt-note'>{TB("<b>Return period</b>: how often the framework's latest version would activate (any of its trigger windows, in a year), as the framework states it where it does, otherwise from its historical simulation. <b>Pre-arranged (OCHA-managed funds)</b>: for each framework, the envelope of its most recent version that has one, from CERF and the Country and Regional Funds; a framework being updated keeps its last envelope, and one in development shows the envelope recorded for it so far. <b>Co-financing</b>: money from outside the OCHA-managed funds pre-arranged for the framework, as reported for the year (the Financing page's figure). <b>Activations</b> and <b>released from OCHA</b> count the activations of the rows listed. Non-framework allocations and retired frameworks are listed while their layer is on in the map legend; with the non-framework layer on, pre-arranged money also counts what a fund has pre-arranged outside a framework and not yet released; <b>All years, to today</b> switches retired frameworks on. Released money is split by fund as pre-arranged money is, and is net of money refunded after an activation was stopped; a CERF amount that OneGMS has not recorded yet is provisional. Click a country to open it on the map; click a column heading to sort.")}</p>
+ <p class='fwt-note'>{TB("<b>Overall return period</b>: how often the framework's latest version would activate (any of its trigger windows, in a year), as the framework states it where it does, otherwise from its historical simulation. <b>Pre-arranged (OCHA-managed funds)</b>: for each framework, the envelope of its most recent version that has one, from CERF and the Country and Regional Funds; a framework being updated keeps its last envelope, and one in development shows the envelope recorded for it so far. <b>Co-financing</b>: money from outside the OCHA-managed funds pre-arranged for the framework, as reported for the year (the Financing page's figure). <b>Activations</b> and <b>released from OCHA</b> count the activations of the rows listed. Non-framework allocations and retired frameworks are listed while their layer is on in the map legend; with the non-framework layer on, pre-arranged money also counts what a fund has pre-arranged outside a framework and not yet released; <b>All years, to today</b> switches retired frameworks on. Released money is split by fund as pre-arranged money is, and is net of money refunded after an activation was stopped; a CERF amount that OneGMS has not recorded yet is provisional. Click a country to open it on the map; click a column heading to sort.")}</p>
 </section>
 <!-- 2026-10-02 meeting: the internal links that sat here (dashboards, explorer, data entry,
      data & schema review) were easy to miss below the map; they all live in the Internal menu -->
@@ -2504,7 +2596,7 @@ LANDING_CSS = r"""
 .yearbar button:focus-visible, .backbtn:focus-visible, table.fwtab .sortbtn:focus-visible { outline:2px solid var(--ocha); outline-offset:2px; }
 /* reduced motion (WCAG 2.3.3): no zoom morph (animate()), no sliding panel, no fades */
 @media (prefers-reduced-motion: reduce) {
-  .maprow, .maprow .side, .maprow.open .side, .cty, #adm, .labelpane, .gtiles, .gtiles .tile > *, .gtiles .gcap, .maplegend, .iconbox, .fcardx, .pillar { transition:none !important; }
+  .maprow, .maprow .side, .maprow.open .side, .cty, #adm, .labelpane, .gtiles, .gtiles .tile > *, .maplegend, .iconbox, .fcardx, .pillar { transition:none !important; }
   .iconbox:hover { transform:none; }
 }
 .mapbox { background:#E1E8F6; border-radius:12px; box-shadow:0 1px 2px rgba(16,24,40,.06), 0 8px 24px -12px rgba(16,24,40,.18); position:relative; overflow:hidden; border:1px solid #E3EDF6; height:var(--maph); }
@@ -2560,12 +2652,21 @@ LANDING_CSS = r"""
 .iconbox.able-now { box-shadow:0 0 0 2px #FFFFFF, 0 0 0 4px #FFC800, 0 1px 3px rgba(0,0,0,.35); }
 .iconbox.able-off { box-shadow:0 0 0 2px #FFDE2F, 0 1px 3px rgba(0,0,0,.4); }
 .actdots { position:absolute; right:-4px; bottom:calc(100% - 5px); width:31px; display:flex; flex-direction:row-reverse; flex-wrap:wrap-reverse; gap:1px; pointer-events:none; }
-.rm { display:inline-block; width:9px; height:9px; border-radius:50%; background:#ED1847; box-shadow:0 0 0 1.5px #FFFFFF, 0 0 0 2.5px #ED1847; margin:0 3px; vertical-align:-1px; }
-.rm.old { background:#FFFFFF; box-shadow:none; border:2px solid #ED1847; width:6px; height:6px; }
+/* a real activation: larger than the simulation's dot, and its row's label tinted (D267) */
+.rm { display:inline-block; width:11px; height:11px; border-radius:50%; background:#ED1847; box-shadow:0 0 0 2px #FFFFFF, 0 0 0 3.5px #ED1847; margin:0 5px; vertical-align:-1px; }
+.rm.old { background:#FFFFFF; box-shadow:none; border:3px solid #ED1847; width:7px; height:7px; margin:0 3px; }
+table.bt tr.bt-real td.lbl { background:#FDE8ED; font-weight:700; }
 a.rm:hover { transform:scale(1.3); }
 /* the backtest grid keeps its natural width: year | wt1 | wt2, not spread over the sidebar */
 table.mini.bt { table-layout:auto; width:auto; } table.bt th.bt-c { font-size:10.5px; line-height:1.2; white-space:normal; min-width:40px; max-width:120px; }
 .bt-key { margin:4px 0 8px; color:#737373; }
+/* the trigger mechanism statistics: the grey box of the framework documents (D267) */
+table.tstat { border-collapse:collapse; width:100%; font-size:12px; background:#F2F2F2; border:1px solid #CCCCCC; margin:2px 0 8px; }
+table.tstat th, table.tstat td { padding:5px 8px; border:1px solid #CCCCCC; vertical-align:top; text-align:left; }
+table.tstat thead th { background:#E6E6E6; font-weight:700; color:#262626; }
+table.tstat tbody th { font-weight:600; color:#262626; } table.tstat .num { text-align:right; white-space:nowrap; }
+table.tstat .ts-sub { font-weight:400; font-size:11px; color:#4D4D4D; }
+table.tstat tfoot td { background:#E6E6E6; color:#262626; }
 td.bt-na { background:#F2F2F2; }
 table.bt td.bt-use { background:#FAF0BB; }
 .bt-usetag { display:inline-block; padding:0 5px; border-radius:8px; font-size:9.5px; font-weight:600; background:#FAF0BB; color:#815017; margin-left:3px; vertical-align:1px; }
@@ -2676,25 +2777,25 @@ table.bt .bt-c { text-align:center; min-width:40px; } table.bt td.lbl { width:au
 /* six figures in one row: three as at now (frameworks, pre-arranged, people covered), then three
    to date (activations, released, people reached); the labels wrap inside equal columns */
 .gtiles { position:relative; display:grid; grid-template-columns:repeat(6, minmax(0, 1fr)); gap:10px; }
-.gtiles .tile { min-width:0; padding:10px 14px; }
+.gtiles .tile { min-width:0; padding:8px 12px; }
 /* a key figure, as OCHA sets one: the heading and the lines under it in Roboto Condensed, the figure in Roboto bold */
 .gtiles .tile .k { display:flex; align-items:center; gap:7px; font-family:var(--font-cond); font-size:16px; font-weight:700; color:#262626; line-height:1.2; margin-bottom:3px; }
 .gtiles .tile .l { font-family:var(--font-cond); }
 .gtiles .tile .k svg { width:24px; height:24px; flex:0 0 auto; fill:#009EDB; }
-.gtiles .tile .v { font-size:24px; line-height:1.15; }
+.gtiles .tile .v { font-size:22px; line-height:1.15; }
 /* the activations tile: '$39M released in 14 activations', the two figures in bold (owner, 2026-10-28) */
 .gtiles .tile .v.vs { font-size:13.5px; font-weight:400; line-height:1.3; color:#262626; }
-.gtiles .tile .v.vs b { font-size:22px; font-weight:700; }
-.gtiles .tile .v.vs b:nth-of-type(2)::before { content:"\A"; white-space:pre; }   /* the count on its own line */
+.gtiles .tile .v.vs b { font-size:20px; font-weight:700; }
 @media (max-width:759px){ .gtiles .tile .v.vs b { font-size:18px; } }
-.gtiles .gcap { grid-column:1 / -1; font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:#737373; margin:-2px 0 -6px 2px; }
 @media (max-width:1199px){ .gtiles { grid-template-columns:repeat(3, minmax(0, 1fr)); } }
 @media (max-width:759px){ .gtiles { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; }
   .gtiles .tile .k { font-size:13.5px; gap:5px; } .gtiles .tile .k svg { width:20px; height:20px; } .gtiles .tile .v { font-size:19px; } }
 /* tile captions (owner's review, 2026-10-27): a short lead line, bullet lines, and the notes in a
    popover on hover, focus or tap; an 'i' in the tile's name says there is one */
 .gtiles .tile { position:relative; }
-.gtiles .tile .l ul.tb { margin:2px 0 0; padding:0 0 0 15px; } .gtiles .tile .l ul.tb li { margin:0; }
+/* the lines under a figure, one after the other on a line (D267: shorter tiles) */
+.gtiles .tile .l ul.tb { margin:1px 0 0; padding:0; list-style:none; } .gtiles .tile .l ul.tb li { display:inline; margin:0; }
+.gtiles .tile .l ul.tb li + li::before { content:' · '; }
 .tmark { color:#C15025; font-weight:700; margin-left:2px; }
 .gtiles .tile.hasnote { cursor:help; }
 .gtiles .tile.hasnote .k::after { content:'i'; display:inline-grid; place-items:center; width:13px; height:13px; border-radius:50%; margin-left:auto;
@@ -2746,11 +2847,16 @@ table.bt .bt-c { text-align:center; min-width:40px; } table.bt td.lbl { width:au
    note opened behind the map, and at the row's 72% (owner, 2026-11-03). The note keeps full
    strength; the background and border carry the fade in their colours. */
 .gtiles.global .tile { background:rgba(246,248,250,.72); border-color:rgba(230,234,239,.72); border-style:dashed; box-shadow:none; }
-.gtiles .gcap, .gtiles .tile > :not(.tnote) { transition:opacity .3s; }
-.gtiles.global .gcap, .gtiles.global .tile > :not(.tnote) { opacity:.72; }
-.gtiles.global .tile .v { font-size:18px; color:#4D4D4D; } .gtiles.global .tile .k { color:#4D4D4D; } .gtiles.global .tile .k svg { fill:#737373; } .gtiles.global .gcap { color:#C15025; font-weight:700; }
-.ctiles { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin:8px 0 4px; }
-.ctiles .ctile { background:#E3EDF6; border:1px solid #C5DFEF; border-radius:8px; padding:6px 8px; }
+.gtiles .tile > :not(.tnote) { transition:opacity .3s; }
+.gtiles.global .tile > :not(.tnote) { opacity:.72; }
+.gtiles.global .tile .v { font-size:18px; color:#4D4D4D; } .gtiles.global .tile .k { color:#4D4D4D; } .gtiles.global .tile .k svg { fill:#737373; }
+/* one box for the country's figures (D267) */
+.ctiles { display:grid; grid-template-columns:repeat(3,1fr); gap:0 6px; margin:8px 0 6px; background:#E3EDF6; border:1px solid #C5DFEF; border-radius:8px; padding:3px 4px; }
+.ctiles .ctile { padding:5px 8px; border-radius:6px; }
+/* ... compact and plainer while a framework is open: they are the country's, not that framework's */
+.ctiles.one { grid-template-columns:repeat(auto-fit, minmax(112px, 1fr)); background:#F2F2F2; border-color:#E6E6E6; margin:4px 0 10px; }
+.ctiles.one .ctile { padding:2px 8px 3px; } .ctiles.one .ctile .v { font-size:13px; } .ctiles.one .ctile .l { font-size:10px; line-height:1.25; }
+.ctiles.one .ccap { color:#4D4D4D; }
 .ctiles .ctile .v { font-size:15px; font-weight:700; color:#262626; line-height:1.2; } .ctiles .ctile .l { font-size:10.5px; color:#4D4D4D; }
 .ctiles { position:relative; }
 .ctiles .ctile.hasnote { cursor:help; }
@@ -2759,8 +2865,8 @@ table.bt .bt-c { text-align:center; min-width:40px; } table.bt td.lbl { width:au
 .ctiles .ctile:focus { outline:none; } .ctiles .ctile:focus-visible { outline:2px solid var(--ocha); outline-offset:1px; }
 .ctiles .ctile.hasnote:hover .tnote, .ctiles .ctile.hasnote:focus .tnote { display:block; }
 .ctiles .ctile ul.cb { margin:2px 0 0; padding-left:13px; font-size:10px; color:#4D4D4D; } .ctiles .ctile ul.cb li { margin:0; }
-.ctiles .ccap { grid-column:1 / -1; font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; color:#005392; font-weight:700; margin-bottom:-2px; }
-@media (max-width:759px){ .ctiles { grid-template-columns:repeat(2,1fr); } }
+.ctiles .ccap { grid-column:1 / -1; font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; color:#005392; font-weight:700; padding:3px 8px 0; }
+@media (max-width:759px){ .ctiles { grid-template-columns:repeat(2,1fr); } .ctiles.one { grid-template-columns:repeat(3,1fr); } }
 /* map layer toggles (world legend) */
 .layerctl { display:flex; flex-direction:column; gap:1px; margin:0 0 5px; padding-bottom:5px; border-bottom:1px solid #E3EDF6; }
 .maplegend { width:max-content; font-variant-numeric:tabular-nums; }
@@ -2789,11 +2895,12 @@ table.bt .bt-c { text-align:center; min-width:40px; } table.bt td.lbl { width:au
   .maplegend.below .lsub { white-space:normal; flex-wrap:wrap; gap:2px 10px; }
   .maplegend.below .layerctl label { white-space:normal; }
 }
-.maphelp { font-size:13px; color:#4D4D4D; line-height:1.55; margin:10px 2px 6px; max-width:980px; }
+.maphelp { font-size:13px; color:#4D4D4D; line-height:1.55; margin:8px 2px 6px; max-width:980px; }
+.maphelp summary { cursor:pointer; color:#005392; font-weight:600; width:fit-content; } .maphelp p { margin:4px 0 0; }
 /* technical support: a hollow teal pin (the glyph takes the teal too) */
 .iconbox.tech { background:#FFFFFF !important; border:2px solid #763F98; }
 .iconbox.tech svg.hz { fill:#763F98; color:#763F98; }
-.b-adhoc { background:#E6EFD0; color:#006747; } .b-pipeline { background:#F2F2F2; color:#4D4D4D; }
+.b-adhoc { background:#FFFFFF; color:#006747; border:1px solid #72BF44; } .b-pipeline { background:#F2F2F2; color:#4D4D4D; }
 /* plain-language help: ⓘ with a hover / focus tooltip (keyboard reachable) */
 .info { display:inline-grid; place-items:center; width:13px; height:13px; border-radius:50%; font-size:9.5px; font-weight:700; line-height:1;
   color:#FFFFFF; background:#737373; margin-left:3px; cursor:help; position:relative; vertical-align:2px; font-style:normal; user-select:none; text-transform:none; letter-spacing:0; font-family:Georgia,serif; }
@@ -2838,7 +2945,8 @@ table.fwtab th.num { max-width:110px; } table.fwtab th.nosort { cursor:default; 
 table.fwtab .sortbtn { background:none; border:0; padding:0; margin:0; font:inherit; color:inherit; text-align:inherit; cursor:pointer; }
 table.fwtab th:hover { color:var(--ocha); }
 table.fwtab th .ar { color:#4D4D4D; font-size:10px; margin-left:3px; }
-table.fwtab th.sub { font-weight:500; font-size:11.5px; }
+/* an 'of which' column: part of the figure to its left, in grey (D267) */
+table.fwtab th.sub { font-weight:500; font-size:11.5px; color:#4D4D4D; } table.fwtab td.sub { color:#595959; }
 table.fwtab td { padding:5px 8px; border-bottom:1px solid #F2F2F2; vertical-align:middle; }
 table.fwtab tbody tr:hover td { background:#F2F2F2; }
 table.fwtab .num { text-align:right; font-variant-numeric:tabular-nums; } table.fwtab td.num { white-space:nowrap; }
@@ -3104,7 +3212,7 @@ function lockTiles(){
   const kids = [...g.children], mx = new Map(kids.map(k => [k, 0]));
   const L0 = {...LAYERS}, F0 = {...FUNDS}, Y0 = YEAR, I0 = state.iso;
   const long = Object.keys(L).sort((a, b) => tr8(L[b].name).length - tr8(L[a].name).length)[0];
-  const take = () => kids.forEach(k => mx.set(k, Math.max(mx.get(k), k.offsetHeight)));
+  const take = () => kids.forEach(k => mx.set(k, Math.max(mx.get(k), Math.ceil(k.getBoundingClientRect().height))));   // up, not to the nearest: a fraction of a pixel moved the map (D267)
   g.classList.add('measuring');
   try {
     // every fund ticked: the tallest tiles (the 'not split by fund' bullet), whatever the reader has ticked
@@ -3114,7 +3222,7 @@ function lockTiles(){
       for(let m = 0; m < 8; m++){
         LAYERS.framework = !!(m & 1); LAYERS.adhoc = !!(m & 2); LAYERS.retired = !!(m & 4);
         state.iso = null; updateTiles(); take(); }
-      Object.assign(LAYERS, L0); state.iso = long; updateTiles(); take();   // the caption naming a country
+      Object.assign(LAYERS, L0); state.iso = long; updateTiles(); take();   // a country open: the tiles greyed
       // ... and the fund switch's longest words in it (D201); fewer funds only take bullets away
       Object.assign(FUNDS, {cerf: false, cbpf: true, rhpf: true}); updateTiles(); take();
       Object.assign(FUNDS, {cerf: true, cbpf: true, rhpf: true});
@@ -3763,9 +3871,8 @@ function updateTiles(){
                           tr8('A missing figure does not necessarily mean that no co-financing exists.'),
                           allFunds() ? '' : tr8('The fund switch does not apply to co-financing (money from outside the OCHA-managed funds): this is the co-financing of the frameworks shown.')] : []});
   const g = document.getElementById('gtiles'); if(g) g.classList.toggle('global', !!state.iso);
-  const cap = document.getElementById('gcap'); if(cap) cap.textContent = (state.iso ? tr8('Global portfolio — not {0}: its own figures are in the panel', tr8(L[state.iso].name)) : tr8('Global portfolio — all layers currently shown on the map'))
-    + (allFunds() ? '' : ' · ' + tr8('{0} only', fundWords()))
-    + (past ? ' · ' + tr8('as at 31 December {0}', YEAR) : YEAR != null ? ' · ' + tr8('{0}, as of today', YEAR) : '');
+  // no caption over or beside the tiles (D267: "I don't think this is needed"): greyed tiles say a country is open,
+  // the legend's fund boxes say which funds count
 }
 
 // ---------- callouts: one per country, each as near its country's dot as the others allow
@@ -4156,11 +4263,13 @@ function actMonths(acts){
   Object.values(out).forEach(v => v.sort());
   return out;
 }
-// the country's OWN figures, at the top of the panel — never to be confused with the global tiles.
+// the country's OWN figures, at the top of the panel — never to be confused with the global tiles —
+// in one box (D267). With a framework open (`compact`) the box is compact and sits ABOVE the framework's
+// name, under a line naming the country: the figures are the country's, every framework of it.
 // Each has the global tile's note, on hover, focus or tap (owner, 2026-11-02: "have the same/similar
 // tool tips / hovers to the headline figures ... in general, not just Chad"); the note spans the
 // panel under the tiles
-function countryTiles(c){
+function countryTiles(c, compact){
   const fws = vis(c), fw = fws.filter(f=>visLayer(f)==='framework');
   const pad = preAdOn(c.fws), preAd = usdOf(pad);   // pre-arranged outside a framework, not yet released (D223)
   const pre = fw.reduce((s,f)=>s+(preOf(f)||0),0) + preAd, cov = fw.reduce((s,f)=>s+(f.covered||0),0), nCov = fw.filter(f=>f.covered).length;
@@ -4182,10 +4291,11 @@ function countryTiles(c){
     : F.nRep ? tr8('people reached') : tr8('people reached or targeted: no figure yet');
   let k = 0;
   const tile = (v, l, note, bul) => { const nt = (note || []).filter(Boolean).join(' '), id = `ctn${++k}`;
-    if(bul && bul.length) l += `<ul class='cb'>${bul.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+    if(bul && bul.length && !compact) l += `<ul class='cb'>${bul.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
     return nt ? `<div class='ctile hasnote' tabindex='0' aria-describedby='${id}'><div class='v'>${v}</div><div class='l'>${l}</div><div class='tnote' id='${id}' role='tooltip'>${esc(nt)}</div></div>`
               : `<div class='ctile'><div class='v'>${v}</div><div class='l'>${l}</div></div>`; };
-  return `<div class='ctiles'><div class='ccap'>${esc(tr8('{0} only', tr8(c.name)) + (allFunds() ? '' : ' · ' + tr8('{0} only', fundWords())))}</div>`
+  const cap = [compact ? tr8('{0}: all frameworks', tr8(c.name)) : '', allFunds() ? '' : tr8('{0} only', fundWords())].filter(Boolean).join(' · ');
+  return `<div class='ctiles${compact ? ' one' : ''}'>` + (cap ? `<div class='ccap'>${esc(cap)}</div>` : '')
     + tile(fw.length, esc(tr8(fw.length === 1 ? 'framework' : 'frameworks')) + (fws.length>fw.length?' · ' + esc(tr8('{0} other', fws.length-fw.length)):''))
     + tile(pre ? money(pre) : '—', esc(pastY() ? tr8('pre-arranged in {0}', YEAR) : tr8('pre-arranged now')),
            (fw.length ? [preNote(), switchNote()].concat(apyTileNotes(apyFw), [noEnv.length ? tr8('No figure for {0}: {1}.', YEAR, noEnv.join(', ')) : '']) : [])
@@ -4232,8 +4342,8 @@ function renderSide(){
               : f.layer==='adhoc' ? esc(tr8('Non-framework anticipatory-action allocations for this hazard — no framework behind them.'))
               : f.layer==='tech' ? (st ? esc(tr8('OCHA technical support — no framework version in the registry yet (tracking sheets: {0}).', st)) : esc(tr8('OCHA technical support — no framework version in the registry yet.')))
               : st ? esc(tr8('No framework version in the registry yet — status comes from the tracking sheets ({0}).', st)) : esc(tr8('No framework version in the registry yet.'));
-    side.innerHTML = crumb + fwHeader(c, f) + countryTiles(c) + `<p class='muted'>${why}</p>` + preAdBlock(f) + adhocBlock(f) +
-      learningBlock(f, null) + partnersBlock(c, f, null)
+    side.innerHTML = crumb + countryTiles(c, true) + fwHeader(c, f) + `<p class='muted'>${why}</p>` + preAdBlock(f) + adhocBlock(f) +
+      learningBlock(f, null) + partnersBlock(c, f, null) + subgrantBlock(c)
       // no framework: its page lists the non-framework allocations (owner, 2026-10-30: not a
       // framework page); a pair with none (technical support only) has nothing more to show
       + (f.page && f.activations.some(a => a.type === 'adhoc_aa') ? `<p><a href='${f.page}'>${esc(tr8('every non-framework allocation →'))}</a></p>`
@@ -4244,11 +4354,10 @@ function renderSide(){
   const ver = state.ver || f.current; state.ver = ver;
   const v = f.versions.find(x=>x.v===ver) || f.versions[f.versions.length-1];
   const isCur = v.v === f.current;
-  side.innerHTML = crumb + fwHeader(c, f) + countryTiles(c) + versionBar(f, v, isCur) +
+  side.innerHTML = crumb + countryTiles(c, true) + fwHeader(c, f) + versionBar(f, v, isCur) +
     (isCur ? '' : f.current ? `<div class='warnbox'>${esc(tr8(pastY() ? 'Viewing another version ({0}). The map shows this version\'s scope.' : 'Viewing an older version ({0}). The map shows this version\'s scope.', tr8(v.superseded?'superseded':(v.status||'past'))))} ${esc(pastY() ? tr8('In force or most recent at the end of {0}', YEAR) : tr8('Most recent'))}: <a onclick='selectVersion("${f.current}")' style='cursor:pointer'>${f.current}</a>.</div>`
        : `<div class='warnbox'>${esc(tr8(f.layers.length ? 'No dated version by the end of {0} (in development by the status reports); showing the latest version.' : 'No dated version by the end of {0}; showing the latest version.', YEAR))}</div>`) +
-    factsBlock(f, v) + pillarsBar(f, v) + `<div id='pillarbody'>${pillarBody(f, v)}</div>` +
-    (f.page && f.page!=='#' ? `<p class='small' style='margin-top:12px'><a href='${f.page}'>${esc(tr8('full framework page →'))}</a></p>` : '');
+    factsBlock(f, v) + pillarsBar(f, v) + `<div id='pillarbody'>${pillarBody(f, v)}</div>`;
   annotate(side, side);
 }
 // a version's pre-arranged money: its envelope (dashboards.envelope_by_fund, the one rule), the
@@ -4321,7 +4430,7 @@ function pillarBody(f, v){
     const coS = v.cofin_sources.length ? v.cofin_sources : v.cofin ? [] : coL.map(x => fundName(x.from));
     if(coT) rows.push([tr8('Co-financing'), `${money(coT)}${coS.length?` <span class='muted'>${esc(coS.join(', '))}</span>`:''}`]);
     if(f.tech) rows.push([tr8('OCHA role'), `<span class='badge b-tech'>${esc(tr8('technical support'))}</span> <span class='muted'>${esc(tr8('no funding commitment'))}</span>`]);
-    return miniTable(rows) + fundingBlock(v);
+    return miniTable(rows) + fundingBlock(v) + subgrantBlock(c);
   }
   if(state.pillar==='model'){
     rows.push([tr8('Monitored'), `${monthStrip(v.months)}${v.months_src?` <span class='muted'>${esc(tr8(v.months_src))}</span>`:''}${v.months_note?`<div class='small' style='margin-top:3px'>${esc(v.months_note)}</div>`:''}`]);
@@ -4362,12 +4471,11 @@ function techDocsBlock(v){
   if(!items.length) return '';
   return `<h4>${esc(tr8('Technical documentation'))}</h4>` + items.map(x=>`<div class='tdoc'>${x}</div>`).join('');
 }
-// Plan: the framework's partner list (aa.framework_partner, this version or the latest that
-// has one) and the funded sub-grantees of the country's CERF AA allocations (aa.cerf_subgrant)
+// Plan: the framework's partner list (aa.framework_partner, this version or the latest that has one)
 const PGROUPS = ['Government', 'UN', 'International NGOs', 'National NGOs', 'Red Cross / Red Crescent', 'Other'];
 const ROLE = {implementing:'implementing', sub_grantee:'sub-grantee', technical:'technical', coordination:'coordination', government_counterpart:'counterpart', funding:'funding'};
 function partnersBlock(c, f, v){
-  const P = (v && v.partners) || [], S = c.subgrants || [];
+  const P = (v && v.partners) || [], S = c.subgrants || [];   // the sub-grantees: subgrantBlock, under Financing
   let html = `<h4>${esc(tr8('Partners'))}${P.length?` · ${P.length}`:''}</h4>`;
   if(!P.length && !S.length) return html + `<div class='muted'>${esc(tr8('No partner list yet.'))}</div>`;
   if(P.length){
@@ -4376,14 +4484,32 @@ function partnersBlock(c, f, v){
       html += `<div class='pgrp'>${esc(tr8(g))} <span class='muted' style='font-weight:400'>(${rows.length})</span></div>` + rows.map(p =>
         `<div class='prow'>${esc(p.name)}${p.acronym?` (${esc(p.acronym)})`:''}${p.parent?` <span class='muted'>· ${esc(tr8('under {0}', p.parent))}</span>`:''}${p.roles.filter(r => ROLE[r]).map(r=>`<span class='rtag'>${esc(tr8(ROLE[r]))}</span>`).join('')}${p.usd?` <span class='muted'>· ${money(p.usd)}</span>`:''}</div>`).join(''); });
   } else html += `<div class='muted'>${esc(tr8('No partner list extracted from the framework document yet.'))}</div>`;
-  if(S.length){
-    const tot = S.reduce((s,a)=>s+a.partners.reduce((t,p)=>t+(p.usd||0),0),0), nP = S.reduce((s,a)=>s+a.partners.length,0);
-    html += `<h4>${esc(tr8('Funded sub-grantees'))} <span class='muted' style='text-transform:none'>${esc(tr8('(CERF AA allocations, {0}, all hazards)', tr8(c.name)))}</span></h4>
-      <div class='small'>${esc(tr8(nP > 1 ? '{0} sub-grants' : '{0} sub-grant', nP))} · ${money(tot)}</div>` + S.map(a =>
+  return html;
+}
+// the funded sub-grantees of the country's CERF AA allocations (aa.cerf_subgrant; every hazard of
+// the country): who passed how much to whom, as a flow chart and as the list — under the
+// framework's Financing tab (D267: it sat with the partners under Activities)
+const SUBGRANT_TOP = 10;
+function subgrantBlock(c){
+  const S = c.subgrants || []; if(!S.length) return '';
+  const tot = S.reduce((s,a)=>s+a.partners.reduce((t,p)=>t+(p.usd||0),0),0), nP = S.reduce((s,a)=>s+a.partners.length,0);
+  let html = `<h4>${esc(tr8('Funded sub-grantees'))} <span class='muted' style='text-transform:none'>${esc(tr8('(CERF AA allocations, {0}, all hazards)', tr8(c.name)))}</span></h4>
+      <div class='small'>${esc(tr8(nP > 1 ? '{0} sub-grants' : '{0} sub-grant', nP))} · ${money(tot)}</div>`;
+  // the flow: each agency to the sub-grantees it funded — the largest named, the rest together
+  const by = {}; S.forEach(a => a.partners.forEach(p => { if(p.usd > 0) by[p.name] = (by[p.name] || 0) + p.usd; }));
+  const names = Object.keys(by).sort((a, b) => by[b] - by[a] || a.localeCompare(b));
+  if(names.length > 1 || S.length > 1){
+    const top = new Set(names.slice(0, names.length > SUBGRANT_TOP + 1 ? SUBGRANT_TOP : names.length));
+    const other = tr8('Other sub-grantees ({0})', names.length - top.size), L2 = {};
+    S.forEach(a => a.partners.forEach(p => { if(!(p.usd > 0)) return; const k = a.agency + '\u0001' + (top.has(p.name) ? p.name : other); L2[k] = (L2[k] || 0) + p.usd; }));
+    const ag = S.map(a => [a.agency, a.partners.reduce((t, p) => t + (p.usd || 0), 0)]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+    const CW = Math.max(280, Math.min(560, (side.clientWidth || 420) - 36));
+    html += sankeySVG({columns:[ag.map(a => ({id:'a:'+a, label:a})), [...top].concat(names.length > top.size ? [other] : []).map(x => ({id:'p:'+x, label:x}))],
+      links: Object.entries(L2).map(([k, v]) => { const [a, x] = k.split('\u0001'); return {s:'a:'+a, t:'p:'+x, v}; }), width:CW, fmt:money, labelL:64, labelW:Math.round(CW * 0.44), labelMax:Math.max(22, Math.round(CW * 0.44 / 7.2)), label:tr8('agency to sub-grantee')});
+  }
+  return html + S.map(a =>
       `<div class='pgrp'>${esc(a.agency)} <span class='muted' style='font-weight:400'>· ${money(a.partners.reduce((t,p)=>t+(p.usd||0),0))}</span></div>` +
       a.partners.map(p=>`<div class='prow'>${esc(p.name)}${p.acronym&&p.acronym!==p.name?` (${esc(p.acronym)})`:''}${p.type?`<span class='rtag'>${esc(p.type)}</span>`:''}${p.usd?` <span class='muted'>· ${money(p.usd)}</span>`:''}</div>`).join('')).join('');
-  }
-  return html;
 }
 // Activities: what each organisation does under the version, in a line or two (aa.framework_activity,
 // D196), read from its public framework document: the organisations named first, by budget (largest
@@ -4393,7 +4519,7 @@ function partnersBlock(c, f, v){
 const GROUP_LINE = /^(NGO partners|Government and partners|All agencies)\b/;
 function activitiesBlock(f, v){
   const A = (v && v.activities) || [];
-  let html = `<h4>${esc(tr8('What each organisation does'))}</h4>`;
+  let html = `<h4>${esc(tr8('Activities by organisation'))}</h4>`;
   if(!A.length){
     if(f.disp === 'retired' && !(v && v.activities_from)) return '';   // a retired framework: nothing to come
     return html + `<div class='muted small'>${esc(tr8('No summary of the activities yet.'))}${v && v.activities_from ? ` <a href='#' onclick='selectVersion("${esc(v.activities_from)}"); return false;'>${esc(tr8('See version {0}', v.activities_from))}</a>` : ''}</div>`;
@@ -4475,8 +4601,48 @@ function factsBlock(f, v){
   if(v.supersedes) rows.push([tr8('Supersedes'), `<a onclick='selectVersion("${esc(v.supersedes)}")' style='cursor:pointer'>${esc(v.supersedes)}</a>`]);
   return `<table class='mini' style='margin-top:6px'>${rows.map(([k,val])=>`<tr><td class='lbl'>${k}</td><td>${val}</td></tr>`).join('')}</table>`;
 }
-function sameWin(a, b){ if(!a||!b) return false; a=String(a).toLowerCase().replace(/[^a-z0-9]+/g,' ').trim(); b=String(b).toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
-  return a===b || a.includes(b) || b.includes(a); }
+// two window names for one window: the same words, or one's words inside the other's as whole
+// words ('Déclencheur I' is not inside 'Déclencheur II'; D267)
+const winKey = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+function sameWin(a, b){ if(!a||!b) return false; a = winKey(a); b = winKey(b); if(!a||!b) return false;
+  return a===b || (' '+a+' ').includes(' '+b+' ') || (' '+b+' ').includes(' '+a+' '); }
+// the windows a name points at: the one of the same name if there is one, else every one it names
+// ('readiness (21 Oct) + action (22 Oct)' is both)
+function winsOf(list, name, key = x => x){ if(!name) return [];
+  const ex = list.filter(x => winKey(key(x)) === winKey(name)); return ex.length ? ex : list.filter(x => sameWin(key(x), name)); }
+// a window as the reader knows it: the trigger's own name where one matches, and never the
+// single-window code (D213: 'ws' is a code)
+function winLabel(v, w){
+  const T = v.triggers || [], nm = t => t.window || t.trigger || Object.values(t)[0];
+  const m = winsOf(T, w, nm), t = m.length === 1 ? m[0] : (w === 'ws' && T.length === 1 ? T[0] : null), n = t ? String(nm(t)) : null;   // one trigger only: 'Jamuna' covers a readiness and an action trigger
+  return n && n.toLowerCase() !== String(w).toLowerCase() ? n : w === 'ws' ? tr8('Single window') : String(w);
+}
+// The trigger mechanism statistics, set out as the grey box of the framework documents (D267:
+// "our standard gray boxes ... that's what people are used to"): one row per window — its return
+// period, its probability of activation in a year, the years (or storms) in which the historical
+// simulation has it activating — then the overall figures. Every window of the version is in the
+// box, with what the table it replaces also gave (basis, budget, whether it triggered) under its name.
+function statsBlock(v){
+  const W = v.windows; if(!W.length) return '';
+  const bt = v.backtest, use0 = bt ? bt.in_use_from : null, isSim = r => !(use0 != null && r.year >= use0);
+  // the years (storms) the simulation has the window activating: none listed for a window with no
+  // analysis span or no column in the simulation (it was never tested)
+  const yrs = w => w.years == null || !(bt && bt.windows.includes(w.name)) ? null
+    : bt.rows.filter(r => isSim(r) && r.fired.includes(w.name)).map(r => r.label && !String(r.label).includes(r.year) ? `${r.label} ${r.year}` : String(r.label || r.year)).reverse();
+  // a window's figures are the simulation's, never a stated one (the stated window figures of the
+  // registry mix trigger thresholds with statistics: D267); the overall row says its own source
+  const pct = x => (x * 100).toFixed(0) + '%', rpY = x => tr8('{0} years', x.toFixed(1)), B = (s, x) => esc(s).replace('\u0001', `<b>${esc(x)}</b>`);   // s: tr8(…, '\u0001'), a literal the build can find
+  let any = v.rp != null;
+  const rows = W.map(w => { const y = yrs(w), F = y == null ? {rp: null, prob: null} : {rp: w.rp, prob: w.prob}; if(F.rp != null || F.prob != null || (y && y.length)) any = true;
+    const sub = [w.basis ? tr8(w.basis) : '', w.all_in === true ? tr8('all-in') : '', w.budget ? tr8('budget {0}', money(w.budget)) : '',
+                 w.triggered === true ? tr8('triggered') + (w.triggered_on ? ' ' + w.triggered_on : '') : w.triggered === false ? tr8('not triggered') : '',
+                 w.from != null && w.to != null ? (w.years != null && w.years !== w.to - w.from + 1 ? tr8('analysis {0}–{1}, {2} years with data', w.from, w.to, w.years) : tr8('analysis {0}–{1}', w.from, w.to)) : ''].filter(Boolean).join(' · ');
+    return `<tr><th scope='row'>${esc(winLabel(v, w.name))}${sub ? `<div class='ts-sub'>${esc(sub)}</div>` : ''}</th><td class='num'>${F.rp != null ? esc(rpY(F.rp)) : '—'}</td><td class='num'>${F.prob != null ? pct(F.prob) : '—'}</td><td>${y == null ? '—' : y.length ? esc(y.join(', ')) : esc(tr8('none'))}</td></tr>`; }).join('');
+  const overall = v.rp != null ? `<tfoot><tr><td colspan='4' title='${esc(rpTitle(v))}'>${B(tr8('Overall return period: {0}', '\u0001'), rpY(v.rp))}${v.rp_prob != null ? ` · ${B(tr8('Overall probability of activation: {0}', '\u0001'), pct(v.rp_prob))}` : ''} · ${esc(v.rp_src === 'stated' ? tr8('as the framework states it') : tr8('from the historical simulation'))}</td></tr></tfoot>` : '';
+  const how = esc(tr8('Each window: from the historical simulation.')) + (bt && bt.per_event ? ' ' + esc(tr8('The return periods count the years with at least one storm that would have activated; the list names every storm.')) : '');
+  return `<h4>${esc(tr8('Trigger mechanism statistics'))}</h4><div class='small muted'>${any ? how : esc(tr8('No statistics are recorded for this version yet.'))}</div>
+    <table class='tstat'><thead><tr><th>${esc(tr8('Window'))}</th><th class='num'>${esc(tr8('Return period'))}</th><th class='num'>${esc(tr8('Activation probability'))}</th><th>${esc(bt && bt.per_event ? tr8('Storms activated in the simulation') : tr8('Years activated in the simulation'))}</th></tr></thead><tbody>${rows}</tbody>${overall}</table>`;
+}
 function triggersBlock(v){
   let html = '';
   if(v.triggers.length){
@@ -4487,19 +4653,15 @@ function triggersBlock(v){
       const ind = t.indicator || t.indicators || '', thr = t.threshold || t.condition || '';
       const meta = [t['lead time'] ? tr8('lead {0}', t['lead time']) : null, t['return period'] ? tr8('RP {0}', t['return period']) : null,
                     t.releases ? tr8('releases: {0}', t.releases) : null].filter(Boolean);
-      const bt = v.windows.find(w => sameWin(w.name, name));
+      const bt = winsOf(v.windows, name, w => w.name)[0];
       html += `<div class='trig'><div class='tn'>${esc(name)}${sub?` <span class='muted'>· ${esc(sub)}</span>`:''}</div>
         <div class='tt'>${esc(ind)}${ind&&thr?' — ':''}<b>${esc(thr)}</b></div>
         ${meta.length?`<div class='tm'>${esc(meta.join(' · '))}</div>`:''}
-        ${bt?`<div class='tm'>${bt.triggered===true?`<b style='color:#C15025'>${esc(tr8('triggered'))}${bt.triggered_on?' '+bt.triggered_on:''}</b> · `:''}${esc(tr8('backtest:'))} ${bt.rp?esc(tr8('1-in-{0} yr', bt.rp.toFixed(1))):''}${bt.prob?' · ' + esc(tr8('{0}%/yr', (bt.prob*100).toFixed(0))):''}${bt.sim!=null?' · ' + esc(tr8('{0} in {1} yrs', bt.sim, bt.years)):''}${bt.budget?' · ' + esc(tr8('budget {0}', money(bt.budget))):''}</div>`:''}
+        ${bt && bt.triggered===true?`<div class='tm'><b style='color:#C15025'>${esc(tr8('triggered'))}${bt.triggered_on?' '+bt.triggered_on:''}</b></div>`:''}
       </div>`;
     });
   }
-  const extra = v.windows.filter(w => !v.triggers.some(t => sameWin(w.name, t.window || t.trigger || Object.values(t)[0])));
-  if(extra.length){
-    html += `<h4>${esc(tr8(v.triggers.length?'Other backtested windows':'Windows (backtest registry)'))}</h4><table class='mini'><tr>${['window','basis','state','budget','return period','annual prob'].map(h=>`<th>${esc(tr8(h))}</th>`).join('')}</tr>` +
-      extra.map(w=>`<tr><td>${esc(w.name)}</td><td>${esc(w.basis||'')}${w.all_in===true?' · ' + esc(tr8('all-in')):''}</td><td>${w.triggered===true?`<b style='color:#C15025'>${esc(tr8('triggered'))}</b>${w.triggered_on?` <span class='muted'>${w.triggered_on}</span>`:''}`:w.triggered===false?`<span class="muted">${esc(tr8('not triggered'))}</span>`:''}</td><td class='num'>${money(w.budget)}</td><td class='num'>${w.rp?esc(tr8('{0} yr', w.rp.toFixed(1))):''}</td><td class='num'>${w.prob?(w.prob*100).toFixed(0)+'%':''}</td></tr>`).join('') + `</table>`;
-  }
+  html += statsBlock(v);
   if(!html) html = `<h4>${esc(tr8('Triggers'))}</h4><div class='muted'>${esc(tr8('No structured trigger information for this version yet — see the framework document.'))}</div>`;
   return html;
 }
@@ -4526,7 +4688,7 @@ function fundingBlock(v){
   if(F.sector.length) html += `<h4>${esc(tr8('Budget by sector'))}</h4>` + bars(F.sector, 'sector');
   if((F.pair||[]).length > 1){
     const ag = [...new Set(F.pair.map(x=>x.agency))], se = [...new Set(F.pair.map(x=>x.sector))];
-    html += `<h4>${esc(tr8('Which agency, which sector'))}</h4>` + sankeySVG({columns:[ag.map(a=>({id:'a:'+a, label:a})), se.map(x=>({id:'s:'+x, label:x}))],
+    html += `<h4>${esc(tr8('Sectors by agency'))}</h4>` + sankeySVG({columns:[ag.map(a=>({id:'a:'+a, label:a})), se.map(x=>({id:'s:'+x, label:x}))],
       links: F.pair.map(x=>({s:'a:'+x.agency, t:'s:'+x.sector, v:x.usd})), width:CW, fmt:money, labelW:110, label:tr8('agency to sector')});
   }
   return html;
@@ -4572,14 +4734,14 @@ function realMark(a, v){
 // one column per window), with every REAL activation of the framework marked into the grid
 function backtestBlock(f, v){
   const bt = v.backtest; if(!bt) return '';
-  const trigName = w => { const t = v.triggers.find(t => sameWin(w, t.window || t.trigger || Object.values(t)[0])); const n = t ? (t.window || t.trigger || Object.values(t)[0]) : null; return n && n.toLowerCase() !== w.toLowerCase() ? `${esc(n)}` : esc(w); };
+  const trigName = w => esc(winLabel(v, w));
   const rows = bt.rows.map(r => ({...r, real:{}, realYear:[]}));
   f.activations.filter(a => a.type === 'framework_aa').forEach(a => {
-    const y = +String(a.date).slice(0,4), col = bt.windows.find(w => sameWin(w, a.window));
+    const y = +String(a.date).slice(0,4), cols = winsOf(bt.windows, a.window);
     if(!y) return;
     let r = bt.per_event ? null : rows.find(x => x.year === y && !x.label);
     if(!r){ r = {year:y, label: bt.per_event ? tr8('activation') : null, fired:[], real:{}, realYear:[], extra:true}; rows.push(r); }
-    if(col) (r.real[col] ??= []).push(a); else r.realYear.push(a);
+    if(cols.length) cols.forEach(col => (r.real[col] ??= []).push(a)); else r.realYear.push(a);
   });
   rows.sort((a,b) => b.year - a.year || String(a.label||'').localeCompare(String(b.label||'')));
   // from the year the version took effect: real activations only (its backtest was fixed before)
@@ -4596,12 +4758,14 @@ function backtestBlock(f, v){
     : r.tested && !r.fired.includes(w) ? `<td class='bt-c' title='${esc(tr8('would not have activated') + val(r, w))}'>`
     : simYears.has(r.year) && !r.extra ? `<td class='bt-c'>`
     : `<td class='bt-c bt-na' title='${esc(tr8('{0} is not covered by the historical simulation', r.year))}'>`;
-  let html = `<h4>${esc(tr8('Historical activations'))}</h4>
-    <div class='small' style='margin-bottom:4px'>${esc(tr8(bt.per_event ? 'Simulation {0}–{1}: would each trigger of this version have activated for each storm?' : 'Simulation {0}–{1}: would each trigger of this version have activated each year?', bt.start, bt.end))}${bt.n_tested ? ' ' + esc(tr8('The {0} storms the framework document lists from its backtest are shown, including those that would not have activated.', bt.n_tested)) + (bt.rows.some(r => r.vals && Object.keys(r.vals).length) ? ' ' + esc(tr8('Hover a cell for the trigger\'s value.')) : '') : ''}${use0 ? ' ' + esc(tr8('From {0}, when the version took effect, real activations only.', use0)) : ''} ${esc(tr8('Real activations are marked in, linked to their announcement.'))}${bt.after_note ? ` <span class='muted'>${esc(tr8(bt.after_note))}</span>` : ''}</div>
+  // the key first: what a dot and a ring are, before the grid (D267)
+  const key = `<div class='small bt-key'>${dot()} ${esc(tr8('would have activated (simulation)'))} · <span class='rm'></span> ${esc(tr8('activated, money released'))} · <span class='rm old'></span> ${esc(tr8('activated under an earlier version'))}${use0 ? ` · <span class='bt-sw bt-use'></span> ${esc(tr8('version in use: real activations only'))}` : ''}${bt.rows.some(r => (r.na||[]).length) ? ` · <span class='bt-sw bt-na'></span> ${esc(tr8('no record to test this trigger against'))}` : ''}</div>`;
+  let html = `<h4>${esc(tr8('Simulated historical activations'))}</h4>
+    <div class='small' style='margin-bottom:4px'>${esc(tr8(bt.per_event ? 'Simulation {0}–{1}: would each trigger of this version have activated for each storm?' : 'Simulation {0}–{1}: would each trigger of this version have activated each year?', bt.start, bt.end))}${bt.n_tested ? ' ' + esc(tr8('The {0} storms the framework document lists from its backtest are shown, including those that would not have activated.', bt.n_tested)) + (bt.rows.some(r => r.vals && Object.keys(r.vals).length) ? ' ' + esc(tr8('Hover a cell for the trigger\'s value.')) : '') : ''}${use0 ? ' ' + esc(tr8('From {0}, when the version took effect, real activations only.', use0)) : ''} ${esc(tr8('Real activations are marked in, linked to their announcement.'))}${bt.after_note ? ` <span class='muted'>${esc(tr8(bt.after_note))}</span>` : ''}</div>${key}
     <table class='mini bt'><thead><tr><th>${esc(tr8(bt.per_event?'storm':'year'))}</th>${bt.windows.map(w=>`<th class='bt-c'>${trigName(w)}</th>`).join('')}</tr></thead><tbody>`;
-  html += rows.map(r => `<tr class='${r.fired.length?'bt-on':''}'><td class='lbl'>${r.year}${r.label?` <span class='muted'>${esc(r.label)}</span>`:''}${inUse(r.year) && !r.label && !(bt.in_use_to && r.year > bt.in_use_to) ? ` <span class='bt-usetag' title='${esc(useTip(r.year))}'>${esc(tr8('in use'))}</span>` : ''}${r.realYear.map(a=>realMark(a, v)).join('')}</td>`
+  html += rows.map(r => `<tr class='${r.fired.length?'bt-on':''}${r.realYear.length || Object.keys(r.real).length ? ' bt-real' : ''}'><td class='lbl'>${r.year}${r.label?` <span class='muted'>${esc(r.label)}</span>`:''}${inUse(r.year) && !r.label && !(bt.in_use_to && r.year > bt.in_use_to) ? ` <span class='bt-usetag' title='${esc(useTip(r.year))}'>${esc(tr8('in use'))}</span>` : ''}${r.realYear.map(a=>realMark(a, v)).join('')}</td>`
     + bt.windows.map(w => `${cell(r, w)}${r.fired.includes(w) && !inUse(r.year) ? dot(w, r) : ''}${(r.real[w]||[]).map(a=>realMark(a, v)).join('')}</td>`).join('') + `</tr>`).join('');
-  return html + `</tbody></table><div class='small bt-key'>${dot()} ${esc(tr8('would have activated (simulation)'))} · <span class='rm'></span> ${esc(tr8('activated, money released'))} · <span class='rm old'></span> ${esc(tr8('activated under an earlier version'))}${use0 ? ` · <span class='bt-sw bt-use'></span> ${esc(tr8('version in use: real activations only'))}` : ''}${bt.rows.some(r => (r.na||[]).length) ? ` · <span class='bt-sw bt-na'></span> ${esc(tr8('no record to test this trigger against'))}` : ''}</div>`;
+  return html + `</tbody></table>`;
 }
 // the real activations of the framework, all versions: when, which window, how much, links
 function actualBlock(f, v){
@@ -4746,8 +4910,8 @@ function buildFwTable(){
   // the owner's order (2026-10-28): who, status, when monitored, how often it would activate,
   // how often it did, people covered, then the money: pre-arranged by the OCHA-managed funds
   // (total, CERF, Country and Regional Funds), co-financing, released
-  const cols = [['country', tr8('Country')], ['hazard', tr8('Hazard')], ['status', tr8('Status')], [null, tr8('Monitoring')],
-      ['rp', tr8('Return period'), 1],
+  const cols = [['country', tr8('Country')], ['hazard', tr8('Hazard')], ['status', tr8('Status / type')], [null, tr8('Monitoring')],
+      ['rp', tr8('Overall return period'), 1],
       ['n', YEAR != null ? tr8('Activations in {0}', YEAR) : tr8('Activations to date'), 1],
       ['covered', tr8('People covered'), 1],
       ['pre', past ? tr8('Pre-arranged (OCHA-managed funds) in {0}', YEAR) : tr8('Pre-arranged (OCHA-managed funds) total'), 1]]
@@ -4772,8 +4936,8 @@ function buildFwTable(){
       n: r.n || '—', covered: num(r.covered),
       pre: usd(r.pre) + mk + notes, cerf: usd(r.cerf) + (r.cerf != null ? mk : ''), cbpf: usd(r.cbpf), rhpf: usd(r.rhpf),
       cofin: usd(r.cofin), released: usd(r.released), rel_cerf: usd(r.rel_cerf), rel_cbpf: usd(r.rel_cbpf), rel_rhpf: usd(r.rel_rhpf)};
-    return '<tr>' + cols.map(([k, , isNum]) => k == null ? `<td class='mstrip'>${r.months.length || Object.keys(r.am).length ? monthStrip(r.months, r.am) : '—'}</td>`
-      : `<td class='${isNum ? 'num' : k === 'status' ? 'nw' : ''}'>${cell[k]}</td>`).join('') + '</tr>'; }).join('') + '</tbody>';
+    return '<tr>' + cols.map(([k, , isNum, cls]) => k == null ? `<td class='mstrip'>${r.months.length || Object.keys(r.am).length ? monthStrip(r.months, r.am) : '—'}</td>`
+      : `<td class='${isNum ? 'num' : k === 'status' ? 'nw' : ''} ${cls || ''}'>${cell[k]}</td>`).join('') + '</tr>'; }).join('') + '</tbody>';
   // the totals: every money and count column; a return period has none. The label spans the
   // columns before the first figure (computed: the year view drops the split columns)
   const lead = cols.findIndex(c => c[0] === 'rp'), anyApy = R.some(r => r.apy);
@@ -4788,7 +4952,7 @@ function buildFwTable(){
   const xrow = preX ? `<tr class='x'><td colspan='${iPre}'>${esc(tr8('Country and Regional Fund allocations in {0} not tied to one framework', YEAR))}</td>`
       + `<td class='num'>${usd(preX)}</td><td colspan='${cols.length - iPre - 1}'></td></tr>` : '';
   const foot = n ? `<tfoot>${xrow}<tr><td colspan='${lead}'>${esc(tr8(n === 1 ? 'Total, {0} shown on the map' : 'Total, {0} shown on the map', n))}</td>`
-      + cols.slice(lead).map(([k]) => `<td class='num'>${k === 'rp' ? '' : tot[k]}</td>`).join('') + `</tr></tfoot>` : '';
+      + cols.slice(lead).map(([k, , , cls]) => `<td class='num ${cls || ''}'>${k === 'rp' ? '' : tot[k]}</td>`).join('') + `</tr></tfoot>` : '';
   tab.innerHTML = head + body + foot;
   // the footnote: the dagger's, one line per number of activations allowed among the rows, and the red dots'
   if(foot0){ const ns = [...new Set(R.map(r => r.apy).filter(Boolean))].sort((a, b) => a - b), dots = R.some(r => Object.keys(r.am).length);

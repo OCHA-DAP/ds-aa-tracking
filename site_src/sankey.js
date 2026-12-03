@@ -1,7 +1,7 @@
 /* Minimal dependency-free Sankey + horizontal-bar renderer (inline SVG strings).
    Shared by the landing map sidebar and the dashboard pages; no CDN, no build step.
 
-   sankeySVG({columns, links, width, height, fmt, color, nodePad, labelW, labelMax, nodeColor, heads})
+   sankeySVG({columns, links, width, height, fmt, color, nodePad, labelW, labelL, labelMax, nodeColor, heads})
      columns: [[{id, label}], ...]  left -> right; a node's value is max(inflow, outflow)
      heads:   ['Donors', 'Funds', ...] optional, one per column of `columns`: a small heading
               above each column, on one row (a column with nothing in it has none); a '\n' in a
@@ -13,7 +13,7 @@
    hbarsSVG(rows, {width, fmt, color, max})
      rows: [{label, v}] sorted by caller; bars scaled to max (default: largest v). */
 (function(g){
-  const esc = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const esc = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');   // attributes are single-quoted (D267: "Côte d'Ivoire")
   const PAL = ['#0074B7','#F58220','#72BF44','#CF9220','#F3859B','#338C46','#A05FB4','#009EDB','#A71F36','#737373'];
   const NEUTRAL = '#999999';
   // agencies keep one colour on every chart
@@ -45,6 +45,7 @@
     const links = (o.links||[]).filter(l => l.v > 0);
     const W = o.width || 360, fmt = o.fmt || (v => v), pad = o.nodePad == null ? 6 : o.nodePad;
     const nodeW = 9, labelW = o.labelW == null ? Math.min(120, W * 0.3) : o.labelW;
+    const labelL = o.labelL == null ? labelW : o.labelL;   // the room left of the first column, when its names are short
     const col = {}, byId = {};
     cols.forEach((c, i) => c.forEach(n => { col[n.id] = i; byId[n.id] = n; n.in = 0; n.out = 0; }));
     const L = links.filter(l => byId[l.s] && byId[l.t] && col[l.t] > col[l.s]);
@@ -57,7 +58,7 @@
     const tot = Math.max(...kept.map(c => c.reduce((s, n) => s + n.v, 0)), 1e-9);
     const minH = o.minNode == null ? 11 : o.minNode;   // small nodes still get room for their label
     const k = Math.max(1e-9, (H - 10 - pad * (maxN - 1) - minH * maxN) / tot);
-    const nc = kept.length, x0 = labelW, x1 = W - labelW - nodeW;
+    const nc = kept.length, x0 = labelL, x1 = W - labelW - nodeW;
     const xs = kept.map((_, i) => nc === 1 ? x0 : x0 + (x1 - x0) * i / (nc - 1));
     kept.forEach((c, i) => {
       const used = c.reduce((s, n) => s + Math.max(minH, n.v * k), 0) + pad * (c.length - 1);

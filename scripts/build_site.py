@@ -137,7 +137,7 @@ ul.adm-list { list-style:none; padding:0; margin:6px 0 0; columns:2 320px; }
 ul.adm-list li { margin:4px 0; font-size:13.5px; break-inside:avoid; } ul.adm-list .d { color:var(--muted); font-size:12px; }
 @media (max-width:759px){ header { padding:8px 16px; } header .logo { margin-right:10px; } header .logo img { height:30px; }
   header .logo + .t { padding-left:10px; } header .t { margin-right:14px; font-size:16px; } header nav.pub a { margin-right:12px; } }
-main { max-width:1500px; margin:0 auto; padding:22px 28px 80px; }
+main { max-width:1500px; margin:0 auto; padding:22px 28px 28px; }
 h1 { font-size:24px; font-weight:500; color:var(--blue-dark); } h2 { font-size:19px; margin-top:34px; }
 p.meta { color:var(--muted); font-size:13px; }
 table.data { border-collapse:collapse; font-size:12.5px; background:#fff; width:100%; }
@@ -433,6 +433,8 @@ def _render(name, title, body, nav, meta, public=False, banner=ADMIN_BANNER, pol
     foot = (f"<footer class='foot'><a href='accessibility.html'>{T('Accessibility')}</a> · "
             f"<a href='privacy.html'>{T('Privacy')}</a> · "
             + TB("Icons: <a href='https://github.com/UN-OCHA/humanitarian-icons-2026-BDU'>OCHA Humanitarian Icons</a>, CC BY 4.0")
+            # whom to write to (D267; the address left the public pages with the strip D262 removed)
+            + " · " + TB("Contact: <a href='mailto:ocha-datascience@un.org'>ocha-datascience@un.org</a>")
             + (f"<p class='gen'>{lead}</p>" if lead else "")
             + (f"<p class='gen'>{meta}</p>" if meta else "") + "</footer>") if public else ""
     under = "" if public else meta
