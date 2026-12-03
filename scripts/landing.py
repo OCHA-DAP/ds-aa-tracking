@@ -2377,7 +2377,7 @@ def build_landing(page, d, e):
       for y in range(TODAY.year, YEAR_FIRST - 1, -1))}
   <button type='button' data-y='' aria-pressed='false'>{T("All years, to today")}</button>
   <!-- beside the years, its room kept while hidden: showing it moves nothing (owner, 2026-10-30) -->
-  <span class='yearnote off' id='yearnote' aria-hidden='true'>{T("Not based on live data")}<span class='info down' id='yearnote-i' role='note' {ATTR("aria-label", "A past year is not based on live data. It is reconstructed from the framework records (version dates and status history): a framework counts for a year if a version was valid at any time during it, with the status it had at the end of that year. Where a year has no reported pre-arranged figure, the envelope of the version valid during the year is used. Past years will be replaced by the official year-end figures once those are loaded.")}>i</span></span>
+  <span class='yearnote off' id='yearnote' aria-hidden='true'>{T("Not based on live data")}<span class='info down' id='yearnote-i' role='note' {ATTR("aria-label", "A past year is not based on live data. It is reconstructed from the framework records (version dates and status history): a framework counts for a year if a version was valid at any time during it, and one whose validity ended during the year still counts as active for that year. Where a year has no reported pre-arranged figure, the envelope of the version valid during the year is used. Past years will be replaced by the official year-end figures once those are loaded.")}>i</span></span>
  </div>
  <div class='tiles gtiles' id='gtiles'>
   <div class='gcap' id='gcap'>Global portfolio — all layers currently shown on the map · {Y}, as of today</div>
@@ -3142,7 +3142,7 @@ function setYear(y){
 function c_has(iso, hz){ const f = L[iso].fws.find(x => x.hazard === hz); return !!(f && f.layers.length); }
 document.querySelectorAll('#yearbar button').forEach(b => b.addEventListener('click', () => setYear(b.dataset.y)));
 // a past year is reconstructed: the note beside the years says so, once (D264; each status and
-// figure carried its own "derived" mark before)
+// figure carried a mark of its own before)
 
 function money(v){ return v==null ? '—' : v>=1e6 ? '$'+(v/1e6).toFixed(v>=1e7?0:1)+'M' : v>=1e3 ? '$'+Math.round(v/1e3)+'k' : '$'+Math.round(v); }
 // a money tile's figure: whole millions, but $3.3M under $10M (a single fund's total, D201) — _tile_money()

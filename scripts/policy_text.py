@@ -107,7 +107,7 @@ POLICY = {
 
 
 def policy_box(page_name):
-    """The box for a page (empty string if none). It carried a "draft" mark until D264."""
+    """The box for a page (empty string if none). It carried a mark saying its wording was not final until D264."""
     if page_name not in POLICY:
         return ""
     from site_i18n import T, TB
