@@ -158,6 +158,7 @@ MAP_FIELDS = {
         "rp_st": "the return period the document states",
         "rp_bt": "the one from the backtest",
         "rp_src": "which of the two `rp` is: stated or backtest",
+        "rp_prob": "the overall probability of activation in a year (0 to 1), from the source `rp` is from",
         "apy": "activations the document allows before the version must be endorsed again",
         "funding": "the version's pre-arranged budget split: {src (document: the framework document; sheet: the team's "
                    "sheet), agency [{agency, fund, usd}], sector [{sector, fund, usd}], fund [{fund, usd}], "
