@@ -2470,7 +2470,6 @@ def build_landing(page, d, e):
   <!-- beside the years, its room kept while hidden: showing it moves nothing (owner, 2026-10-30) -->
   <span class='yearnote off' id='yearnote' aria-hidden='true'>{T("Not based on live data")}<span class='info down' id='yearnote-i' role='note' {ATTR("aria-label", "A past year is not based on live data. It is reconstructed from the framework records (version dates and status history): a framework counts for a year if a version was valid at any time during it, and one whose validity ended during the year still counts as active for that year. Where a year has no reported pre-arranged figure, the envelope of the version valid during the year is used. Past years will be replaced by the official year-end figures once those are loaded.")}>i</span></span>
   <!-- what the tiles count, only while it is not the whole portfolio (a country open, the fund switch) -->
-  <span class='gcap' id='gcap' role='status'></span>
  </div>
  <div class='tiles gtiles' id='gtiles'>
   {tiles}
@@ -2788,12 +2787,6 @@ table.bt .bt-c { text-align:center; min-width:40px; } table.bt td.lbl { width:au
 .gtiles .tile .v.vs { font-size:13.5px; font-weight:400; line-height:1.3; color:#262626; }
 .gtiles .tile .v.vs b { font-size:20px; font-weight:700; }
 @media (max-width:759px){ .gtiles .tile .v.vs b { font-size:18px; } }
-.yearbar .gcap { flex:1 1 200px; min-width:0; height:16px; line-height:16px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:#4D4D4D; text-align:right; }
-/* always in the bar, of one size whether empty or not: where it wraps depends on its 200px basis,
-   never on its text, and it is one line high either way — showing it never moves the tiles (D151,
-   D267); where the buttons leave less than 200px it has a line of its own, so it stays readable.
-   A country open: the old emphasis */
-.yearbar .gcap.warn { color:#C15025; font-weight:700; }
 @media (max-width:1199px){ .gtiles { grid-template-columns:repeat(3, minmax(0, 1fr)); } }
 @media (max-width:759px){ .gtiles { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; }
   .gtiles .tile .k { font-size:13.5px; gap:5px; } .gtiles .tile .k svg { width:20px; height:20px; } .gtiles .tile .v { font-size:19px; } }
@@ -3878,10 +3871,8 @@ function updateTiles(){
                           tr8('A missing figure does not necessarily mean that no co-financing exists.'),
                           allFunds() ? '' : tr8('The fund switch does not apply to co-financing (money from outside the OCHA-managed funds): this is the co-financing of the frameworks shown.')] : []});
   const g = document.getElementById('gtiles'); if(g) g.classList.toggle('global', !!state.iso);
-  // the caption: nothing while the tiles are the whole portfolio on every fund (D267); the year is the button pressed
-  const cap = document.getElementById('gcap'); if(cap){ cap.textContent = [state.iso ? tr8('Global portfolio — not {0}: its own figures are in the panel', tr8(L[state.iso].name)) : '',
-    allFunds() ? '' : tr8('{0} only', fundWords())].filter(Boolean).join(' · ');
-    cap.classList.toggle('warn', !!state.iso); cap.title = cap.textContent; }
+  // no caption over or beside the tiles (D267: "I don't think this is needed"): greyed tiles say a country is open,
+  // the legend's fund boxes say which funds count
 }
 
 // ---------- callouts: one per country, each as near its country's dot as the others allow
