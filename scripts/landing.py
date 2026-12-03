@@ -2788,9 +2788,11 @@ table.bt .bt-c { text-align:center; min-width:40px; } table.bt td.lbl { width:au
 .gtiles .tile .v.vs { font-size:13.5px; font-weight:400; line-height:1.3; color:#262626; }
 .gtiles .tile .v.vs b { font-size:20px; font-weight:700; }
 @media (max-width:759px){ .gtiles .tile .v.vs b { font-size:18px; } }
-.yearbar .gcap { flex:1 1 0; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:#4D4D4D; text-align:right; }
-/* no width of its own and always in the bar, empty or not: showing it never wraps the bar or moves
-   the tiles (D151, D267); a country open: the old emphasis */
+.yearbar .gcap { flex:1 1 200px; min-width:0; height:16px; line-height:16px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:#4D4D4D; text-align:right; }
+/* always in the bar, of one size whether empty or not: where it wraps depends on its 200px basis,
+   never on its text, and it is one line high either way — showing it never moves the tiles (D151,
+   D267); where the buttons leave less than 200px it has a line of its own, so it stays readable.
+   A country open: the old emphasis */
 .yearbar .gcap.warn { color:#C15025; font-weight:700; }
 @media (max-width:1199px){ .gtiles { grid-template-columns:repeat(3, minmax(0, 1fr)); } }
 @media (max-width:759px){ .gtiles { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; }
@@ -4621,7 +4623,7 @@ function winsOf(list, name, key = x => x){ if(!name) return [];
 // single-window code (D213: 'ws' is a code)
 function winLabel(v, w){
   const T = v.triggers || [], nm = t => t.window || t.trigger || Object.values(t)[0];
-  const t = winsOf(T, w, nm)[0] || (w === 'ws' && T.length === 1 ? T[0] : null), n = t ? String(nm(t)) : null;
+  const m = winsOf(T, w, nm), t = m.length === 1 ? m[0] : (w === 'ws' && T.length === 1 ? T[0] : null), n = t ? String(nm(t)) : null;   // one trigger only: 'Jamuna' covers a readiness and an action trigger
   return n && n.toLowerCase() !== String(w).toLowerCase() ? n : w === 'ws' ? tr8('Single window') : String(w);
 }
 // The trigger mechanism statistics, set out as the grey box of the framework documents (D267:
@@ -4640,10 +4642,10 @@ function statsBlock(v){
   // registry mix trigger thresholds with statistics: D267); the overall row says its own source
   const pct = x => (x * 100).toFixed(0) + '%', rpY = x => tr8('{0} years', x.toFixed(1)), B = (s, x) => esc(s).replace('\u0001', `<b>${esc(x)}</b>`);   // s: tr8(…, '\u0001'), a literal the build can find
   let any = v.rp != null;
-  const rows = W.map(w => { const y = yrs(w), F = {rp: w.rp, prob: w.prob}; if(F.rp != null || F.prob != null || (y && y.length)) any = true;
+  const rows = W.map(w => { const y = yrs(w), F = y == null ? {rp: null, prob: null} : {rp: w.rp, prob: w.prob}; if(F.rp != null || F.prob != null || (y && y.length)) any = true;
     const sub = [w.basis ? tr8(w.basis) : '', w.all_in === true ? tr8('all-in') : '', w.budget ? tr8('budget {0}', money(w.budget)) : '',
                  w.triggered === true ? tr8('triggered') + (w.triggered_on ? ' ' + w.triggered_on : '') : w.triggered === false ? tr8('not triggered') : '',
-                 w.from != null && w.to != null ? tr8('analysis {0}–{1}', w.from, w.to) : ''].filter(Boolean).join(' · ');
+                 w.from != null && w.to != null ? (w.years != null && w.years !== w.to - w.from + 1 ? tr8('analysis {0}–{1}, {2} years with data', w.from, w.to, w.years) : tr8('analysis {0}–{1}', w.from, w.to)) : ''].filter(Boolean).join(' · ');
     return `<tr><th scope='row'>${esc(winLabel(v, w.name))}${sub ? `<div class='ts-sub'>${esc(sub)}</div>` : ''}</th><td class='num'>${F.rp != null ? esc(rpY(F.rp)) : '—'}</td><td class='num'>${F.prob != null ? pct(F.prob) : '—'}</td><td>${y == null ? '—' : y.length ? esc(y.join(', ')) : esc(tr8('none'))}</td></tr>`; }).join('');
   const overall = v.rp != null ? `<tfoot><tr><td colspan='4' title='${esc(rpTitle(v))}'>${B(tr8('Overall return period: {0}', '\u0001'), rpY(v.rp))}${v.rp_prob != null ? ` · ${B(tr8('Overall probability of activation: {0}', '\u0001'), pct(v.rp_prob))}` : ''} · ${esc(v.rp_src === 'stated' ? tr8('as the framework states it') : tr8('from the historical simulation'))}</td></tr></tfoot>` : '';
   const how = esc(tr8('Each window: from the historical simulation.')) + (bt && bt.per_event ? ' ' + esc(tr8('The return periods count the years with at least one storm that would have activated; the list names every storm.')) : '');

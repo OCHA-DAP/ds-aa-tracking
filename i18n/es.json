@@ -1945,12 +1945,13 @@
  "No statistics are recorded for this version yet.": "Aún no hay estadísticas registradas para esta versión.",
  "Single window": "Ventana única",
  "Storms activated in the simulation": "Ciclones con activación en la simulación",
- "The return periods count the years with at least one storm that would have activated; the list names every storm.": "Los períodos de retorno cuentan los años con al menos un ciclón que habría activado; la lista nombra cada ciclón.",
+ "The return periods count the years with at least one storm that would have activated; the list names every storm.": "Los períodos de retorno cuentan los años con al menos un ciclón que habría provocado una activación; la lista nombra cada ciclón.",
  "Years activated in the simulation": "Años de activación en la simulación",
  "analysis {0}–{1}": "análisis {0}–{1}",
  "from the historical simulation": "según la simulación histórica",
  "Overall return period: {0}": "Período de retorno global: {0}",
  "Overall probability of activation: {0}": "Probabilidad global de activación: {0}",
  "as the framework states it": "tal como lo indica el marco",
- "Each window: from the historical simulation.": "Cada ventana: según la simulación histórica."
+ "Each window: from the historical simulation.": "Cada ventana: según la simulación histórica.",
+ "analysis {0}–{1}, {2} years with data": "análisis {0}–{1}, {2} años con datos"
 }

@@ -2053,5 +2053,6 @@
  "Overall return period: {0}": "Période de retour globale : {0}",
  "Overall probability of activation: {0}": "Probabilité globale d’activation : {0}",
  "as the framework states it": "tel que le cadre l’indique",
- "Each window: from the historical simulation.": "Chaque fenêtre : selon la simulation historique."
+ "Each window: from the historical simulation.": "Chaque fenêtre : selon la simulation historique.",
+ "analysis {0}–{1}, {2} years with data": "analyse {0}–{1}, {2} années avec données"
 }
