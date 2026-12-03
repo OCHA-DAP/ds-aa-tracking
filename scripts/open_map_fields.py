@@ -146,7 +146,7 @@ MAP_FIELDS = {
                     "releases, ...)",
         "windows": "the trigger windows as recorded: [{name, basis, all_in, budget (usd), rp (the backtest's "
                    "return period, years), prob (annual activation probability), sim (simulated "
-                   "activations), years (years analysed), triggered, triggered_on}]",
+                   "activations), years (years analysed), from, to (the first and last year analysed), triggered, triggered_on}]",
         "backtest": "the historical simulation of the trigger: {start, end (years analysed), in_use_from, "
                     "in_use_to (the years the version was in use: from then on only real activations "
                     "count), windows, rows [{year, label, fired (the windows that would have activated), "

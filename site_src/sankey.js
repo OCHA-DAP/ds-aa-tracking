@@ -13,7 +13,7 @@
    hbarsSVG(rows, {width, fmt, color, max})
      rows: [{label, v}] sorted by caller; bars scaled to max (default: largest v). */
 (function(g){
-  const esc = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const esc = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');   // attributes are single-quoted (D267: "Côte d'Ivoire")
   const PAL = ['#0074B7','#F58220','#72BF44','#CF9220','#F3859B','#338C46','#A05FB4','#009EDB','#A71F36','#737373'];
   const NEUTRAL = '#999999';
   // agencies keep one colour on every chart

@@ -838,16 +838,39 @@ def _rp_fields(bt, st):
 
 # A version's windows in the order a reader expects (owner, 2026-12-03: "Window 1 should come
 # before window 2. Readiness should come before activation or action"): by the number, letter
-# or Roman numeral a name opens with ('Fenêtre 1', 'Window B', 'Stage II', '2. ASAP'), the first
-# season before the second (Primera, Postrera), then readiness, action, observational within the
-# windows of one place or season — which keep the order they are stored in.
+# or Roman numeral a name opens with ('Fenêtre 1', 'Window B', 'Stage II', '2. ASAP'), then the
+# season by its first month ('MAM' before 'JJAS', 'Gu (Apr-Jun)' before 'Deyr (Oct-Dec)', Primera
+# before Postrera), then readiness, action (or forecast), observational within the windows of one
+# place or season — which keep their stored order (the windows query sorts by code, then name).
 _WIN_ORD = re.compile(r"^\s*(?:(?:window|fen[êe]tre|ventana|stage|sc[ée]nario|escenario|d[ée]clencheur|"
                       r"trigger|disparador|phase|fase)\s+)?([0-9]+|[ivx]+|[a-d])(?=[\s.:)—–-]|$)", re.I)
 _WIN_ROMAN = {"i": 1, "ii": 2, "iii": 3, "iv": 4, "v": 5, "vi": 6}
-_WIN_STAGE = (("readiness", 0), ("mobilisation", 0), ("mobilization", 0), ("alistamiento", 0),
-              ("pre-activation", 0), ("observ", 2), ("obsv", 2), ("early response", 2),
-              ("réponse précoce", 2), ("action", 1), ("activation", 1))
-_WIN_STAGE_CODE = re.compile(r"_(readiness|action|obsv)$")
+_WIN_STAGE = (("pre-activation", 0), ("readiness", 0), ("mobilisation", 0), ("mobilization", 0),
+              ("alistamiento", 0), ("early response", 2), ("réponse précoce", 2), ("observ", 2),
+              ("obsv", 2), ("action anticipatoire", 1), ("anticipatory action", 1),
+              ("acción anticipatoria", 1), ("action", 1), ("activation", 1), ("forecast", 1))
+_WIN_STAGE_CODE = re.compile(r"_(readiness|action|obsv|forecast)$")
+_WIN_MONTHS = tuple((w, m) for m, ws in enumerate((
+    "january jan janvier enero", "february feb février febrero", "march mar mars marzo",
+    "april apr avril abril", "may mai mayo", "june jun juin junio", "july jul juillet julio",
+    "august aug août agosto", "september sept sep septembre septiembre", "october oct octobre octubre",
+    "november nov novembre noviembre", "december dec décembre diciembre"), 1) for w in ws.split())
+_WIN_INITIALS = "JFMAMJJASOND"
+
+
+def _win_season(n):
+    """The month a window's season starts in (1-12), from a month word ('Jun–Sep', 'juillet') or
+    the months' initials ('MAM', 'JJAS'); Primera 5, Postrera 8; 0 when the name gives none."""
+    s = n or ""
+    low = s.lower()
+    hits = [(m.start(), mo) for w, mo in _WIN_MONTHS for m in re.finditer(rf"(?<![\w]){w}(?![\w])", low)]
+    for m in re.finditer(r"\b[JFMASOND]{3,6}\b", s):
+        k = next((k for k in range(12) if all(_WIN_INITIALS[(k + j) % 12] == c for j, c in enumerate(m.group(0)))), None)
+        if k is not None:
+            hits.append((m.start(), k + 1))
+    if hits:
+        return min(hits)[1]
+    return 8 if "postrera" in low and "primera" not in low else 5 if "primera" in low and "postrera" not in low else 0
 
 
 def window_order(names, codes=None):
@@ -864,7 +887,7 @@ def window_order(names, codes=None):
     def stage(n, code):
         m = _WIN_STAGE_CODE.search(code or "")
         if m:
-            return {"readiness": 0, "action": 1, "obsv": 2}[m.group(1)]
+            return {"readiness": 0, "action": 1, "forecast": 1, "obsv": 2}[m.group(1)]
         low = (n or "").lower()
         return next((r for w, r in _WIN_STAGE if w in low), 1)
 
@@ -872,18 +895,14 @@ def window_order(names, codes=None):
         if code:
             return _WIN_STAGE_CODE.sub("", code)
         low = (n or "").lower()
-        for w, _ in _WIN_STAGE:
-            low = low.replace(w, "")
+        for w, _ in _WIN_STAGE:   # whole words: 'Observational' leaves nothing behind, not 'ational'
+            low = re.sub(r"[\w-]*" + re.escape(w) + r"[\w-]*", " ", low)
         return re.sub(r"\b(trigger|déclencheur|disparador)\b|[^a-z0-9]+", " ", low).strip()
-
-    def season(n):
-        low = (n or "").lower()
-        return 1 if "postrera" in low and "primera" not in low else 0
 
     first = {}
     for i, (n, c) in enumerate(zip(names, codes)):
         first.setdefault(group(n, c), i)
-    return sorted(range(len(names)), key=lambda i: (ordinal(names[i]), season(names[i]),
+    return sorted(range(len(names)), key=lambda i: (ordinal(names[i]), _win_season(names[i]),
                                                     first[group(names[i], codes[i])],
                                                     stage(names[i], codes[i]), i))
 
@@ -1422,7 +1441,9 @@ def assemble(d, e):
            FROM w LEFT JOIN aa.v_window_performance p
              USING (country_iso3, hazard, version, window_name)
            LEFT JOIN aa.window_status s
-             USING (country_iso3, hazard, version, window_name)""", e)
+             USING (country_iso3, hazard, version, window_name)
+           -- a stable stored order for window_order's ties (D267)
+           ORDER BY country_iso3, hazard, version, window_code NULLS LAST, window_name""", e)
     # the agency x sector split of each version's funding, per window (KB pages, sheets,
     # entered) — window_funding split rows; fund_source = pooled fund or financier
     fb = pd.read_sql(
@@ -1647,6 +1668,9 @@ def assemble(d, e):
                         "budget": _num(w.allocation_usd), "rp": _num(w.return_period),
                         "prob": _num(w.activation_prob), "sim": _num(w.sim_activations),
                         "years": _num(w.analysis_years),
+                        # the window's analysis span, under its name in the statistics box (D267)
+                        "from": None if _f(w.analysis_start) is None else int(w.analysis_start),
+                        "to": None if _f(w.analysis_end) is None else int(w.analysis_end),
                         "triggered": (None if w.triggered is None or pd.isna(w.triggered)
                                       else bool(w.triggered)),
                         "triggered_on": _s(w.triggered_on)} for w in w_v.itertuples()]
@@ -2764,7 +2788,10 @@ table.bt .bt-c { text-align:center; min-width:40px; } table.bt td.lbl { width:au
 .gtiles .tile .v.vs { font-size:13.5px; font-weight:400; line-height:1.3; color:#262626; }
 .gtiles .tile .v.vs b { font-size:20px; font-weight:700; }
 @media (max-width:759px){ .gtiles .tile .v.vs b { font-size:18px; } }
-.yearbar .gcap { margin-left:auto; font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:#4D4D4D; text-align:right; }
+.yearbar .gcap { flex:1 1 0; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:#4D4D4D; text-align:right; }
+/* no width of its own and always in the bar, empty or not: showing it never wraps the bar or moves
+   the tiles (D151, D267); a country open: the old emphasis */
+.yearbar .gcap.warn { color:#C15025; font-weight:700; }
 @media (max-width:1199px){ .gtiles { grid-template-columns:repeat(3, minmax(0, 1fr)); } }
 @media (max-width:759px){ .gtiles { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; }
   .gtiles .tile .k { font-size:13.5px; gap:5px; } .gtiles .tile .k svg { width:20px; height:20px; } .gtiles .tile .v { font-size:19px; } }
@@ -2827,7 +2854,7 @@ table.bt .bt-c { text-align:center; min-width:40px; } table.bt td.lbl { width:au
 .gtiles.global .tile { background:rgba(246,248,250,.72); border-color:rgba(230,234,239,.72); border-style:dashed; box-shadow:none; }
 .gtiles .tile > :not(.tnote) { transition:opacity .3s; }
 .gtiles.global .tile > :not(.tnote) { opacity:.72; }
-.gtiles.global .tile .v { font-size:18px; color:#4D4D4D; } .gtiles.global .tile .k { color:#4D4D4D; } .gtiles.global .tile .k svg { fill:#737373; } .gtiles.global .gcap { color:#C15025; font-weight:700; }
+.gtiles.global .tile .v { font-size:18px; color:#4D4D4D; } .gtiles.global .tile .k { color:#4D4D4D; } .gtiles.global .tile .k svg { fill:#737373; }
 /* one box for the country's figures (D267) */
 .ctiles { display:grid; grid-template-columns:repeat(3,1fr); gap:0 6px; margin:8px 0 6px; background:#E3EDF6; border:1px solid #C5DFEF; border-radius:8px; padding:3px 4px; }
 .ctiles .ctile { padding:5px 8px; border-radius:6px; }
@@ -3190,7 +3217,7 @@ function lockTiles(){
   const kids = [...g.children], mx = new Map(kids.map(k => [k, 0]));
   const L0 = {...LAYERS}, F0 = {...FUNDS}, Y0 = YEAR, I0 = state.iso;
   const long = Object.keys(L).sort((a, b) => tr8(L[b].name).length - tr8(L[a].name).length)[0];
-  const take = () => kids.forEach(k => mx.set(k, Math.max(mx.get(k), k.offsetHeight)));
+  const take = () => kids.forEach(k => mx.set(k, Math.max(mx.get(k), Math.ceil(k.getBoundingClientRect().height))));   // up, not to the nearest: a fraction of a pixel moved the map (D267)
   g.classList.add('measuring');
   try {
     // every fund ticked: the tallest tiles (the 'not split by fund' bullet), whatever the reader has ticked
@@ -3200,7 +3227,7 @@ function lockTiles(){
       for(let m = 0; m < 8; m++){
         LAYERS.framework = !!(m & 1); LAYERS.adhoc = !!(m & 2); LAYERS.retired = !!(m & 4);
         state.iso = null; updateTiles(); take(); }
-      Object.assign(LAYERS, L0); state.iso = long; updateTiles(); take();   // the caption naming a country
+      Object.assign(LAYERS, L0); state.iso = long; updateTiles(); take();   // a country open: the tiles greyed
       // ... and the fund switch's longest words in it (D201); fewer funds only take bullets away
       Object.assign(FUNDS, {cerf: false, cbpf: true, rhpf: true}); updateTiles(); take();
       Object.assign(FUNDS, {cerf: true, cbpf: true, rhpf: true});
@@ -3850,8 +3877,9 @@ function updateTiles(){
                           allFunds() ? '' : tr8('The fund switch does not apply to co-financing (money from outside the OCHA-managed funds): this is the co-financing of the frameworks shown.')] : []});
   const g = document.getElementById('gtiles'); if(g) g.classList.toggle('global', !!state.iso);
   // the caption: nothing while the tiles are the whole portfolio on every fund (D267); the year is the button pressed
-  const cap = document.getElementById('gcap'); if(cap) cap.textContent = [state.iso ? tr8('Global portfolio — not {0}: its own figures are in the panel', tr8(L[state.iso].name)) : '',
+  const cap = document.getElementById('gcap'); if(cap){ cap.textContent = [state.iso ? tr8('Global portfolio — not {0}: its own figures are in the panel', tr8(L[state.iso].name)) : '',
     allFunds() ? '' : tr8('{0} only', fundWords())].filter(Boolean).join(' · ');
+    cap.classList.toggle('warn', !!state.iso); cap.title = cap.textContent; }
 }
 
 // ---------- callouts: one per country, each as near its country's dot as the others allow
@@ -4484,7 +4512,7 @@ function subgrantBlock(c){
     const ag = S.map(a => [a.agency, a.partners.reduce((t, p) => t + (p.usd || 0), 0)]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).map(x => x[0]);
     const CW = Math.max(280, Math.min(560, (side.clientWidth || 420) - 36));
     html += sankeySVG({columns:[ag.map(a => ({id:'a:'+a, label:a})), [...top].concat(names.length > top.size ? [other] : []).map(x => ({id:'p:'+x, label:x}))],
-      links: Object.entries(L2).map(([k, v]) => { const [a, x] = k.split('\u0001'); return {s:'a:'+a, t:'p:'+x, v}; }), width:CW, fmt:money, labelL:64, labelW:Math.round(CW * 0.44), labelMax:Math.max(22, Math.round(CW * 0.44 / 6.2)), label:tr8('agency to sub-grantee')});
+      links: Object.entries(L2).map(([k, v]) => { const [a, x] = k.split('\u0001'); return {s:'a:'+a, t:'p:'+x, v}; }), width:CW, fmt:money, labelL:64, labelW:Math.round(CW * 0.44), labelMax:Math.max(22, Math.round(CW * 0.44 / 7.2)), label:tr8('agency to sub-grantee')});
   }
   return html + S.map(a =>
       `<div class='pgrp'>${esc(a.agency)} <span class='muted' style='font-weight:400'>· ${money(a.partners.reduce((t,p)=>t+(p.usd||0),0))}</span></div>` +
@@ -4580,8 +4608,22 @@ function factsBlock(f, v){
   if(v.supersedes) rows.push([tr8('Supersedes'), `<a onclick='selectVersion("${esc(v.supersedes)}")' style='cursor:pointer'>${esc(v.supersedes)}</a>`]);
   return `<table class='mini' style='margin-top:6px'>${rows.map(([k,val])=>`<tr><td class='lbl'>${k}</td><td>${val}</td></tr>`).join('')}</table>`;
 }
-function sameWin(a, b){ if(!a||!b) return false; a=String(a).toLowerCase().replace(/[^a-z0-9]+/g,' ').trim(); b=String(b).toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
-  return a===b || a.includes(b) || b.includes(a); }
+// two window names for one window: the same words, or one's words inside the other's as whole
+// words ('Déclencheur I' is not inside 'Déclencheur II'; D267)
+const winKey = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+function sameWin(a, b){ if(!a||!b) return false; a = winKey(a); b = winKey(b); if(!a||!b) return false;
+  return a===b || (' '+a+' ').includes(' '+b+' ') || (' '+b+' ').includes(' '+a+' '); }
+// the windows a name points at: the one of the same name if there is one, else every one it names
+// ('readiness (21 Oct) + action (22 Oct)' is both)
+function winsOf(list, name, key = x => x){ if(!name) return [];
+  const ex = list.filter(x => winKey(key(x)) === winKey(name)); return ex.length ? ex : list.filter(x => sameWin(key(x), name)); }
+// a window as the reader knows it: the trigger's own name where one matches, and never the
+// single-window code (D213: 'ws' is a code)
+function winLabel(v, w){
+  const T = v.triggers || [], nm = t => t.window || t.trigger || Object.values(t)[0];
+  const t = winsOf(T, w, nm)[0] || (w === 'ws' && T.length === 1 ? T[0] : null), n = t ? String(nm(t)) : null;
+  return n && n.toLowerCase() !== String(w).toLowerCase() ? n : w === 'ws' ? tr8('Single window') : String(w);
+}
 // The trigger mechanism statistics, set out as the grey box of the framework documents (D267:
 // "our standard gray boxes ... that's what people are used to"): one row per window — its return
 // period, its probability of activation in a year, the years (or storms) in which the historical
@@ -4590,16 +4632,23 @@ function sameWin(a, b){ if(!a||!b) return false; a=String(a).toLowerCase().repla
 function statsBlock(v){
   const W = v.windows; if(!W.length) return '';
   const bt = v.backtest, use0 = bt ? bt.in_use_from : null, isSim = r => !(use0 != null && r.year >= use0);
-  const yrs = w => bt && bt.windows.includes(w.name)
-    ? bt.rows.filter(r => isSim(r) && r.fired.includes(w.name)).map(r => r.label && !String(r.label).includes(r.year) ? `${r.label} ${r.year}` : String(r.label || r.year)).reverse() : null;
-  const pct = x => (x * 100).toFixed(0) + '%', rpY = x => tr8('{0} years', x.toFixed(1));
-  const rows = W.map(w => { const y = yrs(w);
+  // the years (storms) the simulation has the window activating: none listed for a window with no
+  // analysis span or no column in the simulation (it was never tested)
+  const yrs = w => w.years == null || !(bt && bt.windows.includes(w.name)) ? null
+    : bt.rows.filter(r => isSim(r) && r.fired.includes(w.name)).map(r => r.label && !String(r.label).includes(r.year) ? `${r.label} ${r.year}` : String(r.label || r.year)).reverse();
+  // a window's figures are the simulation's, never a stated one (the stated window figures of the
+  // registry mix trigger thresholds with statistics: D267); the overall row says its own source
+  const pct = x => (x * 100).toFixed(0) + '%', rpY = x => tr8('{0} years', x.toFixed(1)), B = (s, x) => esc(s).replace('\u0001', `<b>${esc(x)}</b>`);   // s: tr8(…, '\u0001'), a literal the build can find
+  let any = v.rp != null;
+  const rows = W.map(w => { const y = yrs(w), F = {rp: w.rp, prob: w.prob}; if(F.rp != null || F.prob != null || (y && y.length)) any = true;
     const sub = [w.basis ? tr8(w.basis) : '', w.all_in === true ? tr8('all-in') : '', w.budget ? tr8('budget {0}', money(w.budget)) : '',
-                 w.triggered === true ? tr8('triggered') + (w.triggered_on ? ' ' + w.triggered_on : '') : w.triggered === false ? tr8('not triggered') : ''].filter(Boolean).join(' · ');
-    return `<tr><th scope='row'>${esc(w.name)}${sub ? `<div class='ts-sub'>${esc(sub)}</div>` : ''}</th><td class='num'>${w.rp ? esc(rpY(w.rp)) : '—'}</td><td class='num'>${w.prob ? pct(w.prob) : '—'}</td><td>${y == null ? '—' : y.length ? esc(y.join(', ')) : esc(tr8('none'))}</td></tr>`; }).join('');
-  const overall = v.rp != null ? `<tfoot><tr><td colspan='4' title='${esc(rpTitle(v))}'>${esc(tr8('Overall return period'))}: <b>${esc(rpY(v.rp))}</b>${v.rp_prob != null ? ` · ${esc(tr8('Overall probability of activation'))}: <b>${pct(v.rp_prob)}</b>` : ''}</td></tr></tfoot>` : '';
-  return `<h4>${esc(tr8('Trigger mechanism statistics'))}${bt && bt.start != null ? ` <span class='muted' style='text-transform:none'>${esc(tr8('(analysis years {0}–{1})', bt.start, bt.end))}</span>` : ''}</h4>
-    <table class='tstat'><thead><tr><th>${esc(tr8('Window'))}</th><th class='num'>${esc(tr8('Return period'))}</th><th class='num'>${esc(tr8('Activation probability'))}</th><th>${esc(bt && bt.per_event ? tr8('Storms activated') : tr8('Years activated'))}</th></tr></thead><tbody>${rows}</tbody>${overall}</table>`;
+                 w.triggered === true ? tr8('triggered') + (w.triggered_on ? ' ' + w.triggered_on : '') : w.triggered === false ? tr8('not triggered') : '',
+                 w.from != null && w.to != null ? tr8('analysis {0}–{1}', w.from, w.to) : ''].filter(Boolean).join(' · ');
+    return `<tr><th scope='row'>${esc(winLabel(v, w.name))}${sub ? `<div class='ts-sub'>${esc(sub)}</div>` : ''}</th><td class='num'>${F.rp != null ? esc(rpY(F.rp)) : '—'}</td><td class='num'>${F.prob != null ? pct(F.prob) : '—'}</td><td>${y == null ? '—' : y.length ? esc(y.join(', ')) : esc(tr8('none'))}</td></tr>`; }).join('');
+  const overall = v.rp != null ? `<tfoot><tr><td colspan='4' title='${esc(rpTitle(v))}'>${B(tr8('Overall return period: {0}', '\u0001'), rpY(v.rp))}${v.rp_prob != null ? ` · ${B(tr8('Overall probability of activation: {0}', '\u0001'), pct(v.rp_prob))}` : ''} · ${esc(v.rp_src === 'stated' ? tr8('as the framework states it') : tr8('from the historical simulation'))}</td></tr></tfoot>` : '';
+  const how = esc(tr8('Each window: from the historical simulation.')) + (bt && bt.per_event ? ' ' + esc(tr8('The return periods count the years with at least one storm that would have activated; the list names every storm.')) : '');
+  return `<h4>${esc(tr8('Trigger mechanism statistics'))}</h4><div class='small muted'>${any ? how : esc(tr8('No statistics are recorded for this version yet.'))}</div>
+    <table class='tstat'><thead><tr><th>${esc(tr8('Window'))}</th><th class='num'>${esc(tr8('Return period'))}</th><th class='num'>${esc(tr8('Activation probability'))}</th><th>${esc(bt && bt.per_event ? tr8('Storms activated in the simulation') : tr8('Years activated in the simulation'))}</th></tr></thead><tbody>${rows}</tbody>${overall}</table>`;
 }
 function triggersBlock(v){
   let html = '';
@@ -4611,7 +4660,7 @@ function triggersBlock(v){
       const ind = t.indicator || t.indicators || '', thr = t.threshold || t.condition || '';
       const meta = [t['lead time'] ? tr8('lead {0}', t['lead time']) : null, t['return period'] ? tr8('RP {0}', t['return period']) : null,
                     t.releases ? tr8('releases: {0}', t.releases) : null].filter(Boolean);
-      const bt = v.windows.find(w => sameWin(w.name, name));
+      const bt = winsOf(v.windows, name, w => w.name)[0];
       html += `<div class='trig'><div class='tn'>${esc(name)}${sub?` <span class='muted'>· ${esc(sub)}</span>`:''}</div>
         <div class='tt'>${esc(ind)}${ind&&thr?' — ':''}<b>${esc(thr)}</b></div>
         ${meta.length?`<div class='tm'>${esc(meta.join(' · '))}</div>`:''}
@@ -4692,14 +4741,14 @@ function realMark(a, v){
 // one column per window), with every REAL activation of the framework marked into the grid
 function backtestBlock(f, v){
   const bt = v.backtest; if(!bt) return '';
-  const trigName = w => { const t = v.triggers.find(t => sameWin(w, t.window || t.trigger || Object.values(t)[0])); const n = t ? (t.window || t.trigger || Object.values(t)[0]) : null; return n && n.toLowerCase() !== w.toLowerCase() ? `${esc(n)}` : esc(w); };
+  const trigName = w => esc(winLabel(v, w));
   const rows = bt.rows.map(r => ({...r, real:{}, realYear:[]}));
   f.activations.filter(a => a.type === 'framework_aa').forEach(a => {
-    const y = +String(a.date).slice(0,4), col = bt.windows.find(w => sameWin(w, a.window));
+    const y = +String(a.date).slice(0,4), cols = winsOf(bt.windows, a.window);
     if(!y) return;
     let r = bt.per_event ? null : rows.find(x => x.year === y && !x.label);
     if(!r){ r = {year:y, label: bt.per_event ? tr8('activation') : null, fired:[], real:{}, realYear:[], extra:true}; rows.push(r); }
-    if(col) (r.real[col] ??= []).push(a); else r.realYear.push(a);
+    if(cols.length) cols.forEach(col => (r.real[col] ??= []).push(a)); else r.realYear.push(a);
   });
   rows.sort((a,b) => b.year - a.year || String(a.label||'').localeCompare(String(b.label||'')));
   // from the year the version took effect: real activations only (its backtest was fixed before)
