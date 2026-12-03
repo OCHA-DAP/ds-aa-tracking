@@ -412,7 +412,8 @@ def _render(name, title, body, nav, meta, public=False, banner=ADMIN_BANNER, pol
     English (its pages carry no toggle and ignore the stored choice). policy=False: no
     definition box (a "Coming soon" page); head: extra tags for the head. meta: when the page
     was generated and its data date, at the foot of a public page (D264) and under the title of
-    an admin page; lead: a line under the title of a public page (the open pages' D183 line)."""
+    an admin page; lead: a line of the foot of a public page, above that one (the open pages'
+    D183 line, which names the open data files; at the foot since D265)."""
     lang_js, h1 = i18n.LANG_STUB_JS, html.escape(title)
     if public:
         h1 = T(title)
@@ -432,8 +433,9 @@ def _render(name, title, body, nav, meta, public=False, banner=ADMIN_BANNER, pol
     foot = (f"<footer class='foot'><a href='accessibility.html'>{T('Accessibility')}</a> · "
             f"<a href='privacy.html'>{T('Privacy')}</a> · "
             + TB("Icons: <a href='https://github.com/UN-OCHA/humanitarian-icons-2026-BDU'>OCHA Humanitarian Icons</a>, CC BY 4.0")
+            + (f"<p class='gen'>{lead}</p>" if lead else "")
             + (f"<p class='gen'>{meta}</p>" if meta else "") + "</footer>") if public else ""
-    under = lead if public else meta
+    under = "" if public else meta
     # the page's definition box: at the top, or where the page puts its placeholder (the Map:
     # beside What's new)
     pb = policy_box(name) if policy else ""
