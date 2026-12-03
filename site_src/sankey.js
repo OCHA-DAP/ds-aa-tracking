@@ -113,13 +113,14 @@
   // hover a band: that flow; hover a node: everything upstream and downstream of it;
   // click a node: keep that focus (click again, or on empty space, to clear).
   // A page that knows the money through a box sets svg.skTrace(id) -> Map('source\u0001target' ->
-  // the share of that band that is the box's money): the bands of the map are lit in place of
+  // the share of that band that is the box's money; .tips, words for a band's hover text): the bands of the map are lit in place of
   // everything up and down stream, each with a band over it at the width of that money; and the
   // page hears a box clicked into or out of focus ('skpin' on the svg: {id, at, top}), to draw
   // the chart again for it. sankeyFocus(svg, id) puts a box in focus as a click does.
   const svgOf = el => el && el.closest && el.closest('svg.sk');
   function clear(svg){ svg.classList.remove('sk-f'); svg.querySelectorAll('.on').forEach(e => e.classList.remove('on', 'part'));
-    svg.querySelectorAll('.sk-o').forEach(e => e.remove()); }
+    svg.querySelectorAll('.sk-o').forEach(e => e.remove());
+    svg.querySelectorAll('[data-tip0]').forEach(e => { e.dataset.tip = e.dataset.tip0; delete e.dataset.tip0; }); }
   function focusNode(svg, id){
     clear(svg); const links = [...svg.querySelectorAll('.sk-l')];
     const on = new Set([id]);
@@ -127,8 +128,11 @@
       const tr = svg.skTrace(id);
       links.forEach(l => { const sh = tr.get(l.dataset.s + '\u0001' + l.dataset.t); if (!(sh > 0)) return;
         l.classList.add('on'); on.add(l.dataset.s); on.add(l.dataset.t);
+        // (the map may carry .tips: for a band, words on the part of it that is the box's money)
+        const more = tr.tips && tr.tips.get(l.dataset.s + '\u0001' + l.dataset.t);
+        if (more) { l.dataset.tip0 = l.dataset.tip; l.dataset.tip = l.dataset.tip + ' · ' + more; }
         if (sh < 0.995) { l.classList.add('part'); const o = l.cloneNode(false);
-          o.setAttribute('class', 'sk-o'); o.removeAttribute('data-tip');
+          o.setAttribute('class', 'sk-o'); o.removeAttribute('data-tip'); o.removeAttribute('data-tip0');
           o.setAttribute('stroke-width', Math.max(1, +l.getAttribute('stroke-width') * sh)); o.setAttribute('stroke-opacity', '.7'); l.after(o); } });
     } else {
       const walk = dir => { const q = [id], seen = new Set([id]);

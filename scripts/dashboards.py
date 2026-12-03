@@ -2345,8 +2345,8 @@ FLOW_TOP_ORGS = 15   # partner / grantee organisations named in a view; the rest
 FLOW_TOP_COUNTRIES = 15   # the countries column: the countries receiving the most in a view; the rest grouped
 FLOW_TOP_FRAMEWORKS = 30  # the frameworks column: enough to name every current framework; the rest grouped
 FLOW_NOTE = " ".join(TB(x) for x in (
-    "The two views are never added together: released money is drawn from the pre-arranged "
-    "envelopes. The chart follows the layers and the fund switch of the filter bar.",
+    "The two views are never added together. The chart follows the layers and the fund switch "
+    "of the filter bar.",
     "<b>A box in focus</b> (hover it, or click it to keep it): the chart lights the bands that carry "
     "the money passing through that box, each at the width of that money, and the faint band "
     "behind is the whole band. A donor's part of a band is its share of the fund's income. "
@@ -2563,7 +2563,7 @@ function buildFlow(rows, mode, year, show, names, topN, keep, topOrgs, pick, foc
         : T && T.okS && !whole ? passed(r).filter(([t])=>T.okS(t)).map(([t, x])=>[oId(t), x])
         : passed(r).map(([t, x])=>[oId(t), T && !whole ? x*T.wF[i] : x]); };
     const G = new Map();
-    const link = (s, t, v) => { if(!(v > 0)) return; const k = s+'\u0001'+t, l = G.get(k); if(l) l.v += v; else G.set(k, {s, t, v}); };
+    const link = (s, t, v) => { if(!(v > 0)) return; const k = s+'\\u0001'+t, l = G.get(k); if(l) l.v += v; else G.set(k, {s, t, v}); };
     for(let i = 0; i + 1 < S.length; i++){ const X = S[i], Y = S[i+1];
       if(X==='d' && Y==='f') RD.forEach((r, j)=>link(dId(r.s), r.t, T ? r.v*T.wD[j] : r.v));
       else if(X==='a' && Y==='p') RA.forEach((r, j)=>link(oId(r.s), oId(r.t), T ? r.v*T.wA[j] : r.v));
@@ -2605,7 +2605,9 @@ function buildFlow(rows, mode, year, show, names, topN, keep, topOrgs, pick, foc
   // with a box in focus, the boxes on its money's way that the view would group as 'Other' are
   // named: in each column, the ones that carry the most of it (D266; a colleague, 2026-12-03:
   // "can we make sure the flow resolves 'other' to the actual flow?"). The column of the box
-  // itself stays as it is, and so do the organisations when the box is an 'Other' of theirs
+  // itself keeps its grouping (an organisation named for one of the two organisation columns
+  // is named in the other too, where it has money there), and the organisations stay grouped
+  // when the box is an 'Other' of theirs. An 'Other' box may then hold a single country
   if(focus){ const T0 = weights(focus);
     if(T0){ const col = T0.col, dv = {}, cv = {}, wv = {}, ov = {}, add = (o, k, v) => { o[k] = (o[k]||0) + v; };
       const most = (t, has) => desc(t).filter(k=>!has(k)).slice(0, FLOW_FOCUS_NAMED);
@@ -2615,7 +2617,10 @@ function buildFlow(rows, mode, year, show, names, topN, keep, topOrgs, pick, foc
         if(r.c && col!=='c') add(cv, 'c:'+r.c, v);
         const x = wRaw(r); if(wOwn(x) && col!=='w') add(wv, x, v);
         org(r.t, v); });
-      if(show.p) RA.forEach((r, j)=>{ const v = r.v*T0.wA[j]; if(v > 0){ org(r.s, v); org(r.t, v); } });
+      // (as the view's own ranking: what an organisation receives, a grantee's own pass-through
+      // to the final column not counted twice)
+      if(show.p) RA.forEach((r, j)=>{ const v = r.v*T0.wA[j], s = flowNode(r.s), n = flowNode(r.t);
+        if(v > 0 && !(s && n && s.org && s.name===n.name)) org(r.t, v); });
       most(dv, k=>top.has(k)).forEach(k=>top.add(k));
       most(cv, k=>topC.has(k)).forEach(k=>topC.add(k));
       most(wv, k=>topW.has(k)).forEach(k=>topW.add(k));
@@ -2739,7 +2744,7 @@ function mountFlow(cfg){
       b.type = 'button'; b.textContent = tr8('clear'); b.style.cssText = 'font-size:12px;padding:1px 8px;border:1px solid #C5DFEF;border-radius:4px;background:#FFFFFF;cursor:pointer';
       b.addEventListener('click', ()=>{ flS.value = ''; setPick('', '', false); }); } }
   function setPick(id, label, byUser){
-    pick = id || ''; pickFn = pick ? labelOf.get(pick) : null; pickLabel = pick ? label : ''; ask = ''; foc = ''; pickFoc = !!pick; drawFlow();
+    pick = id || ''; pickFn = pick ? labelOf.get(pick) : null; pickLabel = pick ? label : ''; ask = ''; if(pick) foc = ''; pickFoc = !!pick; drawFlow();
     // bring the box into view (the chart is tall, a small organisation sits at its foot): only
     // when the reader asked for it, never on a redraw the page's filters started
     if(byUser && found){ const b = found.getBoundingClientRect(), bar = document.querySelector('.fbar');
@@ -2832,9 +2837,13 @@ function mountFlow(cfg){
     // it, with the share of the band that is its money. The chart lights those, on a hover and
     // for the box in focus, in place of every band up and down stream of the box
     const svg = el.querySelector('svg.sk');
-    if(svg){ const full = new Map(F.links.map(l=>[l.s+'\u0001'+l.t, l.v])), memo = new Map();
-      svg.skTrace = id => { if(!memo.has(id)){ const m = new Map();
-          F.trace(id).forEach((l, k)=>{ const v = full.get(k); if(v > 0 && l.v > 0) m.set(k, Math.min(1, l.v/v)); }); memo.set(id, m); }
+    if(svg){ const full = new Map(F.links.map(l=>[l.s+'\\u0001'+l.t, l.v])), memo = new Map();
+      const nameOf = id => { for(const c of F.columns){ const n = c.find(n=>n.id===id); if(n) return n.label; } return ''; };
+      svg.skTrace = id => { if(!memo.has(id)){ const m = new Map(); m.tips = new Map();
+          F.trace(id).forEach((l, k)=>{ const v = full.get(k); if(!(v > 0 && l.v > 0)) return;
+            m.set(k, Math.min(1, l.v/v));
+            // (its hover text: the band's amount, then the part of it that is the box's money)
+            if(l.v < 0.995*v) m.tips.set(k, tr8('{0} of it passes through {1}', money(l.v), nameOf(id))); }); memo.set(id, m); }
         return memo.get(id); };
       if(fid && window.sankeyFocus) sankeyFocus(svg, fid); }
     flTot.textContent = mode==='p' ? (+flY.value===cy ? tr8('Pre-arranged, in place in {0}: {1} (today)', yLab(flY.value), money(F.total)) : tr8('Pre-arranged, in place in {0}: {1}', yLab(flY.value), money(F.total)))
