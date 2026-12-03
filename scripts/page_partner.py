@@ -714,7 +714,7 @@ ${secs.length ? `<div class="scroll" style="max-height:none"><table class="data 
 function draw(){
   document.querySelectorAll('#ppChips button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.i === cur)));
   el('ppBack').hidden = cur == null && !el('ppS').value;
-  if(cur == null) drawList(); else drawProfile(cur);
+  if(cur == null) drawList(); else { el('ppLive').textContent = ''; drawProfile(cur); }
 }
 function choose(i){
   cur = i; q = ''; pg = 0;
