@@ -2340,10 +2340,18 @@ def _money_flows(d, pre, act):
 
 
 # ------------------------------------------------- where the money flows (shared Sankey)
+FLOW_FOCUS_NAMED = 12     # with a box in focus: more boxes named per column on its money's way (D266)
 FLOW_TOP_ORGS = 15   # partner / grantee organisations named in a view; the rest grouped per category
 FLOW_TOP_COUNTRIES = 15   # the countries column: the countries receiving the most in a view; the rest grouped
 FLOW_TOP_FRAMEWORKS = 30  # the frameworks column: enough to name every current framework; the rest grouped
 FLOW_NOTE = " ".join(TB(x) for x in (
+    "The two views are never added together. The chart follows the layers and the fund switch "
+    "of the filter bar.",
+    "<b>A box in focus</b> (hover it, or click it to keep it): the chart lights the bands that carry "
+    "the money passing through that box, each at the width of that money, and the faint band "
+    "behind is the whole band. A donor's part of a band is its share of the fund's income. "
+    f"While a box is kept in focus, up to {FLOW_FOCUS_NAMED} more boxes of each column are named on "
+    "its money's way, in place of <i>Other</i>: the ones that carry the most of it.",
     "<b>Pre-arranged</b>: the envelopes in place in the chosen year (a framework counts for a year "
     "if it was valid at any time in it; the current year: today), one per framework and fund — the "
     "Financing page's annual series. Never summed over years: a two-year envelope would count twice. "
@@ -2406,18 +2414,20 @@ FLOW_NOTE = " ".join(TB(x) for x in (
     "<i>Not recorded</i>."))
 
 
-def _flow_panel(donors_on, donor_toggle=True, extra=""):
+def _flow_panel(donors_on, donor_toggle=True, extra="", opens="r"):
     """The 'Where the money flows' panel: pre-arranged / released switch, year, and a tick box for
     every column in the chart's order, left to right (FLOW_JS mounts it). Used by the Financing page (donors off) and the donor-shares page
-    (donors on, no toggle: the donor-flows view). extra: HTML appended to the method note."""
+    (donors on, no toggle: the donor-flows view). extra: HTML appended to the method note.
+    opens: the view ticked when the page opens, 'p' pre-arranged (the Financing page, D266) or
+    'r' released."""
     chk = " checked" if donors_on else ""
     dctl = (f"<label><input type='checkbox' id='flD'{chk}> {T('donors')}</label>" if donor_toggle
             else f"<input type='checkbox' id='flD'{chk} hidden>")
     return f"""<div class='panel'>
  <div style='display:flex;gap:16px;flex-wrap:wrap;align-items:center;font-size:12.5px;margin-bottom:8px'>
   <span role='radiogroup' {ATTR('aria-label', 'which money')} style='display:inline-flex;border:1px solid #C5DFEF;border-radius:6px;overflow:hidden'>
-   <label style='padding:3px 10px;cursor:pointer'><input type='radio' name='flM' value='p'> {T('pre-arranged')}</label>
-   <label style='padding:3px 10px;cursor:pointer;border-left:1px solid #C5DFEF'><input type='radio' name='flM' value='r' checked> {T('released')}</label></span>
+   <label style='padding:3px 10px;cursor:pointer'><input type='radio' name='flM' value='p'{" checked" if opens == "p" else ""}> {T('pre-arranged')}</label>
+   <label style='padding:3px 10px;cursor:pointer;border-left:1px solid #C5DFEF'><input type='radio' name='flM' value='r'{" checked" if opens != "p" else ""}> {T('released')}</label></span>
   <label><span id='flYl'>{T('Released in')}</span> <select id='flY'></select></label>
   <span role='group' {ATTR('aria-label', 'columns of the chart, from left to right')} style='display:contents'>
   {dctl}
@@ -2453,6 +2463,8 @@ const CAT_LABEL = {un:'UN agency', ingo:'international NGO', nngo:'national / lo
 // determined', no grantee or donor data) -> NR; the organisations, donors and countries too small
 // to be named in the view -> OTHER
 const FLOW_NR = 'Not recorded', FLOW_OTHER = 'Other';
+// with a box in focus: how many more boxes of each column are named on its money's way (D266)
+const FLOW_FOCUS_NAMED = """ + str(FLOW_FOCUS_NAMED) + """;
 // one colour per category on every level, apart from the fund colours (CERF blue, CBPF orange,
 // RhPF green): the site's one set for the kinds of organisation (ORG_COLOR in dashboards.py: UN
 // blue and Red Cross red as asked, the five hues checked as a set). UN blue sits near CERF's blue:
@@ -2465,6 +2477,8 @@ function flowNode(id){ const m = /^([apk]):([a-z]+)([|~])(.*)$/.exec(id);
   return m ? {p:m[1], cat:m[2], org:m[3]==='~', name:m[4]} : null; }
 // pick (2026-10-28): a donor ('d:…'), country ('c:…') or organisation name the search box chose,
 // kept out of the 'other' boxes so it has a box of its own to focus
+// focus (D266): the id of the box in focus (clicked, or the pick's): the boxes on its money's
+// way are named too, and trace() gives the bands that carry its money
 // show (owner, 2026-11-16: "make tick boxes for all the types"): the columns to draw, any of
 // d donors, f funds, c framework countries, w frameworks, a agencies and grantees, p sub-grantees /
 // implementing organisations (released money only), k recipient types — always in that order.
@@ -2474,7 +2488,7 @@ function flowNode(id){ const m = /^([apk]):([a-z]+)([|~])(.*)$/.exec(id);
 // as they are. Across an unticked column the tables are joined: a donor's share of a fund's money
 // (its fund, year, layer and region) applied to where that money went; what an agency passes on,
 // for its own country and framework. Every column carries the whole total.
-function buildFlow(rows, mode, year, show, names, topN, keep, topOrgs, pick){
+function buildFlow(rows, mode, year, show, names, topN, keep, topOrgs, pick, focus){
   const R = rows.filter(r=>r.m===mode && (year==='all' || r.y===+year) && keep(r));
   const RD = R.filter(r=>r.lv==='d'), RF = R.filter(r=>r.lv==='f'), RA = R.filter(r=>r.lv==='a');
   const total = RF.reduce((s,r)=>s+r.v, 0);
@@ -2513,6 +2527,11 @@ function buildFlow(rows, mode, year, show, names, topN, keep, topOrgs, pick){
     recv[t.name] = (recv[t.name]||0) + r.v; });
   const named = new Set(desc(recv).slice(0, topOrgs||FLOW_TOP_ORGS));
   if(pick && pick.startsWith('o:')) named.add(pick.slice(2));
+  // the box in focus keeps a box of its own, as the pick does (it may be one the view groups)
+  if(focus){ if(focus.startsWith('d:') && focus!=='d:'+FLOW_OTHER) top.add(focus);
+    if(focus.startsWith('c:') && focus!=='c:+' && focus!=='c:*') topC.add(focus);
+    if(focus.startsWith('w:') && wOwn(focus) && focus!=='w:+') topW.add(focus);
+    const n = flowNode(focus); if(n && n.org && n.p!=='k') named.add(n.name); }
   const oId = x => { const n = flowNode(x); if(!n || n.p==='k') return x;
     return n.cat==='nr' && !n.org ? `${n.p}:nr|${FLOW_NR}` : n.org && !named.has(n.name) ? `${n.p}:oth|${FLOW_OTHER}` : x; };
   // recipient types (2026-10-02 meeting): the far-right column (2026-10-19: the final bucket,
@@ -2523,29 +2542,91 @@ function buildFlow(rows, mode, year, show, names, topN, keep, topOrgs, pick){
   // what an agency or grantee passes on, for its country and framework: [final box, share]
   const aKey = (r, node) => r.y+'|'+r.g+'|'+r.fu+'|'+r.rg+'|'+(r.c||'')+'|'+(r.h||'')+'|'+node;
   const outs = {};
-  if(show.p && !show.a) RA.forEach(r=>{ const o = outs[aKey(r, r.s)] || (outs[aKey(r, r.s)] = {sum:0, to:{}});
+  if(show.p) RA.forEach(r=>{ const o = outs[aKey(r, r.s)] || (outs[aKey(r, r.s)] = {sum:0, to:{}});
     o.sum += r.v; o.to[r.t] = (o.to[r.t]||0) + r.v; });
   const passed = r => { const o = outs[aKey(r, r.t)];
     return o && o.sum > 0 ? Object.entries(o.to).map(([t, v])=>[t, r.v*v/o.sum]) : [['p:'+r.t.slice(2), r.v]]; };
-  // a fund row at a column: its box there (and the money, split where the column is the final one)
-  const at = (r, c) => c==='f' ? [[r.s, r.v]] : c==='c' ? [[cId(r), r.v]] : c==='w' ? [[wId(r), r.v]]
-    : c==='a' ? [[oId(r.t), r.v]] : c==='k' ? [[kOf(r.t), r.v]] : passed(r).map(([t, v])=>[oId(t), v]);
-  const G = new Map();
-  const link = (s, t, v) => { if(!(v > 0)) return; const k = s+'\\u0001'+t, l = G.get(k); if(l) l.v += v; else G.set(k, {s, t, v}); };
+  // the donors of each fund's money (fund, year, layer, region)
+  const fKey = (r, f) => r.y+'|'+f+'|'+r.g+'|'+r.rg;
+  let dons = null;
+  const donsOf = () => { if(!dons){ dons = {};
+    RD.forEach(r=>{ const o = dons[fKey(r, r.t)] || (dons[fKey(r, r.t)] = {sum:0, by:{}}); o.sum += r.v; o.by[r.s] = (o.by[r.s]||0) + r.v; }); }
+    return dons; };
   const S = ['d','f','c','w','a','p','k'].filter(c=>show[c]);
-  for(let i = 0; i + 1 < S.length; i++){ const X = S[i], Y = S[i+1];
-    if(X==='d' && Y==='f') RD.forEach(r=>link(dId(r.s), r.t, r.v));
-    else if(X==='a' && Y==='p') RA.forEach(r=>link(oId(r.s), oId(r.t), r.v));
-    else if(X==='p') RA.forEach(r=>link(oId(r.t), kOf(r.t), r.v));
-    else if(X==='d'){
-      // the donors of each fund's money (fund, year, layer, region), and where that money went
-      const fKey = (r, f) => r.y+'|'+f+'|'+r.g+'|'+r.rg, dons = {}, went = {};
-      RD.forEach(r=>{ const o = dons[fKey(r, r.t)] || (dons[fKey(r, r.t)] = {sum:0, by:{}}); o.sum += r.v; o.by[r.s] = (o.by[r.s]||0) + r.v; });
-      RF.forEach(r=>{ const o = went[fKey(r, r.s)] || (went[fKey(r, r.s)] = {}); at(r, Y).forEach(([id, v])=>{ o[id] = (o[id]||0) + v; }); });
-      Object.entries(went).forEach(([k, to])=>{ const o = dons[k], by = o && o.sum > 0 ? Object.entries(o.by).map(([d, v])=>[d, v/o.sum]) : [['d:'+FLOW_NR, 1]];
-        Object.entries(to).forEach(([id, v])=>by.forEach(([d, sh])=>link(dId(d), id, v*sh))); }); }
-    else RF.forEach(r=>at(r, X).forEach(([x])=>at(r, Y).forEach(([y, v])=>link(x, y, v))));
-  }
+  // the bands: of the chart (T null), or of the money through one box (T: for every row, the
+  // share of it that passes through the box; D266). Same joins for both, so a box's bands are
+  // always part of the chart's
+  const run = T => {
+    // a fund row at a column: its box there (and the money, split where the column is the final one)
+    const at = (r, c, i, whole) => { const v = T && !whole ? r.v*T.wF[i] : r.v;
+      return c==='f' ? [[r.s, v]] : c==='c' ? [[cId(r), v]] : c==='w' ? [[wId(r), v]] : c==='a' ? [[oId(r.t), v]] : c==='k' ? [[kOf(r.t), v]]
+        : T && T.okS && !whole ? passed(r).filter(([t])=>T.okS(t)).map(([t, x])=>[oId(t), x])
+        : passed(r).map(([t, x])=>[oId(t), T && !whole ? x*T.wF[i] : x]); };
+    const G = new Map();
+    const link = (s, t, v) => { if(!(v > 0)) return; const k = s+'\\u0001'+t, l = G.get(k); if(l) l.v += v; else G.set(k, {s, t, v}); };
+    for(let i = 0; i + 1 < S.length; i++){ const X = S[i], Y = S[i+1];
+      if(X==='d' && Y==='f') RD.forEach((r, j)=>link(dId(r.s), r.t, T ? r.v*T.wD[j] : r.v));
+      else if(X==='a' && Y==='p') RA.forEach((r, j)=>link(oId(r.s), oId(r.t), T ? r.v*T.wA[j] : r.v));
+      else if(X==='p') RA.forEach((r, j)=>link(oId(r.t), kOf(r.t), T ? r.v*T.wA[j] : r.v));
+      else if(X==='d'){
+        // the donors of each fund's money, and where that money went (a donor in focus: its
+        // share of the whole of it)
+        const dn = donsOf(), went = {}, oneD = !!T && T.col==='d';
+        RF.forEach((r, j)=>{ const o = went[fKey(r, r.s)] || (went[fKey(r, r.s)] = {}); at(r, Y, j, oneD).forEach(([id, v])=>{ o[id] = (o[id]||0) + v; }); });
+        Object.entries(went).forEach(([k, to])=>{ const o = dn[k]; let by = o && o.sum > 0 ? Object.entries(o.by).map(([d, v])=>[d, v/o.sum]) : [['d:'+FLOW_NR, 1]];
+          if(oneD) by = by.filter(([d])=>dId(d)===T.focus);
+          Object.entries(to).forEach(([id, v])=>by.forEach(([d, sh])=>link(dId(d), id, v*sh))); }); }
+      else RF.forEach((r, j)=>at(r, X, j).forEach(([x])=>at(r, Y, j).forEach(([y, v])=>link(x, y, v))));
+    }
+    return G;
+  };
+  // for one box of the chart, the share of every row that passes through it: a fund row by its
+  // box in the column (a donor: its share of the fund's money; the final column or the recipient
+  // types with it: the part the agency passes on to the box); an agency's row to the final
+  // column and a donor's row by the fund rows they belong to
+  const weights = id => {
+    const col = id.slice(0, id.indexOf(':'));
+    if(!show[col]) return null;
+    const viaP = show.p && (col==='p' || col==='k');
+    const okS = !viaP ? null : col==='p' ? (t => oId(t)===id) : (t => kOf(t)===id);
+    const dShare = r => { const o = donsOf()[fKey(r, r.s)];
+      if(!o || !(o.sum > 0)) return id==='d:'+FLOW_NR ? 1 : 0;
+      let s = 0; for(const d in o.by) if(dId(d)===id) s += o.by[d]; return s/o.sum; };
+    const wF = RF.map(r => col==='f' ? +(r.s===id) : col==='c' ? +(cId(r)===id) : col==='w' ? +(wId(r)===id) : col==='a' ? +(oId(r.t)===id)
+      : col==='d' ? dShare(r) : !viaP ? +(kOf(r.t)===id)
+      : r.v > 0 ? Math.min(1, passed(r).reduce((s, [t, x])=>s + (okS(t) ? x : 0), 0)/r.v) : 0);
+    const onA = {}, allA = {}, onD = {}, allD = {}, add = (o, k, v) => { o[k] = (o[k]||0) + v; };
+    RF.forEach((r, j)=>{ const a = aKey(r, r.t), f = fKey(r, r.s); add(allA, a, r.v); add(onA, a, r.v*wF[j]); add(allD, f, r.v); add(onD, f, r.v*wF[j]); });
+    const part = (on, all, k) => all[k] > 0 ? Math.min(1, on[k]/all[k]) : 0;
+    const wA = !show.p ? [] : RA.map(r => col==='p' ? +(oId(r.t)===id) : col==='k' ? +(kOf(r.t)===id) : col==='a' ? +(oId(r.s)===id) : part(onA, allA, aKey(r, r.s)));
+    const wD = !show.d ? [] : RD.map(r => col==='d' ? +(dId(r.s)===id) : part(onD, allD, fKey(r, r.t)));
+    return {col, focus:id, okS, wF, wA, wD};
+  };
+  // with a box in focus, the boxes on its money's way that the view would group as 'Other' are
+  // named: in each column, the ones that carry the most of it (D266; a colleague, 2026-12-03:
+  // "can we make sure the flow resolves 'other' to the actual flow?"). The column of the box
+  // itself keeps its grouping (an organisation named for one of the two organisation columns
+  // is named in the other too, where it has money there), and the organisations stay grouped
+  // when the box is an 'Other' of theirs. An 'Other' box may then hold a single country
+  if(focus){ const T0 = weights(focus);
+    if(T0){ const col = T0.col, dv = {}, cv = {}, wv = {}, ov = {}, add = (o, k, v) => { o[k] = (o[k]||0) + v; };
+      const most = (t, has) => desc(t).filter(k=>!has(k)).slice(0, FLOW_FOCUS_NAMED);
+      const org = (x, v) => { const n = flowNode(x); if(n && n.org && n.cat!=='nr') add(ov, n.name, v); };
+      if(show.d && col!=='d') RD.forEach((r, j)=>{ if(T0.wD[j] > 0) add(dv, r.s, r.v*T0.wD[j]); });
+      RF.forEach((r, j)=>{ const v = r.v*T0.wF[j]; if(!(v > 0)) return;
+        if(r.c && col!=='c') add(cv, 'c:'+r.c, v);
+        const x = wRaw(r); if(wOwn(x) && col!=='w') add(wv, x, v);
+        org(r.t, v); });
+      // (as the view's own ranking: what an organisation receives, a grantee's own pass-through
+      // to the final column not counted twice)
+      if(show.p) RA.forEach((r, j)=>{ const v = r.v*T0.wA[j], s = flowNode(r.s), n = flowNode(r.t);
+        if(v > 0 && !(s && n && s.org && s.name===n.name)) org(r.t, v); });
+      most(dv, k=>top.has(k)).forEach(k=>top.add(k));
+      most(cv, k=>topC.has(k)).forEach(k=>topC.add(k));
+      most(wv, k=>topW.has(k)).forEach(k=>topW.add(k));
+      const grouped = focus.slice(1)===':oth|'+FLOW_OTHER || focus.slice(1)===':nr|'+FLOW_NR;
+      if(!((col==='a' || col==='p') && grouped)) most(ov, k=>named.has(k)).forEach(k=>named.add(k)); } }
+  const G = run(null);
   const L = [...G.values()];
   const lab = id => { const [p, ...rest] = id.split(':'); const n = rest.join(':');
     if(p==='f') return tr8(names[n]||n);
@@ -2565,7 +2646,9 @@ function buildFlow(rows, mode, year, show, names, topN, keep, topOrgs, pick){
     return [...ids].map(id=>({id, label:lab(id)})); };
   const cols = S.map(c=>col(c+':')), heads = S.map(c=>cap(HEAD[c]));
   const seen = new Set(); cols.forEach(c=>c.forEach(n=>{ const r = flowNode(n.id); if(r) seen.add(r.cat); }));
-  return {columns:cols, heads, links:L, total, cats:CAT_ORDER.filter(c=>seen.has(c)), few:S.length < 2};
+  // trace(id): the bands that carry the money through one box, each with that money
+  return {columns:cols, heads, links:L, total, cats:CAT_ORDER.filter(c=>seen.has(c)), few:S.length < 2,
+          trace: id => { const T = weights(id); return T ? run(T) : new Map(); }};
 }
 // wire the panel _flow_panel() wrote; cfg.keep(row) filters the rows (the page's toggles);
 // cfg.yLab(year) labels a year (Financing: the current year as '2026*', indicative), cfg.cy the
@@ -2590,6 +2673,9 @@ function mountFlow(cfg){
   // pickFn writes the pick's label in the page's language (kept for a view where the pick has no
   // money); ask: text the box could not resolve to one name, answered in the line
   let pick = '', pickLabel = '', pickFn = null, ask = '', choices = new Map(), labelOf = new Map(), found = null;
+  // the box in focus (D266): foc, the one the reader clicked; else the pick's first box, until
+  // the reader clicks it away (pickFoc)
+  let foc = '', pickFoc = false;
   const flS = document.getElementById('flS'), flR = document.getElementById('flR');
   const viewRows = mode => D.flow.filter(r=>r.m===mode && (flY.value==='all' || r.y===+flY.value) && keep(r));
   function fillChoices(mode){
@@ -2658,7 +2744,7 @@ function mountFlow(cfg){
       b.type = 'button'; b.textContent = tr8('clear'); b.style.cssText = 'font-size:12px;padding:1px 8px;border:1px solid #C5DFEF;border-radius:4px;background:#FFFFFF;cursor:pointer';
       b.addEventListener('click', ()=>{ flS.value = ''; setPick('', '', false); }); } }
   function setPick(id, label, byUser){
-    pick = id || ''; pickFn = pick ? labelOf.get(pick) : null; pickLabel = pick ? label : ''; ask = ''; drawFlow();
+    pick = id || ''; pickFn = pick ? labelOf.get(pick) : null; pickLabel = pick ? label : ''; ask = ''; if(pick) foc = ''; pickFoc = !!pick; drawFlow();
     // bring the box into view (the chart is tall, a small organisation sits at its foot): only
     // when the reader asked for it, never on a redraw the page's filters started
     if(byUser && found){ const b = found.getBoundingClientRect(), bar = document.querySelector('.fbar');
@@ -2702,7 +2788,7 @@ function mountFlow(cfg){
     if(ask && flS.value.trim()!==ask) ask = '';
     let hits = null;
     if(!pick && ask){ hits = matches(ask);
-      if(hits.length===1){ pick = choices.get(hits[0]); ask = ''; } }
+      if(hits.length===1){ pick = choices.get(hits[0]); ask = ''; foc = ''; pickFoc = true; } }
     const hit = !!pick && labelOf.has(pick);
     if(pick){ if(hit) pickFn = labelOf.get(pick);
       if(pickFn) pickLabel = pickFn(); flS.value = pickLabel; }
@@ -2713,11 +2799,18 @@ function mountFlow(cfg){
     // receives through an agency has its box in the final column (below)
     if(hit && pick.startsWith('o:') && !flA.checked && viewRows(mode).some(r=>r.lv==='f' && isPick(r.t))) flA.checked = true;
     // the columns ticked (the final one exists for released money only)
-    const build = () => buildFlow(D.flow, mode, flY.value, {d:flD.checked, f:flF.checked, c:flC.checked, w:flW.checked, a:flA.checked,
-      p:mode==='r' && flP.checked, k:flK.checked}, D.fundNames, 12, keep, cfg.topOrgs, pick);
+    const build = f => buildFlow(D.flow, mode, flY.value, {d:flD.checked, f:flF.checked, c:flC.checked, w:flW.checked, a:flA.checked,
+      p:mode==='r' && flP.checked, k:flK.checked}, D.fundNames, 12, keep, cfg.topOrgs, pick, f || '');
     let F = build();
     const boxed = () => F.columns.some(c=>c.some(n=>isPick(n.id)));
     if(hit && mode==='r' && !flP.checked && !boxed()){ flP.checked = true; F = build(); }
+    // the box in focus: the one clicked, else the pick's first box (left to right). The chart is
+    // drawn again for it: the boxes on its money's way named. A box that is not in this view
+    // any more (another year, a column unticked, a filter) is no focus
+    const has = id => F.columns.some(c=>c.some(n=>n.id===id));
+    let fid = foc;
+    if(!fid && hit && pickFoc){ const c = F.columns.find(c=>c.some(n=>isPick(n.id))); if(c) fid = c.find(n=>isPick(n.id)).id; }
+    if(fid){ F = build(fid); if(!has(fid)){ if(fid===foc) foc = ''; fid = ''; F = build(); } }
     if(pick) showLine((hit && pickText(mode)) || tr8('{0} has no money in this view.', pickLabel));
     else if(ask) showAsk(hits);
     else showLine('');
@@ -2733,13 +2826,26 @@ function mountFlow(cfg){
       fmt:money, labelW:200, labelMax:nc >= 6 ? 22 : wide ? 26 : 34, label:tr8(cfg.label || 'AA money through funds and agencies'),
       nodeColor: nd => { const r = flowNode(nd.id); return r ? CAT_COLOR[r.cat] : null; }});
     if(flD.checked && !flF.checked) el.insertAdjacentHTML('beforeend', "<div class='note'><b>" + tr8('A donor’s band here is an attribution, not a recorded payment: its share of each fund’s income that year, applied to where that fund’s money went.') + "</b></div>");
-    el.insertAdjacentHTML('beforeend', "<div class='note'>" + tr8('Hover a band or a box to follow the money; click a box to keep it in focus, click again to clear. Funds in their own colour (CERF blue, pooled funds orange, regional funds green); every agency, grantee and recipient in the colour of its category; a band takes the colour of the box it leaves.') + "</div>");
+    el.insertAdjacentHTML('beforeend', "<div class='note'>" + tr8('Hover a box to see the money that passes through it, or a band to see that band. Click a box to keep it in focus: the boxes on its money’s way are then named in place of <i>Other</i>; click it again to clear. Funds in their own colour (CERF blue, pooled funds orange, regional funds green); every agency, grantee and recipient in the colour of its category; a band takes the colour of the box it leaves.') + "</div>");
     if(leg) leg.innerHTML = !F.cats.length ? '' : '<b>' + tr8('Recipients') + '</b>' + F.cats.map(c=>`<span style='display:inline-flex;align-items:center;gap:5px'><span style='width:11px;height:11px;border-radius:2px;background:${CAT_COLOR[c]};display:inline-block${c==='nr' || c==='tbd' ? ';box-shadow:inset 0 0 0 1px #BFBFBF' : ''}'></span>${tr8(CAT_LABEL[c])}</span>`).join('');
     // the pick's boxes: ringed and their names in bold; the first one focused, as a click would
     if(hit){ const nds = [...el.querySelectorAll('.sk-n')].filter(n=>isPick(n.dataset.id));
       nds.forEach(n=>{ n.setAttribute('stroke', '#262626'); });
       el.querySelectorAll('.sk-t').forEach(t=>{ if(isPick(t.dataset.id)) t.setAttribute('font-weight', '700'); });
-      if(nds.length){ found = nds[0]; found.dispatchEvent(new MouseEvent('click', {bubbles:true})); } }
+      if(nds.length) found = nds[0]; }
+    // the money through a box, for the chart's script (sankey.js): each band that carries some of
+    // it, with the share of the band that is its money. The chart lights those, on a hover and
+    // for the box in focus, in place of every band up and down stream of the box
+    const svg = el.querySelector('svg.sk');
+    if(svg){ const full = new Map(F.links.map(l=>[l.s+'\\u0001'+l.t, l.v])), memo = new Map();
+      const nameOf = id => { for(const c of F.columns){ const n = c.find(n=>n.id===id); if(n) return n.label; } return ''; };
+      svg.skTrace = id => { if(!memo.has(id)){ const m = new Map(); m.tips = new Map();
+          F.trace(id).forEach((l, k)=>{ const v = full.get(k); if(!(v > 0 && l.v > 0)) return;
+            m.set(k, Math.min(1, l.v/v));
+            // (its hover text: the band's amount, then the part of it that is the box's money)
+            if(l.v < 0.995*v) m.tips.set(k, tr8('{0} of it passes through {1}', money(l.v), nameOf(id))); }); memo.set(id, m); }
+        return memo.get(id); };
+      if(fid && window.sankeyFocus) sankeyFocus(svg, fid); }
     flTot.textContent = mode==='p' ? (+flY.value===cy ? tr8('Pre-arranged, in place in {0}: {1} (today)', yLab(flY.value), money(F.total)) : tr8('Pre-arranged, in place in {0}: {1}', yLab(flY.value), money(F.total)))
                                     : flY.value==='all' ? (noY != null ? tr8('Released in all years to {0}: {1}', noY - 1, money(F.total)) : tr8('Released in all years: {0}', money(F.total)))
                                     : tr8('Released in {0}: {1}', yLab(flY.value), money(F.total));
@@ -2767,6 +2873,12 @@ function mountFlow(cfg){
   flS.addEventListener('keydown', ev=>{ if(ev.key==='Enter'){ ev.preventDefault(); resolve(); } });
   flS.addEventListener('change', resolve);
   document.addEventListener('aalang', ()=>{ fillYears(); drawFlow(); });
+  // a box clicked into focus, or out of it (sankey.js says so): the chart is drawn again, the
+  // boxes on its money's way named, and the box clicked kept where it was in the window
+  document.getElementById('flow').addEventListener('skpin', ev=>{ const d = ev.detail || {};
+    foc = d.id || ''; pickFoc = false; drawFlow();
+    const n = d.at && [...document.querySelectorAll('#flow .sk-n')].find(n=>n.dataset.id===d.at);
+    if(n && d.top != null) scrollBy(0, n.getBoundingClientRect().top - d.top); });
   drawFlow();
   return drawFlow;
 }
@@ -3184,7 +3296,7 @@ def build_funding(page, d):
  <span><i class='none'></i>{T("no split by agency recorded for the latest version")}</span></div>
 <div class='xscroll' id='hmBox'><table class='data' id='hmT'></table></div>
 <p class='empty' id='hmX' style='display:none'></p>
-{how("Each cell is one UN agency's part of one framework's pre-arranged money now, in US$ million: the UN agency lines of the budget of the framework's latest version, all its windows and sectors together. The chart by agency below has the same lines, and also the NGO and Red Cross lines some budgets have. A blank cell: that budget has no line for the agency. The marker before a framework's name is its status, as on the map. A framework with pre-arranged money now whose latest version has no split by agency recorded keeps its row, hatched. Money with no agency split recorded (most Country and Regional Fund envelopes) is not shown, so a row can add up to less than the framework's envelope. The colour steps are fixed: a colour means the same amount whatever the filters. Follows the current-frameworks layer (retired frameworks have no pre-arranged money now), the framework selection, the fund switch and the hazard and region filters; the GHO filter does not apply.", two=True)}
+{how("Each cell is one UN agency's part of one framework's pre-arranged money now, in US$ million: the UN agency lines of the budget of the framework's latest version, all its windows and sectors together. The chart by agency above has the same lines, and also the NGO and Red Cross lines some budgets have. A blank cell: that budget has no line for the agency. The marker before a framework's name is its status, as on the map. A framework with pre-arranged money now whose latest version has no split by agency recorded keeps its row, hatched. Money with no agency split recorded (most Country and Regional Fund envelopes) is not shown, so a row can add up to less than the framework's envelope. The colour steps are fixed: a colour means the same amount whatever the filters. Follows the current-frameworks layer (retired frameworks have no pre-arranged money now), the framework selection, the fund switch and the hazard and region filters; the GHO filter does not apply.", two=True)}
 </div>"""
 
     fund_sel = (f"<label>{T('Fund')} <select id='fFund'>{OPT('', 'CERF and Country and Regional Funds')}"
@@ -3229,9 +3341,8 @@ def build_funding(page, d):
 <p>{TB("The terms used on this page are defined on the <a href='definitions.html'>Definitions</a> page.")}</p>
 </details>
 <h2>{T("Where the money flows")}</h2>
-<p class='meta'>{TB("Funds → agencies and grantees → the organisations that implement, <b>pre-arranged</b> (the envelopes in place on a date) or <b>released</b> (what went out in a year) — two views never added together. Follows the layers and the fund switch. It opens on the money released in the last complete year, from each fund's donors; untick <i>donors</i> to start at the funds.")}</p>
 <p class='fwnote' id='fwFlowNote' style='display:none'>{T("This chart shows every framework of the layers above: it does not follow the framework selection (nor the hazard and region filters).")}</p>
-{_flow_panel(donors_on=True, extra=two_how)}
+{_flow_panel(donors_on=True, extra=two_how, opens="p")}
 <h2>{T("Co-financing")}</h2>
 <p class='meta'>{T("Money from outside CERF and the Country and Regional Funds — agencies' own funds, donors, governments — pre-arranged for the frameworks. Not in the chart above, which follows the OCHA-managed funds.")}</p>
 <div class='grid'>
@@ -3243,13 +3354,13 @@ def build_funding(page, d):
 </div>
 <h2>{T("Where the pre-arranged money goes")}</h2>
 <p class='meta'>{T("The latest version of every current framework, split by agency and sector as the framework documents state it, stacked by fund.")}</p>
-{heat_html}
 <div class='grid'>
  <div class='panel'><h3>{T("Pre-arranged by agency")}</h3><canvas id='c7' height='320'></canvas>
    {how("Envelope shares per implementing agency (the agency lines of the framework budgets; top 18). Money with no agency split recorded (most Country and Regional Fund envelopes) is not in this chart. Follows the current-frameworks layer (retired frameworks have no pre-arranged money now), the fund switch and the hazard and region filters; the GHO filter does not apply.", two=True)}</div>
  <div class='panel'><h3>{T("Pre-arranged by sector")}</h3><canvas id='c8' height='320'></canvas>
    {how("Sector lines of the same budgets; a line with an agency but no sector is not shown here. Money with no sector split recorded (most Country and Regional Fund envelopes) is not in this chart. Follows the same toggles as by agency.", two=True)}</div>
 </div>
+{heat_html}
 <h2>{T("Frameworks and money by year, hazard and region")}</h2>
 <div class='grid'>
  <div class='panel'><h3>{T("Frameworks each year, by status")}</h3><canvas id='c0' height='260'></canvas>
@@ -3726,11 +3837,7 @@ draw();"""
     import figure_check
     figure_check.KEY["financing"] = data     # the cross-page figure check (build_site)
     _dash_page(page, "dash-funding.html", "Financing",
-               TB("<b>The money of anticipatory action</b>: pre-arranged and released across CERF, "
-                  "Country and Regional Funds, with the map's layers and a fund, hazard, region and "
-                  "GHO filter. <b>Frameworks</b> in the filter bar lists every framework: tick any "
-                  "subset (a sub-region, a few countries) to total it. The money-flow chart can start from "
-                  "the donors of each fund."),
+               "",        # no card under the page's box (D266)
                panels, json.dumps(data, default=str), js)
     build_flows_this_year(page, data, flow_rows, flow_years, flow_default)
 

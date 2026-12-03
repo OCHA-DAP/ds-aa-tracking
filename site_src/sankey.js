@@ -111,33 +111,53 @@
     return out + `</svg>`;
   }
   // hover a band: that flow; hover a node: everything upstream and downstream of it;
-  // click a node: keep that focus (click again, or on empty space, to clear)
-  function install(){
-    if (typeof document === 'undefined' || g.__skInstalled) return; g.__skInstalled = true;
-    const st = document.createElement('style');
-    st.textContent = `.sk .sk-l{transition:stroke-opacity .12s;cursor:pointer}.sk .sk-n{cursor:pointer}.sk text{pointer-events:none;transition:opacity .12s}
-      .sk.sk-f .sk-l{stroke-opacity:.07}.sk.sk-f .sk-l.on{stroke-opacity:.65}.sk.sk-f .sk-n:not(.on){opacity:.3}.sk.sk-f .sk-t:not(.on){opacity:.35}
-      .sk-tip{position:fixed;z-index:9999;pointer-events:none;background:#262626;color:#FFFFFF;font:12px Roboto,Arial,sans-serif;padding:5px 8px;border-radius:5px;max-width:320px;box-shadow:0 4px 14px rgba(0,0,0,.25)}`;
-    document.head.appendChild(st);
-    const tip = document.createElement('div'); tip.className = 'sk-tip'; tip.hidden = true; document.body.appendChild(tip);
-    const svgOf = el => el && el.closest && el.closest('svg.sk');
-    function clear(svg){ svg.classList.remove('sk-f'); svg.querySelectorAll('.on').forEach(e => e.classList.remove('on')); }
-    function focusNode(svg, id){
-      clear(svg); const links = [...svg.querySelectorAll('.sk-l')];
-      const on = new Set([id]);
+  // click a node: keep that focus (click again, or on empty space, to clear).
+  // A page that knows the money through a box sets svg.skTrace(id) -> Map('source\u0001target' ->
+  // the share of that band that is the box's money; .tips, words for a band's hover text): the bands of the map are lit in place of
+  // everything up and down stream, each with a band over it at the width of that money; and the
+  // page hears a box clicked into or out of focus ('skpin' on the svg: {id, at, top}), to draw
+  // the chart again for it. sankeyFocus(svg, id) puts a box in focus as a click does.
+  const svgOf = el => el && el.closest && el.closest('svg.sk');
+  function clear(svg){ svg.classList.remove('sk-f'); svg.querySelectorAll('.on').forEach(e => e.classList.remove('on', 'part'));
+    svg.querySelectorAll('.sk-o').forEach(e => e.remove());
+    svg.querySelectorAll('[data-tip0]').forEach(e => { e.dataset.tip = e.dataset.tip0; delete e.dataset.tip0; }); }
+  function focusNode(svg, id){
+    clear(svg); const links = [...svg.querySelectorAll('.sk-l')];
+    const on = new Set([id]);
+    if (typeof svg.skTrace === 'function') {
+      const tr = svg.skTrace(id);
+      links.forEach(l => { const sh = tr.get(l.dataset.s + '\u0001' + l.dataset.t); if (!(sh > 0)) return;
+        l.classList.add('on'); on.add(l.dataset.s); on.add(l.dataset.t);
+        // (the map may carry .tips: for a band, words on the part of it that is the box's money)
+        const more = tr.tips && tr.tips.get(l.dataset.s + '\u0001' + l.dataset.t);
+        if (more) { l.dataset.tip0 = l.dataset.tip; l.dataset.tip = l.dataset.tip + ' · ' + more; }
+        if (sh < 0.995) { l.classList.add('part'); const o = l.cloneNode(false);
+          o.setAttribute('class', 'sk-o'); o.removeAttribute('data-tip'); o.removeAttribute('data-tip0');
+          o.setAttribute('stroke-width', Math.max(1, +l.getAttribute('stroke-width') * sh)); o.setAttribute('stroke-opacity', '.7'); l.after(o); } });
+    } else {
       const walk = dir => { const q = [id], seen = new Set([id]);
         while (q.length) { const x = q.shift();
           links.forEach(l => { const a = dir > 0 ? l.dataset.s : l.dataset.t, b = dir > 0 ? l.dataset.t : l.dataset.s;
             if (a === x) { l.classList.add('on'); on.add(b); if (!seen.has(b)) { seen.add(b); q.push(b); } } }); } };
       walk(1); walk(-1);
-      svg.querySelectorAll('.sk-n,.sk-t').forEach(e => { if (on.has(e.dataset.id)) e.classList.add('on'); });
-      svg.classList.add('sk-f');
     }
-    function focusLink(svg, l){
-      clear(svg); l.classList.add('on');
-      svg.querySelectorAll('.sk-n,.sk-t').forEach(e => { if (e.dataset.id === l.dataset.s || e.dataset.id === l.dataset.t) e.classList.add('on'); });
-      svg.classList.add('sk-f');
-    }
+    svg.querySelectorAll('.sk-n,.sk-t').forEach(e => { if (on.has(e.dataset.id)) e.classList.add('on'); });
+    svg.classList.add('sk-f');
+  }
+  function focusLink(svg, l){
+    clear(svg); l.classList.add('on');
+    svg.querySelectorAll('.sk-n,.sk-t').forEach(e => { if (e.dataset.id === l.dataset.s || e.dataset.id === l.dataset.t) e.classList.add('on'); });
+    svg.classList.add('sk-f');
+  }
+  function install(){
+    if (typeof document === 'undefined' || g.__skInstalled) return; g.__skInstalled = true;
+    const st = document.createElement('style');
+    st.textContent = `.sk .sk-l{transition:stroke-opacity .12s;cursor:pointer}.sk .sk-n{cursor:pointer}.sk text{pointer-events:none;transition:opacity .12s}
+      .sk.sk-f .sk-l{stroke-opacity:.07}.sk.sk-f .sk-l.on{stroke-opacity:.65}.sk.sk-f .sk-l.on.part{stroke-opacity:.2}.sk .sk-o{pointer-events:none}
+      .sk.sk-f .sk-n:not(.on){opacity:.3}.sk.sk-f .sk-t:not(.on){opacity:.35}
+      .sk-tip{position:fixed;z-index:9999;pointer-events:none;background:#262626;color:#FFFFFF;font:12px Roboto,Arial,sans-serif;padding:5px 8px;border-radius:5px;max-width:320px;box-shadow:0 4px 14px rgba(0,0,0,.25)}`;
+    document.head.appendChild(st);
+    const tip = document.createElement('div'); tip.className = 'sk-tip'; tip.hidden = true; document.body.appendChild(tip);
     document.addEventListener('mouseover', ev => {
       const t = ev.target, svg = svgOf(t); if (!svg) return;
       if (t.dataset && t.dataset.tip) { tip.textContent = t.dataset.tip; tip.hidden = false; }
@@ -154,12 +174,18 @@
     });
     document.addEventListener('click', ev => {
       const t = ev.target, svg = svgOf(t); if (!svg) return;
-      if (t.classList.contains('sk-n')) {
+      const was = svg.dataset.pin || '', box = t.classList.contains('sk-n');
+      if (box) {
         if (svg.dataset.pin === t.dataset.id) { delete svg.dataset.pin; clear(svg); }
         else { svg.dataset.pin = t.dataset.id; focusNode(svg, t.dataset.id); }
       } else if (!t.classList.contains('sk-l')) { delete svg.dataset.pin; clear(svg); }
+      else return;
+      const now = svg.dataset.pin || '';
+      if (typeof svg.skTrace === 'function' && now !== was)
+        svg.dispatchEvent(new CustomEvent('skpin', {bubbles:true, detail:{id:now, at:box ? t.dataset.id : '', top:box ? t.getBoundingClientRect().top : null}}));
     });
   }
+  g.sankeyFocus = (svg, id) => { svg.dataset.pin = id; focusNode(svg, id); };
   if (typeof document !== 'undefined') { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install); else install(); }
   g.sankeySVG = sankeySVG; g.hbarsSVG = hbarsSVG; g.SANKEY_PAL = PAL; g.sankeyColor = sankeyColor;
 })(typeof window !== 'undefined' ? window : globalThis);
