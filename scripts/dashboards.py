@@ -2961,7 +2961,7 @@ UN_POOL_HOW = ("With <i>Add the Country and Regional Funds</i> ticked, the tiles
                "to a UN agency counts as direct UN spend; a grant to any other organisation is money passed to "
                "partners. What a grantee passes on to its own partners is not counted here. Each organisation has "
                "one type, as in the money-flow chart: the type the records give it (UN agency, international NGO, "
-               "national NGO or other), and Red Cross / Red Crescent for a society of that name. In the chart of "
+               "national NGO, government or other), and Red Cross / Red Crescent for a society of that name. In the chart of "
                "shares, grants to national NGOs, government bodies and Red Cross / Red Crescent societies count as "
                "local and national actors, except grants to the International Federation and the ICRC, which count "
                "as international, as do grants to international NGOs; grants to organisations of another type "
