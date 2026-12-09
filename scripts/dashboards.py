@@ -2917,7 +2917,7 @@ function mountFlow(cfg){
 FUND_NOTE_0 = "<b>Layers</b>, as on the map: <b>current frameworks</b> (active, being updated, in development) and <b>retired</b> frameworks. <b>Money stays counted</b>: what a framework since retired pre-arranged in the years it was in place, and what it released, counts while either framework layer is ticked, whatever its status today, so the past years are complete on the page's opening view (the released tile says how much comes from retired frameworks). The retired layer adds the retired frameworks to the framework count; on its own it shows their money only. An AA-tagged country or regional fund allocation in a country with no retired framework counts as current. <b>Non-framework allocations</b> add the AA money allocated without a framework: money released, and money a fund has pre-arranged but not yet released. The <b>fund</b> switch applies to every figure but co-financing; framework counts, people covered and versions then keep the frameworks with money recorded on that fund. There is no technical-support layer here: technical support carries no money. The tiles and the charts follow the layers, the fund, the framework selection and the hazard and region filters (the GHO filter: the annual series, every chart of released money and co-financing); the money-flow chart and the sections further down say what they follow."
 # a replaced framework (dashboards.old_versions) is on the retired layer: said under the layers note
 FUND_NOTE_REPLACED = "A framework that a distinct new one replaced, rather than revised, counts as <b>retired</b>, its activations and money with it, even though the new one has the same country and hazard (Somalia drought: the 2019–2021 food security framework, replaced by the 2026 one)."
-FUND_NOTE_1 = '<b>Frameworks</b> (in the filter bar) lists every current and retired framework with its pre-arranged money now: tick the ones to count — a sub-region, a few countries, any subset — and the tiles and the charts count only those, within the other filters. Money that belongs to no framework (a non-framework allocation, a country-level allocation of a country or regional fund) follows its country: it counts while at least one line of that country is ticked, and the countries whose only AA money is of that kind have a line of their own at the end of the list. A subset changes which frameworks are counted, not how: its pre-arranged money is still a stock, in place today or in a given year, never added over years. The selection is kept in the page address, so a subset can be bookmarked or shared. The money-flow chart and the UN agencies and partners section do not follow it.'
+FUND_NOTE_1 = '<b>Frameworks</b> (in the filter bar) lists every current and retired framework with its pre-arranged money now: tick the ones to count — a sub-region, a few countries, any subset — and the tiles and the charts count only those, within the other filters. Money that belongs to no framework (a non-framework allocation, a country-level allocation of a country or regional fund) follows its country: it counts while at least one line of that country is ticked, and the countries whose only AA money is of that kind have a line of their own at the end of the list. A subset changes which frameworks are counted, not how: its pre-arranged money is still a stock, in place today or in a given year, never added over years. The selection is kept in the page address, so a subset can be bookmarked or shared. The money-flow chart does not follow it.'
 FUND_NOTE_PRE_A = '<b>Pre-arranged now</b> comes from the framework records: for every active, being-updated or in-development framework, the envelope of its most recent version that has one. The same figure is the current year in the annual chart and on the map.'
 FUND_NOTE_PRE_B = "CERF money stays pre-arranged until a framework is <b>retired</b>: a framework being updated after an activation keeps its most recent version's CERF envelope. Country and Regional Fund money does not: an envelope or AA-tagged allocation counts as pre-arranged until an activation draws on it, and from then on it is released money, no longer committed. Pre-arranged money is a stock (in place on a date) and released money a flow (per year): the two are never added together."
 FUND_NOTE_3 = '<b>People covered now</b> is the latest figure recorded for each current framework — the people its pre-arranged plan covers, not the people reached once it activated (those come from the final reports, on the Activities page). Retired frameworks cover no one now and are left out, as on the map. A framework still in development usually has no figure until its projects are planned; an early estimate can be recorded until then.'
@@ -2957,14 +2957,16 @@ COF_WHO_HOW = ("Today's pre-arranged co-financing — the current year of the ch
 UN_POOL_HOW = ("With <i>Add the Country and Regional Funds</i> ticked, the tiles and both charts add the money "
                "those funds released, the Country and Regional Fund bars of <i>AA released by year, by fund</i>. "
                "The funds grant their money to the implementing organisations directly, so each release is split "
-               "by the type of organisation its allocation's projects were granted to, as in the money-flow chart. "
-               "The funds' records give four types. A grant to a UN agency counts as direct UN spend (what the "
-               "agency passes on to its own partners is not counted here). A grant to an international NGO, a "
-               "national NGO or an organisation of another type (Red Cross / Red Crescent societies are among "
-               "these) is money passed to partners. In the chart of shares, grants to national NGOs count as local "
-               "and national actors, grants to international NGOs as international, and grants to organisations "
-               "of another type with the partners not yet typed. A release whose grantees are not on record is "
-               "<i>split not known</i>.")
+               "by the organisations its allocation's projects were granted to, as in the money-flow chart. A grant "
+               "to a UN agency counts as direct UN spend; a grant to any other organisation is money passed to "
+               "partners. What a grantee passes on to its own partners is not counted here. Each organisation has "
+               "one type, as in the money-flow chart: the type the records give it (UN agency, international NGO, "
+               "national NGO or other), and Red Cross / Red Crescent for a society of that name. In the chart of "
+               "shares, grants to national NGOs, government bodies and Red Cross / Red Crescent societies count as "
+               "local and national actors, except grants to the International Federation and the ICRC, which count "
+               "as international, as do grants to international NGOs; grants to organisations of another type "
+               "count with the partners not yet typed. A release whose grantees are not on record is <i>split not "
+               "known</i>.")
 
 
 def build_funding(page, d):
@@ -2981,6 +2983,11 @@ def build_funding(page, d):
     cy = _dt.date.today().year
     pre, act = funding_series(d, released="all")   # non-framework rows ride along, toggled client-side
     cur = d["current"]
+    # a release whose country and hazard have no region record (a non-framework allocation for a
+    # hazard with no framework: South Sudan food insecurity 2023, Madagascar locusts 2024) takes its
+    # country's region, as in the money-flow chart, so the region filter counts it in both (D268)
+    c_region = dict(zip(cur.loc[cur["region"].notna(), "country_iso3"], cur.loc[cur["region"].notna(), "region"]))
+    act["region"] = act["region"].where(act["region"].notna(), act["country_iso3"].map(c_region))
     layer = _layer_of(d)
     region_of = dict(zip(zip(cur["country_iso3"], cur["hazard"]), cur["region"]))
     pre["g"] = [layer(c, h, v) for c, h, v in zip(pre["country_iso3"], pre["hazard"], pre["version"])]
@@ -3164,7 +3171,8 @@ def build_funding(page, d):
     pid = {}
 
     def pid_of(name):
-        return pid.setdefault(re.sub(r"[^0-9a-z]+", "", _html.unescape(str(name)).casefold()), len(pid))
+        raw = _html.unescape(str(name)).casefold()
+        return pid.setdefault(re.sub(r"[^0-9a-z]+", "", raw) or raw.strip(), len(pid))
     un_split = {}     # allocation code -> {g: share by group, l: share by localisation, p: partner ids}
     for ac in act.loc[act["fund_code"] == "cerf", "allocation_code"].dropna().unique():
         b = float(proj.get(ac, 0) or 0)
@@ -3206,6 +3214,10 @@ def build_funding(page, d):
     act_rg = {(c, clean_h(h)): (rg if isinstance(rg, str) else None)
               for c, h, rg in zip(act["country_iso3"], act["hazard"], act["region"])}
     act_k = {(c, clean_h(h)): k for c, h, k in zip(act["country_iso3"], act["hazard"], act["k"])}
+    # a grantee 'name' that is a type of organisation (the Sudan fund's records: "International NGO",
+    # "National NGO") names no one: one bar per type, 'names not given', and no partner in the count
+    type_label = {"internationalngo", "nationalngo", "ngo", "unagency", "others", "other",
+                  "redcrossredcrescentorganization", "redcrossredcrescent"}
     rel_ag = []
     for r in flow_rows:
         if r["m"] != "r" or r["lv"] != "f":
@@ -3216,22 +3228,19 @@ def build_funding(page, d):
         row = {"k": act_k.get((c_, h_), f"{c_}|{h_}"), "hz": haz(h_), "region": act_rg.get((c_, h_)),
                "year": r["y"], "g": r["g"], "fc": fc, "ft": _ft(fc), "in_gho": (c_, r["y"]) in gho_set,
                "cat": cat, "name": "not recorded" if cat == "nr" else name, "v": r["v"]}
-        if cat not in ("un", "nr"):
+        if re.sub(r"[^0-9a-z]+", "", name.casefold()) in type_label:
+            row["name"] = None           # the script names the bar by the type
+        elif cat not in ("un", "nr"):
             row["p"] = pid_of(name)
         rel_ag.append(row)
     # released money by sector (D268): each allocation's money in the proportions of its projects'
     # sectors (CERF) or clusters (Country and Regional Funds), named as the pre-arranged chart's
-    # sectors (_merge_labels). CERF, as for its agencies (D237): where a release has no allocation
-    # recorded, or none of its allocation's projects has a sector on record, the sectors of the
-    # country's CERF AA projects that year (key 'cerf|<year>|<ISO3>'). Any other release is 'not
-    # recorded' (drawn so by the script)
+    # sectors (_merge_labels). A release with no allocation recorded, or none of whose projects has a
+    # sector on record, is 'not recorded' (drawn so by the script): the country's other projects
+    # that year are often for another hazard (Mozambique 2026: a drought release would have taken
+    # the sectors of a storm allocation), so no other allocation's sectors stand in
     sec_split = {}
-    sec_cerf = d.get("sector")
-    if sec_cerf is not None and len(sec_cerf):
-        sec_cerf = sec_cerf.assign(cy_key="cerf|" + sec_cerf["year"].astype(int).astype(str) + "|"
-                                   + sec_cerf["country_iso3"].astype(str))
-    for df_, code_col, col in ((sec_cerf, "application_code", "sector_amount"),
-                               (sec_cerf, "cy_key", "sector_amount"),
+    for df_, code_col, col in ((d.get("sector"), "application_code", "sector_amount"),
                                (d.get("cbpf_alloc_cluster"), "allocation_code", "usd")):
         if df_ is None or not len(df_) or code_col not in df_:
             continue
@@ -3427,7 +3436,7 @@ def build_funding(page, d):
  <div class='panel'><h3>{T("AA released by agency, all years")}</h3><canvas id='c13' height='380'></canvas>
    {how("The same money by the agency or organisation it went to, as the money-flow chart shows it. CERF: the funded projects of the allocation each release drew on, each project an agency's; where none of an allocation's projects is on record, the agencies of the country's AA projects that year, else of the region's. Country and Regional Funds: the organisations the projects of the allocation were granted to, else the fund's AA projects that year. A UN agency is one bar whichever fund paid it. <i>not recorded</i>: no project on record. At most 18 bars: the organisations that received the most, then the others added together in one bar, then <i>not recorded</i>, so the bars add up to the same total as the chart by year. Follows every filter of the page.")}</div>
  <div class='panel'><h3>{T("AA released by sector, all years")}</h3><canvas id='c14' height='380'></canvas>
-   {how("The same money by sector: each allocation's money in the proportions of its projects' sectors (CERF) or clusters (Country and Regional Funds), under the sector names of the chart of pre-arranged money by sector. CERF, as for the chart by agency: where a release has no allocation recorded, or none of its allocation's projects has a sector on record, the sectors of the country's CERF AA projects that year. <i>not recorded</i>: a Country or Regional Fund release with no allocation recorded or no cluster on record, or a CERF release in a country with no AA project that year. At most 18 bars, as in the chart by agency. Follows every filter of the page.")}</div>
+   {how("The same money by sector: each allocation's money in the proportions of its projects' sectors (CERF) or clusters (Country and Regional Funds), under the sector names of the chart of pre-arranged money by sector. <i>not recorded</i>: a release with no allocation recorded, or none of whose projects has a sector or cluster on record. At most 18 bars, as in the chart by agency. Follows every filter of the page.")}</div>
 </div>
 <h2>{T("UN agencies and partners")}</h2>
 <p class='meta'>{T("Once CERF releases AA money, the agencies partially spend it directly (in large part on procurement) and partially sub-grant it to implementing partners.")}</p>
@@ -3613,12 +3622,17 @@ function tidy(ch){
     return typeof l==='string' && l.length>n ? l.slice(0, n-1)+'…' : l; };
   ch.stop(); ch.update(); return ch; }
 const regOf = r => !r.region || r.region==='?' ? 'not recorded' : r.region;
+// a grantee recorded by its type only (name null): one bar per type
+const UNNAMED = {ingo:()=>tr8('international NGOs, names not given'), nngo:()=>tr8('national NGOs, names not given'),
+  un:()=>tr8('UN agencies, names not given'), rc:()=>tr8('Red Cross / Red Crescent, names not given'),
+  oth:()=>tr8('other organisations, names not given')};
+const orgOf = r => r.name ?? (UNNAMED[r.cat] || UNNAMED.oth)();
 // released by agency and by sector (D268): the keys with the most money, then the rest in one bar
 // ('other …', with how many it holds) and 'not recorded' last, at most n bars, so the bars add
 // up to the chart by year
 function topRest(rows, keyFn, valFn, n, other){
   const NR = 'not recorded', g = groupSum(rows, keyFn, valFn);
-  const named = Object.keys(g).filter(k=>k!==NR && g[k]>0).sort((a,b)=>g[b]-g[a]);
+  const named = Object.keys(g).filter(k=>k!==NR && g[k]).sort((a,b)=>g[b]-g[a]);
   const room = n - (g[NR]>0 ? 1 : 0);
   const top = new Set(named.length > room ? named.slice(0, room-1) : named);
   const oth = other(named.length - top.size);
@@ -3695,10 +3709,9 @@ function draw(){
   const AF = A.map(r=>({...r, ft:fundType(r.fund_code)}));
   tidy(stackedBy('c11', AF, r=>r.hz, r=>r.amount_usd, {extra:HZ})); tidy(stackedBy('c12', AF, regOf, r=>r.amount_usd, {extra:HZ}));
   const RA = D.relAg.filter(r=>geo(r) && (!gho||r.in_gho) && relOK(r.g,s) && fundOK(r.fc,s));
-  const T13 = topRest(RA, r=>r.name, r=>r.v, 18, n=>tr8('other organisations ({0})', n));
+  const T13 = topRest(RA, orgOf, r=>r.v, 18, n=>tr8('other organisations ({0})', n));
   tidy(stackedBy('c13', RA, T13.keyOf, r=>r.v, {keys:T13.keys, allLabels:true, extra:HZ}));
-  const RS = AF.flatMap(r=>{ const v = r.amount_usd||0, x = D.secSplit[r.allocation_code]
-      || (r.ft==='cerf' ? D.secSplit['cerf|'+r.year+'|'+r.country_iso3] : null);
+  const RS = AF.flatMap(r=>{ const v = r.amount_usd||0, x = D.secSplit[r.allocation_code];
     return x ? Object.entries(x).map(([sec, sh])=>({sector:sec, ft:r.ft, v:v*sh})) : [{sector:'not recorded', ft:r.ft, v}]; });
   const T14 = topRest(RS, r=>r.sector, r=>r.v, 18, n=>tr8('other sectors ({0})', n));
   tidy(stackedBy('c14', RS, T14.keyOf, r=>r.v, {keys:T14.keys, allLabels:true, extra:HZ}));
@@ -3766,6 +3779,7 @@ const UG = ['direct UN spend','INGO','NNGO / local','Red Cross / Red Crescent','
 const POOL_G = {un:'direct UN spend', ingo:'INGO', nngo:'NNGO / local', rc:'Red Cross / Red Crescent',
                 gov:'government', oth:'other', nr:'split not known'};
 const POOL_L = {ingo:'intl', nngo:'local', rc:'local', gov:'local', oth:'untyped'};
+const RC_INTL = /international|internacional|f[ée]d[ée]ration|federaci[óo]n|\\bicrc\\b|\\bifrc\\b|\\bcicr\\b/i;   // the Federation, the ICRC
 function drawUN(s, A, RA){
   const withP = unPool.checked && s.fund!=='cerf';
   const C = s.fund==='pooled' ? [] : A.filter(r=>r.fund_code==='cerf');
@@ -3789,11 +3803,14 @@ function drawUN(s, A, RA){
     if(r.cat==='un') return;
     sub += v;
     const l = lby[r.year] ??= {year:r.year, local:0, intl:0, untyped:0};
-    l[POOL_L[r.cat] || 'untyped'] += v;
+    l[r.cat==='rc' && RC_INTL.test(r.name || '') ? 'intl' : (POOL_L[r.cat] || 'untyped')] += v;
     if(v > 0 && r.p!=null) pids.add(r.p); });
-  c9t.textContent = withP ? tr8('AA allocations by year, CERF and Country and Regional Funds — direct UN spend vs passed to partners')
+  const onlyP = withP && s.fund==='pooled';
+  c9t.textContent = onlyP ? tr8('AA allocations by year, Country and Regional Funds — direct UN spend vs passed to partners')
+    : withP ? tr8('AA allocations by year, CERF and Country and Regional Funds — direct UN spend vs passed to partners')
     : tr8('CERF AA allocations by year — direct UN spend vs sub-granted to partners');
-  c10t.textContent = withP ? tr8('Share of AA money passed to partners that went to local and national actors, by year — CERF and Country and Regional Funds')
+  c10t.textContent = onlyP ? tr8('Share of AA money passed to partners that went to local and national actors, by year — Country and Regional Funds')
+    : withP ? tr8('Share of AA money passed to partners that went to local and national actors, by year — CERF and Country and Regional Funds')
     : tr8('Share of CERF AA sub-grants to local and national actors, by year');
   const UGC = {'direct UN spend':CAT_COLOR.un, 'INGO':CAT_COLOR.ingo, 'NNGO / local':CAT_COLOR.nngo,
     'Red Cross / Red Crescent':CAT_COLOR.rc, 'government':CAT_COLOR.gov, 'other':CAT_COLOR.oth, 'split not known':CAT_COLOR.nr};
@@ -3823,7 +3840,8 @@ function drawUN(s, A, RA){
   ch.config.plugins.push(localLabel);
   ch.options.scales.y.max = 100; ch.options.scales.y.ticks.callback = v=>v+'%';
   ch.options.plugins.tooltip.callbacks.label = c=>{ const r = L[c.dataIndex], k = parts[c.datasetIndex][0];
-    return ' ' + tr8('{0}: {1}% ({2} of {3} sub-granted)', c.dataset.label, Math.round(c.parsed.y), money(r[k]), money(tot(r))); };
+    return ' ' + (withP ? tr8('{0}: {1}% ({2} of {3} passed to partners)', c.dataset.label, Math.round(c.parsed.y), money(r[k]), money(tot(r)))
+      : tr8('{0}: {1}% ({2} of {3} sub-granted)', c.dataset.label, Math.round(c.parsed.y), money(r[k]), money(tot(r)))); };
   ch.update();
 }
 uniqSorted(D.pre,r=>r.hz).forEach(h=>fHaz.add(new Option(tr8(h),h)));
@@ -3856,7 +3874,7 @@ fwNote.addEventListener('click', ev=>{ if(ev.target.tagName==='BUTTON'){ fwSel =
 // option ('' = all), every framework ticked with the list's search cleared, and no #fw= in the
 // address (fwCommit). The money-flow chart's own controls are views of that chart, not filters.
 fReset.addEventListener('click', ()=>{
-  [fCur, fRet, fAdh, fCum].forEach(el=>{ el.checked = el.defaultChecked; });
+  [fCur, fRet, fAdh, fCum, unPool].forEach(el=>{ el.checked = el.defaultChecked; });
   [fFund, fHaz, fReg, fGho].forEach(el=>{ el.value = ([...el.options].find(o=>o.defaultSelected) || el.options[0]).value; });
   if(fwQ.value){ fwQ.value = ''; fwQ.dispatchEvent(new Event('input')); }
   fwPick.open = false; fwSel = null; fwToDom(); fwCommit(); });
