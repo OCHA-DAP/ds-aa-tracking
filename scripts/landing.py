@@ -4559,29 +4559,36 @@ function preAdBlock(f){
     + `<p class='muted small'>${esc(tr8('Set aside by the fund for anticipatory action outside a framework. It counts as pre-arranged money, and as released money only once the fund releases it.'))}</p>`;
 }
 // the pair's non-framework allocations (in the year shown), one item each (D269): the fund and,
-// for a CERF one, the code of the CERF allocation behind it (a link to CERF's page); the amount,
-// the year and the people the allocation plans to reach; then the allocation's title, agencies
-// and sectors. The allocation's own total is shown only where it is not the amount recorded.
+// for a CERF one, the code of the CERF allocation behind it (a link to CERF's page); the amount
+// and the year; then the allocation's title, its people (planned, reached), agencies and sectors.
+// The allocation's own total is shown only where it differs from the amount recorded before any
+// refund by 1% or more and the two read differently.
 function adhocBlock(f){
   const c = L[state.iso], A = f.adhoc_cerf || [];
   const acts = f.activations.filter(a => a.type === 'adhoc_aa' && (YEAR == null || String(a.date).slice(0, 4) === String(YEAR)));
   if(!acts.length) return '';
   const CW = Math.max(280, Math.min(560, (side.clientWidth || 420) - 36)), used = new Set();
-  const cerfOf = (a, x) => { const p = A.find(p => !used.has(p.code) && (p.code === x.code || p.event === String(a.date)));
+  // the allocation of the row's own code first; else, as before, one of the same activation
+  const cerfOf = (a, x) => { const free = p => !used.has(p.code);
+    const p = (x.code && A.find(p => free(p) && p.code === x.code)) || A.find(p => free(p) && p.event === String(a.date));
     if(p) used.add(p.code); return p; };
-  // the amount before any refund, to set against the allocation's
   const gross = x => x.usd == null ? null : x.usd + (x.refund || 0);
+  const differs = (p, x) => !p.part && p.usd != null
+    && (gross(x) == null || (money(p.usd) !== money(gross(x)) && Math.abs(p.usd - gross(x)) >= 0.01 * p.usd));
+  const people = p => [p.planned ? tr8('{0} people planned', num(p.planned)) : null,
+                       p.reached ? tr8('{0} reached', num(p.reached)) : null].filter(Boolean).join(' · ');
   const detail = (p, x) => `${p.title?`<div class='tm'>${esc(p.title)}</div>`:''}
-      ${!p.part && p.usd != null && (gross(x) == null || Math.abs(p.usd - gross(x)) >= 1) ? `<div class='tm'>${esc(gross(x) == null ? tr8('This CERF allocation is {0}.', money(p.usd)) : tr8('This CERF allocation is {0}; the amount recorded here is {1}.', money(p.usd), money(gross(x))))}</div>` : ''}
+      ${people(p) ? `<div class='tm'>${esc(people(p))}</div>` : ''}
+      ${differs(p, x) ? `<div class='tm'>${esc(gross(x) == null ? tr8('This CERF allocation is {0}.', money(p.usd)) : tr8('This CERF allocation is {0}; the amount recorded here is {1}. The people, agencies and sectors shown here are the whole allocation’s.', money(p.usd), money(gross(x))))}</div>` : ''}
       ${p.part?`<div class='tm'>${esc(x.usd != null ? tr8('Only {0} of this {1} CERF allocation was anticipatory action. The people, agencies and sectors shown here are the whole allocation’s.', money(x.usd), money(p.usd)) : tr8('Only part of this {0} CERF allocation was anticipatory action. The people, agencies and sectors shown here are the whole allocation’s.', money(p.usd)))}</div>`:''}
       ${p.agencies.length?`<div class='small' style='margin-top:4px'><b>${esc(tr8('Agencies'))}</b></div>` + hbarsSVG(p.agencies.map(x=>({label:x.agency, v:x.usd})), {width:CW, fmt:money, colorBy:'a', label:tr8('CERF allocation by agency')}):''}
       ${p.sectors.length?`<div class='small' style='margin-top:4px'><b>${esc(tr8('Sectors'))}</b></div>` + hbarsSVG(p.sectors.map(x=>({label:x.sector, v:x.usd})), {width:CW, fmt:money, color:'#737373', label:tr8('CERF allocation by sector')}):''}
-      <div class='tm'>${esc(tr8(p.how==='recorded allocation code' ? 'Allocation code recorded with the non-framework allocation.' : 'Matched to the CERF allocation of the same country, year and emergency type (no code recorded).'))}</div>`;
+      <div class='tm'>${esc(p.how === 'recorded allocation code' ? tr8('Allocation code recorded with the non-framework allocation.') : tr8('No allocation code is recorded with this amount. The allocation shown is the CERF allocation of the same country, year and emergency type.'))}</div>`;
   const rows = acts.flatMap(a => (a.funding && a.funding.length ? a.funding : [{fund: null, usd: null}]).map(x => ({a, x})));
   return `<h4>${esc(tr8('Non-framework allocations ({0})', rows.length))}</h4>` + rows.map(({a, x}) => {
     const p = x.fund === 'cerf' ? cerfOf(a, x) : null;
     return `<div class='trig'><div class='tn'>${esc(x.fund ? fundTitle(x, c) : tr8('fund not recorded'))}${p ? ` · <a href='${esc(p.url)}' target='_blank' rel='noopener'>${esc(p.code)} ↗</a>` : ''}</div>
-      <div class='tt'><b>${x.usd != null ? money(x.usd) : esc(tr8('amount not recorded'))}</b>${x.usd != null ? withNote(x, !!p) : ''} · ${esc(String(a.date).slice(0, 4))}${p && p.planned ? ' · ' + esc(tr8('{0} people planned', num(p.planned))) : ''}${p && p.reached ? ' · ' + esc(tr8('{0} reached', num(p.reached))) : ''}</div>
+      <div class='tt'><b>${x.usd != null ? money(x.usd) : esc(tr8('amount not recorded'))}</b>${x.usd != null ? withNote(x, !!p) : ''} · ${esc(String(a.date).slice(0, 4))}</div>
       ${p ? detail(p, x) : x.fund === 'cerf' ? `<div class='tm'>${esc(tr8('No CERF allocation found for this allocation in the CERF data.'))}</div>` : ''}</div>`; }).join('');
 }
 function groupBy(rows, kf, vf){ const m = {}; rows.forEach(r=>{ const k = kf(r); m[k] = (m[k]||0) + (vf(r)||0); }); return m; }
@@ -4723,9 +4730,10 @@ function actLinks(a){
 // what a funding line carries beside its amount: the allocation it is net of and the money
 // refunded after the activation was stopped ('$2.3M (of $4.5M; $2.3M refunded)'), an amount
 // entered before OneGMS recorded the allocation. With a CERF allocation shown beside it (the Map's
-// non-framework list, D269), a provisional amount is one not yet linked to it, not one OneGMS lacks.
+// non-framework list, D269, which finds one by country, year and emergency type), the note says only
+// that no code is recorded: OneGMS may well hold the allocation already.
 const fundNote = (x, found) => [x.refund ? tr8('of {0}; {1} refunded', money(x.usd + x.refund), money(x.refund)) : null,
-                       x.prov ? (found ? tr8('provisional: entered by hand, not yet linked to OneGMS') : tr8('provisional until OneGMS records it')) : null].filter(Boolean).join('; ');
+                       x.prov ? (found ? tr8('provisional: entered by hand, no allocation code recorded') : tr8('provisional until OneGMS records it')) : null].filter(Boolean).join('; ');
 const withNote = (x, found) => fundNote(x, found) ? ` (${esc(fundNote(x, found))})` : '';
 function actMoney(a){ return (a.funding||[]).filter(x=>x.usd!=null).map(x=>`${esc(a.type === 'adhoc_aa' && state.iso ? fundTitle(x, L[state.iso]) : fundName(String(x.fund)))} ${money(x.usd)}${withNote(x)}`).join(' + ') || (a.released ? money(a.released) : ''); }
 function realMark(a, v){
