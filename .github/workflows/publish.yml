@@ -23,6 +23,14 @@
 # run (gh workflow run publish.yml) rather than re-running one: its site package is kept a day.
 # Only main may deploy (the github-pages environment's branch policy).
 #
+# Signed-in test copy (D270, 2026-12-16): on main, the build job also deploys the development site
+# to the Static Web App chd-ds-web-aa-tracker-test (https://aa-tracker-test.datascience.unocha.org/),
+# with Entra ID sign-in in place of the password (swa_test/, scripts/stage_test_copy.sh). Its pages
+# are the build's plain pages, so they are deployed from this job and never uploaded as an artifact.
+# The app's deploy key is a secret of the environment aa-tracker-test, which only main may use; the
+# job takes that environment on main only, so a pull request's check and a branch's build never see
+# the key. A failed test-copy step never stops the publish.
+#
 # Two builds, one site (D203, 2026-11-09): the development and admin sites (dev/, admin/) are built
 # from main, the open site at the root from the `prod` branch, both from the same snapshot, and put
 # together by scripts/assemble_site.py. A merge to main changes dev/ only; the open site changes
@@ -49,7 +57,7 @@ on:
     types: [kb-updated, data-updated]
   push:
     branches: [main]
-    paths: ["scripts/**", "src/**", "site_src/**", "reference/un_clear_map_world.json", ".github/workflows/publish.yml"]
+    paths: ["scripts/**", "src/**", "site_src/**", "swa_test/**", "reference/un_clear_map_world.json", ".github/workflows/publish.yml"]
   workflow_call:       # a pull request's check (check.yml): build and check, no deploy
 
 # main's runs queue one at a time (a newer waiting run replaces an older waiting one); a branch's
@@ -59,12 +67,15 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: read     # the build job: nothing it runs can deploy or write to the repo
+  contents: read     # the build job: nothing it runs can write to the repo or deploy Pages (it deploys
+                     # only the signed-in test copy, with that app's own key: D270)
 
 jobs:
   publish:
     runs-on: ubuntu-latest
     timeout-minutes: 150
+    # the test copy's deploy key (D270): main's own runs only; an empty name is no environment
+    environment: ${{ (github.ref == 'refs/heads/main' && github.event_name != 'pull_request') && 'aa-tracker-test' || '' }}
     services:
       postgres:
         image: postgres:16
@@ -99,6 +110,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
+      - name: Test the test copy's roles function
+        run: node --test swa_test/api/test/*.test.js
       - name: Restore caches (FieldMaps COD-AB, Natural Earth, framework document texts)
         uses: actions/cache@v4
         with:
@@ -207,6 +220,31 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+      # D270: the development site with Entra ID sign-in, main only. Plain pages: never uploaded.
+      - name: Stage the signed-in test copy
+        id: testcopy
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        continue-on-error: true
+        env:
+          HAS_KEY: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN_AA_TRACKER_TEST != '' }}
+        run: |
+          if [ "$HAS_KEY" != true ]; then
+            echo "::warning::the test copy is not deployed: the environment aa-tracker-test has no secret AZURE_STATIC_WEB_APPS_API_TOKEN_AA_TRACKER_TEST"
+            exit 0
+          fi
+          bash scripts/stage_test_copy.sh _dev-build site_build/dev _test-site
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      - name: Deploy the signed-in test copy
+        if: steps.testcopy.outputs.ready == 'true'
+        continue-on-error: true
+        uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN_AA_TRACKER_TEST }}
+          action: upload
+          app_location: _test-site
+          api_location: swa_test/api
+          output_location: ""
+          skip_app_build: true
 
   # a job of its own: the github-pages environment's branch policy guards the deploy alone
   deploy:

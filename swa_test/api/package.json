@@ -1,0 +1,1 @@
+{ "name": "aa-tracker-test-api", "private": true, "version": "0.0.0", "description": "Roles function of the signed-in test copy (D270). No dependencies: the file tells the Static Web Apps build that this is a Node.js functions folder." }
