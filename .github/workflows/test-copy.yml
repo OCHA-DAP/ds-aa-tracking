@@ -1,0 +1,190 @@
+# The signed-in test copy of the development site (D270, 2026-12-16):
+# https://aa-tracker-test.datascience.unocha.org/ (Static Web App chd-ds-web-aa-tracker-test), with
+# Entra ID sign-in in place of the password, for the Entra groups OCHA-OCHADS-AATRACKER-TEST-ADMINS-ASGM
+# and ...-MEMBERS-ASGM. See swa_test/README.md.
+#
+# Runs when a "Publish site" run on main succeeds (after its Pages deploy), from that run's Pages
+# package: it unlocks the dev pages with SITE_PASSWORD on this runner (staticrypt's decrypt gives each
+# page back byte for byte), stages the copy (scripts/stage_test_copy.sh: open pages at the top, dev/
+# with its media, no admin/), deploys it, then fetches files of each kind without signing in, on the
+# copy's address and on the app's own address. The plain pages are unpublished pages and carry the
+# assistant panel's key: they exist only on this runner, never in an artifact (anyone can download a
+# public repo's artifacts). If the check finds a file served without sign-in (or a deploy reported
+# as done is still not served after 6 minutes), the job puts a locked placeholder on the app at once
+# and fails. A locked app stays locked: later runs refuse to deploy until someone has fixed the cause
+# and set the repository variable TEST_COPY_UNLOCK to the number of the run that locked it.
+#
+# Only a commit on main's history is ever built or deployed: the first step checks it before any
+# checkout or secret, because a tag or another ref can carry a run of "Publish site" whose head_branch
+# reads "main", and a workflow_run job counts as the default branch for the environment's rule.
+#
+# A workflow of its own, not a job of publish.yml: a failure here never stops, slows or colours a
+# publish run (the admin page and promote.yml read that run's result). The deploy key is a secret of
+# the environment aa-tracker-test, which only main may use. To redeploy, run "Publish site" again.
+name: Signed-in test copy
+
+on:
+  workflow_run:
+    workflows: ["Publish site"]
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read      # the publish run's Pages package
+
+concurrency:
+  group: test-copy
+  cancel-in-progress: false
+
+jobs:
+  test-copy:
+    # main's own publish runs only (not a branch's build, not a pull request's check)
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.event != 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    # deploy (15) + wait for it (12) + checks + lock deploy (15) + lock check (12), with room
+    timeout-minutes: 70
+    environment:
+      name: aa-tracker-test
+      url: https://aa-tracker-test.datascience.unocha.org/
+    env:
+      SITE: https://aa-tracker-test.datascience.unocha.org
+      DEFAULT_HOST: https://proud-plant-0387b1c0f.3.azurestaticapps.net
+      # this deploy's mark on the no-access page: the check waits until it is served
+      DEPLOY_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      # before anything else: the published commit must be on main (merged through a pull request)
+      - name: Check that the publish run built a commit of main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::not a commit: '$HEAD_SHA'"; exit 1; }
+          rel=$(gh api "repos/$GITHUB_REPOSITORY/compare/$HEAD_SHA...refs/heads/main" --jq .status) || rel="unknown (GitHub's API did not answer)"
+          case "$rel" in identical|ahead) echo "$HEAD_SHA is on main ✓" ;;
+            *) echo "::error::$HEAD_SHA is not a commit of main ($rel): nothing is deployed"; exit 1 ;;
+          esac
+      - name: Check for the deploy key, and that the app is not locked
+        id: key
+        env:
+          HAS_KEY: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN_AA_TRACKER_TEST != '' }}
+          UNLOCK: ${{ vars.TEST_COPY_UNLOCK }}
+        run: |
+          if [ "$HAS_KEY" != true ]; then
+            echo "::warning::the test copy is not deployed: the environment aa-tracker-test has no secret AZURE_STATIC_WEB_APPS_API_TOKEN_AA_TRACKER_TEST"
+            exit 0
+          fi
+          # a lock left by an earlier run (the placeholder's locked.html names that run)
+          # go on only on a clear answer: a network error or a server error is not "unlocked"
+          for i in 1 2 3 4 5; do
+            code=$(curl -s -o "$RUNNER_TEMP/locked.html" -w '%{http_code}' --max-time 20 "$DEFAULT_HOST/locked.html") || code=000
+            case "$code" in 200|301|302|401|403|404) break ;; esac
+            sleep 15
+          done
+          case "$code" in 200|301|302|401|403|404) ;; *)
+            echo "::error::$DEFAULT_HOST/locked.html gave no clear answer ($code): not deploying, in case the app is locked"; exit 1 ;;
+          esac
+          if [ "$code" = 200 ]; then
+            run=$(grep -o 'run [0-9]*' "$RUNNER_TEMP/locked.html" | head -1 | cut -d' ' -f2)
+            if [ -z "$run" ] || [ "$UNLOCK" != "$run" ]; then
+              echo "::error::the test copy was locked by run ${run:-?} after a failed check. Fix the cause, then set the repository variable TEST_COPY_UNLOCK to ${run:-the number of that run} and publish again."
+              exit 1
+            fi
+            echo "the lock of run $run is lifted (TEST_COPY_UNLOCK)"
+          fi
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        if: steps.key.outputs.ok == 'true'
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}   # the code that built the package
+      - uses: actions/setup-node@v4
+        if: steps.key.outputs.ok == 'true'
+        with:
+          node-version: "20"
+      - name: Get the publish run's Pages package
+        if: steps.key.outputs.ok == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: github-pages
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+          path: _pages-package
+      - name: Unlock the dev pages and stage the test copy
+        id: stage
+        if: steps.key.outputs.ok == 'true'
+        env:
+          STATICRYPT_PASSWORD: ${{ secrets.SITE_PASSWORD }}
+        run: |
+          test -n "$STATICRYPT_PASSWORD" || { echo "::error::SITE_PASSWORD secret is not set"; exit 1; }
+          mkdir _pages-site && tar -xf _pages-package/artifact.tar -C _pages-site
+          # the same salt as the build (.staticrypt.json, from the checkout); a wrong password writes
+          # nothing, and the staging script then stops
+          npx -y staticrypt _pages-site/dev/*.html -d _plain-dev --short --decrypt
+          bash scripts/stage_test_copy.sh _pages-site _plain-dev _test-site
+      - name: Deploy the test copy
+        id: deploy
+        if: steps.stage.outcome == 'success'
+        continue-on-error: true     # the check below runs either way: it says whether this deploy is served
+        timeout-minutes: 15
+        uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN_AA_TRACKER_TEST }}
+          action: upload
+          app_location: _test-site
+          api_location: swa_test/api
+          output_location: ""
+          skip_app_build: true
+      - name: Check that nothing opens without signing in
+        id: check
+        if: steps.stage.outcome == 'success'
+        run: bash scripts/stage_test_copy.sh --check-anonymous _test-site "$SITE" "$DEFAULT_HOST"
+      # a file served without sign-in, or a deploy reported as done that is never served: lock the whole
+      # app at once (every address to www.unocha.org; locked.html names this run for the next runs)
+      - name: Lock the app after a failed check
+        id: lock
+        if: >-
+          always() && (steps.check.outputs.leak == 'true' ||
+          (steps.deploy.outcome == 'success' && steps.check.outputs.served == 'false'))
+        run: |
+          mkdir -p _locked
+          cat > _locked/staticwebapp.config.json <<'EOF'
+          {
+            "routes": [
+              { "route": "/.auth/login/github", "statusCode": 404 },
+              { "route": "/.auth/login/aad", "statusCode": 404 },
+              { "route": "/locked.html", "headers": { "Cache-Control": "no-store" } },
+              { "route": "/*", "redirect": "https://www.unocha.org/", "statusCode": 302, "headers": { "Cache-Control": "no-store" } }
+            ]
+          }
+          EOF
+          printf '<!doctype html><title>Locked</title><p>Locked by run %s of the "Signed-in test copy" workflow after a failed check.</p>\n' "$GITHUB_RUN_ID" > _locked/locked.html
+          printf '%s\n' '<!doctype html><title>OCHA</title><a href="https://www.unocha.org/">www.unocha.org</a>' > _locked/index.html
+          echo "::error::the test copy failed its check: the app now holds a locked placeholder (run $GITHUB_RUN_ID). Fix the cause, then set the repository variable TEST_COPY_UNLOCK to $GITHUB_RUN_ID and publish again."
+      - name: Deploy the locked placeholder
+        if: always() && steps.lock.outcome == 'success'
+        timeout-minutes: 15
+        uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN_AA_TRACKER_TEST }}
+          action: upload
+          app_location: _locked
+          output_location: ""
+          skip_app_build: true
+          skip_api_build: true
+      - name: Check that the lock is served
+        if: always() && steps.lock.outcome == 'success'
+        run: |
+          for site in "$SITE" "$DEFAULT_HOST"; do
+            ok=0
+            for i in $(seq 1 36); do
+              l=$(curl -s --max-time 20 "$site/locked.html" || true)
+              d=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "$site/dev/index.html" || true)
+              if printf '%s' "$l" | grep -q "run $GITHUB_RUN_ID " && [ "$d" = "302 https://www.unocha.org/" ]; then ok=1; break; fi
+              sleep 10
+            done
+            [ "$ok" = 1 ] && echo "locked ✓ $site" || echo "::error::$site does not serve the lock: act by hand (Azure portal: chd-ds-web-aa-tracker-test)"
+          done
+          exit 1

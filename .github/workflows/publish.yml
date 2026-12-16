@@ -23,6 +23,13 @@
 # run (gh workflow run publish.yml) rather than re-running one: its site package is kept a day.
 # Only main may deploy (the github-pages environment's branch policy).
 #
+# Signed-in test copy (D270, 2026-12-16): when a run of this workflow on main succeeds,
+# .github/workflows/test-copy.yml puts the development site on the Static Web App
+# chd-ds-web-aa-tracker-test (https://aa-tracker-test.datascience.unocha.org/), with Entra ID sign-in
+# in place of the password, from this run's Pages package. It is a workflow of its own, so it can
+# neither stop, slow nor colour this run (the admin page and promote.yml read this run's result).
+# The build below only runs its tests (swa_test/api/test).
+#
 # Two builds, one site (D203, 2026-11-09): the development and admin sites (dev/, admin/) are built
 # from main, the open site at the root from the `prod` branch, both from the same snapshot, and put
 # together by scripts/assemble_site.py. A merge to main changes dev/ only; the open site changes
@@ -49,7 +56,7 @@ on:
     types: [kb-updated, data-updated]
   push:
     branches: [main]
-    paths: ["scripts/**", "src/**", "site_src/**", "reference/un_clear_map_world.json", ".github/workflows/publish.yml"]
+    paths: ["scripts/**", "src/**", "site_src/**", "swa_test/**", "reference/un_clear_map_world.json", ".github/workflows/publish.yml"]
   workflow_call:       # a pull request's check (check.yml): build and check, no deploy
 
 # main's runs queue one at a time (a newer waiting run replaces an older waiting one); a branch's
@@ -99,6 +106,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
+      - name: Test the signed-in test copy's roles function and sign-in rules
+        run: node --test swa_test/api/test/*.test.js
       - name: Restore caches (FieldMaps COD-AB, Natural Earth, framework document texts)
         uses: actions/cache@v4
         with:

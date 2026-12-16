@@ -111,6 +111,14 @@ are kept forever (the year-end official state, for the map's time view).
   is uploaded only after that code is promoted. Every pull request runs the same build and checks
   as its check (`.github/workflows/check.yml`), never deployed; `site_src/open_addresses.txt`
   lists open-site addresses people hold links to, and the publish stops if one is missing.
+- **signed-in test copy** (D270, 2026-12-16): when a publish on `main` succeeds, the workflow
+  `test-copy.yml` puts the development site on https://aa-tracker-test.datascience.unocha.org/
+  (Static Web App `chd-ds-web-aa-tracker-test`): plain pages behind Entra ID sign-in in place of the
+  password, for the two Entra groups `OCHA-OCHADS-AATRACKER-TEST-ADMINS-ASGM` and `…-MEMBERS-ASGM`.
+  It unlocks the dev pages of the publish run's Pages package with `SITE_PASSWORD`, on its own
+  runner, and checks after each deploy that nothing opens without signing in. See
+  `swa_test/README.md`. Needs the secret `AZURE_STATIC_WEB_APPS_API_TOKEN_AA_TRACKER_TEST` in the
+  environment `aa-tracker-test` (main only); without it the copy is skipped with a warning.
 - **open site and development site** (D169, 2026-11-01): the site's address
   (https://ocha-dap.github.io/ds-aa-tracking/) is the **open site**, no password: the map,
   the Learning page (D261), the Definitions page, the accessibility statement and the privacy
