@@ -16,7 +16,7 @@
     { "route": "/.auth/login/twitter", "statusCode": 404 },
     { "route": "/denied.html", "headers": { "Cache-Control": "no-store" } },
     { "route": "/", "redirect": "/dev/", "statusCode": 302 },
-    { "route": "/*", "allowedRoles": ["admin", "member"] }
+    { "route": "/*", "allowedRoles": ["admin", "member"], "headers": { "Cache-Control": "no-store" } }
   ],
   "responseOverrides": {
     "401": { "redirect": "/.auth/login/aad?post_login_redirect_uri=.referrer", "statusCode": 302 },

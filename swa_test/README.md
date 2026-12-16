@@ -1,14 +1,17 @@
 # Signed-in test copy of the development site (D270)
 
 https://aa-tracker-test.datascience.unocha.org/ serves the development site with Entra ID
-sign-in in place of the password. `publish.yml` stages it with `scripts/stage_test_copy.sh` and
-deploys it from the build job on every publish on `main`.
+sign-in in place of the password. After every publish on `main`, the job `test-copy` of
+`publish.yml` takes the run's Pages package, unlocks its dev pages with `SITE_PASSWORD`, stages the
+copy with `scripts/stage_test_copy.sh` (no `admin/`), deploys it, and then checks that nothing opens
+without signing in (`stage_test_copy.sh --check-anonymous`). Not on the copy: the admin site and its
+data entry, and the assistant panel (its app lets only the site's own address frame it).
 
 | File | What it does |
 |---|---|
-| `staticwebapp.config.json` | Entra ID sign-in on every address: only the `admin` and `member` roles may open a page; `/` opens `dev/`; GitHub sign-in is switched off; pages are not indexed. |
+| `staticwebapp.config.json` | Entra ID sign-in on every address: only the `admin` and `member` roles may open a page; `/` opens `dev/`; GitHub sign-in is switched off; pages are not indexed or stored by the browser. `api/test/config.test.js` stops the build if a rule above the last one could open files. |
 | `denied.html` | The page shown to a signed-in account with no role, and after sign-out. |
-| `api/GetRoles/` | The roles function (`auth.rolesSource`): reads the group IDs in the sign-in token and gives `admin` or `member`. Copied from the CDA submission app; a setting may hold several group IDs, separated by commas. Tests: `node --test swa_test/api/test/*.test.js`. |
+| `api/GetRoles/` | The roles function (`auth.rolesSource`): reads the group IDs in the sign-in token and gives `admin` or `member`. Copied from the CDA submission app; a setting may hold several group IDs, separated by commas. Tests: `node --test swa_test/api/test/*.test.js` (run in every build). |
 
 ## Azure and Entra ID
 
@@ -19,7 +22,7 @@ deploys it from the build job on every publish on `main`.
 | Entra registration | `OCHA-OCHADS-AATRACKER-TEST` (made by OICT; owners: the team's `adm.` accounts). Assignment required; the token carries only the groups assigned to the app. |
 | Groups | `OCHA-OCHADS-AATRACKER-TEST-ADMINS-ASGM` → `admin`, `OCHA-OCHADS-AATRACKER-TEST-MEMBERS-ASGM` → `member`. Owners add people with their `adm.` accounts. Both roles see the whole copy today. |
 | Deploy key | Secret `AZURE_STATIC_WEB_APPS_API_TOKEN_AA_TRACKER_TEST` of the GitHub environment `aa-tracker-test` (main only). The app's deploy policy is *Deployment token*. |
-| Proxy | `chd-ds-aa-extract`'s `ALLOWED_ORIGINS` includes the copy's address. |
+| Proxy | `chd-ds-aa-extract`'s `ALLOWED_ORIGINS` includes the copy's address; the dev pages make no proxy calls today. |
 
-The plain pages carry the proxy's site token. Keep every address behind a role, and never
-upload the staged folder as an artifact.
+The plain pages are unpublished pages and carry the assistant panel's key. Keep every address
+behind a role, and never upload the plain pages or the staged folder as an artifact.
