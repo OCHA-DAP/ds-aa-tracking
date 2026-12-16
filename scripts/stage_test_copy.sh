@@ -16,7 +16,8 @@
 # deploys it from there. The open pages' links into dev/ at GitHub Pages are pointed at the copy's
 # /dev/. With DEPLOY_ID set, the no-access page carries it as a mark of this deploy.
 #
-# --check-anonymous waits until each address given serves this deploy (its mark), then fetches with
+# --check-anonymous waits (WAIT_TRIES x 10 s, default 6 minutes) until each address given serves this
+# deploy (its mark; served=false to $GITHUB_OUTPUT if it never does), then fetches with
 # no sign-in the folder dev/, a page, a script, a geometry file, a photo, an open page, a missing
 # address and (POST) the roles function. It fails if any of them is served (and then writes
 # leak=true to $GITHUB_OUTPUT), and also if the deploy is never served or an answer is unclear.
@@ -67,14 +68,17 @@ if [ "${1:-}" = --check-anonymous ]; then
     # wait until this deploy is served: its no-access page is open and, given DEPLOY_ID, carries it.
     # If it never is, check what the address serves anyway.
     live=0
-    for i in $(seq 1 18); do
+    for i in $(seq 1 "${WAIT_TRIES:-36}"); do
       code=$(curl -s -o "$tmp" -w '%{http_code}' --max-time 20 "$site/denied.html") || code=000
       if [ "$code" = 200 ] && { [ -z "$ID" ] || grep -q "name=\"deploy-id\" content=\"$ID\"" "$tmp"; }; then
         live=1; break
       fi
       sleep 10
     done
-    [ "$live" = 1 ] || { echo "::error::$site does not serve this deploy${ID:+ ($ID)}: checking what it serves"; bad=1; }
+    if [ "$live" != 1 ]; then
+      echo "::error::$site does not serve this deploy${ID:+ ($ID)} after $(( ${WAIT_TRIES:-36} * 10 / 60 )) minutes: checking what it serves"
+      bad=1; [ -z "${GITHUB_OUTPUT:-}" ] || echo "served=false" >> "$GITHUB_OUTPUT"
+    fi
     for path in "${paths[@]}"; do probe GET "$site$path"; done
     probe POST "$site/api/GetRoles"
   done

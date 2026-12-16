@@ -5,7 +5,12 @@ sign-in in place of the password. When a publish on `main` succeeds, the workflo
 `.github/workflows/test-copy.yml` takes that run's Pages package, unlocks its dev pages with
 `SITE_PASSWORD`, stages the copy with `scripts/stage_test_copy.sh` (no `admin/`), deploys it, and then
 checks that nothing opens without signing in (`stage_test_copy.sh --check-anonymous`). If something
-does, it puts a locked placeholder on the app and fails. To redeploy, run "Publish site" again. Not
+does, it puts a locked placeholder on the app and fails. To redeploy, run "Publish site" again.
+
+**After a lock**: the app redirects every address to www.unocha.org, and its `/locked.html` names the
+run that locked it. Later runs refuse to deploy until the cause is fixed and the repository variable
+`TEST_COPY_UNLOCK` is set to that run's number (Settings → Secrets and variables → Actions →
+Variables); then run "Publish site" again. Only a commit on `main`'s history is ever deployed. Not
 on the copy: the admin site and its data entry, and the assistant panel (its app lets only the
 site's own address frame it).
 
