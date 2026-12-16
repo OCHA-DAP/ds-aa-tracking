@@ -3,8 +3,8 @@
 # chd-ds-web-aa-tracker-test (https://aa-tracker-test.datascience.unocha.org/), and check it.
 #
 #   bash scripts/stage_test_copy.sh <staged site> <plain dev pages> <out>
-#   bash scripts/stage_test_copy.sh _pages-site _plain-dev _test-site        (publish.yml, test-copy)
-#   bash scripts/stage_test_copy.sh --check-anonymous <out> <address>...   (after the deploy)
+#   DEPLOY_ID=<id> bash scripts/stage_test_copy.sh _pages-site _plain-dev _test-site   (test-copy.yml)
+#   DEPLOY_ID=<id> bash scripts/stage_test_copy.sh --check-anonymous <out> <address>...   (after it)
 #
 # The copy is a published site as publish.sh and assemble_site.py staged it (the open pages at
 # the top, dev/ with its scripts, geometry and media), with two differences: every dev page is
@@ -12,11 +12,14 @@
 # every address in place of the password (swa_test/staticwebapp.config.json). The plain pages are
 # unpublished pages and carry the assistant panel's key (page_assistant.py), so this folder must
 # never reach GitHub Pages or an Actions artifact (anyone can download a public repo's artifacts):
-# publish.yml makes it on the runner of its test-copy job, from the Pages package, and deploys it
-# from there.
+# .github/workflows/test-copy.yml makes it on its own runner, from a publish run's Pages package, and
+# deploys it from there. The open pages' links into dev/ at GitHub Pages are pointed at the copy's
+# /dev/. With DEPLOY_ID set, the no-access page carries it as a mark of this deploy.
 #
-# --check-anonymous fetches, with no sign-in, a page, a script, a geometry file, a photo and a
-# missing address of the staged copy at each address given, and fails if any of them is served.
+# --check-anonymous waits until each address given serves this deploy (its mark), then fetches with
+# no sign-in the folder dev/, a page, a script, a geometry file, a photo, an open page, a missing
+# address and (POST) the roles function. It fails if any of them is served (and then writes
+# leak=true to $GITHUB_OUTPUT), and also if the deploy is never served or an answer is unclear.
 set -euo pipefail
 fatal() { echo "FATAL: $*" >&2; exit 1; }
 
@@ -24,33 +27,63 @@ if [ "${1:-}" = --check-anonymous ]; then
   OUT=${2:?usage: stage_test_copy.sh --check-anonymous <out> <address>...}
   shift 2
   [ "$#" -gt 0 ] || fatal "no address to check"
-  # one file of each kind, taken from the staged copy so that each one exists
-  pick() { (cd "$OUT" && find "$@" -type f 2>/dev/null | sort | head -1 | sed 's#^\./#/#'); }
-  paths=(/dev/index.html "$(pick ./dev -maxdepth 1 -name '*.js')" "$(pick ./dev -maxdepth 1 -name '*.json')"
-         "$(pick ./dev/media -name '*.jpg')" /index.html "$(pick . -maxdepth 1 -name '*.json')"
-         /no-such-page.html /api/GetRoles)
-  bad=0
+  [ -d "$OUT/dev" ] || fatal "$OUT is not a staged test copy (no dev/)"
+  ID=${DEPLOY_ID:-}
+  # one file of each kind, taken from the staged copy so that each one exists (sed reads to the
+  # end, so the pipe never breaks early)
+  pick() { (cd "$OUT" && { find "$@" -type f 2>/dev/null || true; } | sort | sed -n '1s#^\./#/#p'); }
+  paths=(/dev/ /dev/index.html /index.html /no-such-page.html)
+  add() {
+    local f; f=$(pick "$@")
+    if [ -n "$f" ]; then paths+=("$f"); else echo "::warning::no file to check for: find $*"; fi
+  }
+  add ./dev -maxdepth 1 -name '*.js'
+  add ./dev -maxdepth 1 -name '*.json'
+  add ./dev/media -name '*.jpg'
+  add . -maxdepth 1 -name '*.json'
+  bad=0; leak=0
+  tmp=$(mktemp)
+  probe() {   # <method> <url>: refused = 401/403/404/405 or a 302 to sign-in; any 2xx is a leak
+    local out code where
+    if [ "$1" = POST ]; then
+      out=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 -X POST \
+        -H 'Content-Type: application/json' --data '{}' "$2") || true
+    else
+      out=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "$2") || true
+    fi
+    code=${out%% *}; where=${out#* }; [ -n "$code" ] || code=000
+    case "$code" in
+      302) case "$where" in
+             *"/.auth/login/aad"*) echo "refused ✓ $1 $2 (302 to sign-in)" ;;
+             *) echo "::error::$1 $2: 302 to '$where', not to sign-in"; bad=1 ;;
+           esac ;;
+      401|403|404|405) echo "refused ✓ $1 $2 ($code)" ;;
+      2??) echo "::error::$1 $2 answered $code without sign-in"; leak=1 ;;
+      *) echo "::error::$1 $2: no clear answer ($code)"; bad=1 ;;
+    esac
+  }
   for site in "$@"; do
     site=${site%/}
-    # wait until the new rules are live: the no-access page is open, everything else is not
+    # wait until this deploy is served: its no-access page is open and, given DEPLOY_ID, carries it.
+    # If it never is, check what the address serves anyway.
+    live=0
     for i in $(seq 1 18); do
-      [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$site/denied.html")" = 200 ] && break
-      [ "$i" = 18 ] && { echo "::error::$site/denied.html is not served: the deploy is not live"; exit 1; }
+      code=$(curl -s -o "$tmp" -w '%{http_code}' --max-time 20 "$site/denied.html") || code=000
+      if [ "$code" = 200 ] && { [ -z "$ID" ] || grep -q "name=\"deploy-id\" content=\"$ID\"" "$tmp"; }; then
+        live=1; break
+      fi
       sleep 10
     done
-    for path in "${paths[@]}"; do
-      [ -n "$path" ] || continue
-      out=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "$site$path")
-      code=${out%% *}; where=${out#* }
-      case "$code" in
-        302) case "$where" in *"/.auth/login/aad"*) echo "refused ✓ $site$path (302 to sign-in)" ;;
-               *) echo "::error::$site$path: 302 to $where, not to sign-in"; bad=1 ;; esac ;;
-        401|403|404|405) echo "refused ✓ $site$path ($code)" ;;
-        *) echo "::error::$site$path answered $code without sign-in"; bad=1 ;;
-      esac
-    done
+    [ "$live" = 1 ] || { echo "::error::$site does not serve this deploy${ID:+ ($ID)}: checking what it serves"; bad=1; }
+    for path in "${paths[@]}"; do probe GET "$site$path"; done
+    probe POST "$site/api/GetRoles"
   done
-  [ "$bad" = 0 ] || fatal "something opens without signing in"
+  rm -f "$tmp"
+  if [ "$leak" = 1 ]; then
+    [ -z "${GITHUB_OUTPUT:-}" ] || echo "leak=true" >> "$GITHUB_OUTPUT"
+    fatal "something opens without signing in"
+  fi
+  [ "$bad" = 0 ] || fatal "the check did not pass (see the errors above)"
   echo "nothing opens without signing in ✓"
   exit 0
 fi
@@ -90,5 +123,20 @@ for f in staticwebapp.config.json denied.html; do
   [ ! -e "$OUT/$f" ] || fatal "the build has a file named $f: it would be overwritten"
   cp "swa_test/$f" "$OUT/$f"
 done
+# the deploy's mark (DEPLOY_ID), which --check-anonymous waits for: the check then never passes on
+# the deploy before
+if [ -n "${DEPLOY_ID:-}" ]; then
+  [[ "$DEPLOY_ID" =~ ^[A-Za-z0-9._-]+$ ]] || fatal "DEPLOY_ID may hold letters, digits, '.', '_' and '-' only"
+  sed -i.bak "s#<!--deploy-id-->#<meta name=\"deploy-id\" content=\"$DEPLOY_ID\">#" "$OUT/denied.html"
+  rm -f "$OUT/denied.html.bak"
+  grep -q "name=\"deploy-id\" content=\"$DEPLOY_ID\"" "$OUT/denied.html" || fatal "the deploy's mark is not in denied.html"
+fi
+# the open pages link into dev/ at GitHub Pages (assemble_site.py); on the copy they open its own dev/
+links=0
+for f in "$OUT"/*.html; do
+  if grep -q "https://ocha-dap.github.io/ds-aa-tracking/dev/" "$f"; then
+    sed -i.bak "s#https://ocha-dap.github.io/ds-aa-tracking/dev/#/dev/#g" "$f"; rm -f "$f.bak"; links=$((links + 1))
+  fi
+done
 
-echo "test copy staged: $n plain dev pages, $(find "$OUT" -maxdepth 1 -type f | wc -l | tr -d ' ') top-level files, $(find "$OUT/dev/media" -type f 2>/dev/null | wc -l | tr -d ' ') media files; $(du -sh "$OUT" | cut -f1) in $OUT/"
+echo "test copy staged: $n plain dev pages, dev links of $links open pages pointed at /dev/, $(find "$OUT" -maxdepth 1 -type f | wc -l | tr -d ' ') top-level files, $(find "$OUT/dev/media" -type f 2>/dev/null | wc -l | tr -d ' ') media files; $(du -sh "$OUT" | cut -f1) in $OUT/"

@@ -23,14 +23,12 @@
 # run (gh workflow run publish.yml) rather than re-running one: its site package is kept a day.
 # Only main may deploy (the github-pages environment's branch policy).
 #
-# Signed-in test copy (D270, 2026-12-16): after each publish on main, the job `test-copy` puts the
-# development site on the Static Web App chd-ds-web-aa-tracker-test
-# (https://aa-tracker-test.datascience.unocha.org/), with Entra ID sign-in in place of the password
-# (swa_test/, scripts/stage_test_copy.sh). It starts from this run's Pages package and unlocks the dev
-# pages with SITE_PASSWORD, so the plain pages exist only on that job's runner: never in an artifact
-# (anyone can download a public repo's artifacts). It runs beside `deploy`, never before it, so it can
-# neither stop nor slow the Pages publish. Its deploy key is a secret of the environment
-# aa-tracker-test, which only main may use.
+# Signed-in test copy (D270, 2026-12-16): when a run of this workflow on main succeeds,
+# .github/workflows/test-copy.yml puts the development site on the Static Web App
+# chd-ds-web-aa-tracker-test (https://aa-tracker-test.datascience.unocha.org/), with Entra ID sign-in
+# in place of the password, from this run's Pages package. It is a workflow of its own, so it can
+# neither stop, slow nor colour this run (the admin page and promote.yml read this run's result).
+# The build below only runs its tests (swa_test/api/test).
 #
 # Two builds, one site (D203, 2026-11-09): the development and admin sites (dev/, admin/) are built
 # from main, the open site at the root from the `prod` branch, both from the same snapshot, and put
@@ -235,66 +233,3 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
-
-  # D270: the development site, signed in, at https://aa-tracker-test.datascience.unocha.org/.
-  # From this run's Pages package: the dev pages are unlocked here, on this runner, and nowhere else.
-  test-copy:
-    needs: publish
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      contents: read
-    environment:
-      name: aa-tracker-test
-      url: https://aa-tracker-test.datascience.unocha.org/
-    env:
-      SITE: https://aa-tracker-test.datascience.unocha.org
-      DEFAULT_HOST: https://proud-plant-0387b1c0f.3.azurestaticapps.net
-    steps:
-      - name: Check for the deploy key
-        id: key
-        env:
-          HAS_KEY: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN_AA_TRACKER_TEST != '' }}
-        run: |
-          if [ "$HAS_KEY" = true ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else
-            echo "::warning::the test copy is not deployed: the environment aa-tracker-test has no secret AZURE_STATIC_WEB_APPS_API_TOKEN_AA_TRACKER_TEST"
-          fi
-      - uses: actions/checkout@v4
-        if: steps.key.outputs.ok == 'true'
-      - uses: actions/setup-node@v4
-        if: steps.key.outputs.ok == 'true'
-        with:
-          node-version: "20"
-      - name: Get this run's Pages package
-        if: steps.key.outputs.ok == 'true'
-        uses: actions/download-artifact@v4
-        with:
-          name: github-pages
-          path: _pages-package
-      - name: Unlock the dev pages and stage the test copy
-        if: steps.key.outputs.ok == 'true'
-        env:
-          STATICRYPT_PASSWORD: ${{ secrets.SITE_PASSWORD }}
-        run: |
-          test -n "$STATICRYPT_PASSWORD" || { echo "::error::SITE_PASSWORD secret is not set"; exit 1; }
-          mkdir _pages-site && tar -xf _pages-package/artifact.tar -C _pages-site
-          # the same salt as the build (.staticrypt.json); a wrong password writes nothing, and the
-          # staging script then stops on the first missing page
-          npx -y staticrypt _pages-site/dev/*.html -d _plain-dev --short --decrypt
-          bash scripts/stage_test_copy.sh _pages-site _plain-dev _test-site
-      - name: Deploy the test copy
-        if: steps.key.outputs.ok == 'true'
-        timeout-minutes: 20
-        uses: Azure/static-web-apps-deploy@v1
-        with:
-          azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN_AA_TRACKER_TEST }}
-          action: upload
-          app_location: _test-site
-          api_location: swa_test/api
-          output_location: ""
-          skip_app_build: true
-      - name: Check that nothing opens without signing in
-        if: steps.key.outputs.ok == 'true'
-        run: bash scripts/stage_test_copy.sh --check-anonymous _test-site "$SITE" "$DEFAULT_HOST"
-

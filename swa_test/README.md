@@ -1,16 +1,18 @@
 # Signed-in test copy of the development site (D270)
 
 https://aa-tracker-test.datascience.unocha.org/ serves the development site with Entra ID
-sign-in in place of the password. After every publish on `main`, the job `test-copy` of
-`publish.yml` takes the run's Pages package, unlocks its dev pages with `SITE_PASSWORD`, stages the
-copy with `scripts/stage_test_copy.sh` (no `admin/`), deploys it, and then checks that nothing opens
-without signing in (`stage_test_copy.sh --check-anonymous`). Not on the copy: the admin site and its
-data entry, and the assistant panel (its app lets only the site's own address frame it).
+sign-in in place of the password. When a publish on `main` succeeds, the workflow
+`.github/workflows/test-copy.yml` takes that run's Pages package, unlocks its dev pages with
+`SITE_PASSWORD`, stages the copy with `scripts/stage_test_copy.sh` (no `admin/`), deploys it, and then
+checks that nothing opens without signing in (`stage_test_copy.sh --check-anonymous`). If something
+does, it puts a locked placeholder on the app and fails. To redeploy, run "Publish site" again. Not
+on the copy: the admin site and its data entry, and the assistant panel (its app lets only the
+site's own address frame it).
 
 | File | What it does |
 |---|---|
 | `staticwebapp.config.json` | Entra ID sign-in on every address: only the `admin` and `member` roles may open a page; `/` opens `dev/`; GitHub sign-in is switched off; pages are not indexed or stored by the browser. `api/test/config.test.js` stops the build if a rule above the last one could open files. |
-| `denied.html` | The page shown to a signed-in account with no role, and after sign-out. |
+| `denied.html` | The page shown to a signed-in account with no role, and after sign-out. Staging writes the deploy's mark into it (`<!--deploy-id-->`), which the check waits for. |
 | `api/GetRoles/` | The roles function (`auth.rolesSource`): reads the group IDs in the sign-in token and gives `admin` or `member`. Copied from the CDA submission app; a setting may hold several group IDs, separated by commas. Tests: `node --test swa_test/api/test/*.test.js` (run in every build). |
 
 ## Azure and Entra ID
