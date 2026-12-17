@@ -335,6 +335,22 @@ def _tl_detail(d, f):
         for r in ss.sort_values("sim_year").itertuples():
             lane(g, _nofire(_str(r.window_name)) or "window not recorded")["sims"].append(
                 dict(t=sim_when(r), lab=_nofire(_str(r.event_label)), note=_nofire(_str(r.source_note))))
+        if g["cover"]:
+            # the years not assessed, the grid's rule (_assessed) lane by lane: the version's gap
+            # years on every lane, and a window's years with an event it could not test and no
+            # simulated activation of its own (Vanuatu storm's Action and Readiness windows)
+            y0, y1 = g["cover"]
+            hit = {int(y) for y in ss["sim_year"]} if len(ss) else set()
+            g["gap"] = sorted(y for y in backtest_gaps(wv) if y0 <= y <= y1 and y not in hit)
+            ev = d.get("bt_events")
+            if ev is not None and len(ev):
+                ev = ev[(ev["country_iso3"] == c) & (ev["hazard"] == h) & ev["met"].isna()]
+                ev = ev[[_vm(str(x), sv) for x in ev["version"]]] if len(ev) else ev
+                for wn, ge in ev.groupby("window_name"):
+                    hw = {int(y) for y in ss.loc[ss["window_name"] == wn, "sim_year"]} if len(ss) else set()
+                    ys = sorted(y for y in {int(y) for y in ge["event_year"]} - hw - set(g["gap"]) if y0 <= y <= y1)
+                    if ys and _nofire(_str(wn)) in g["lanes"]:
+                        g["lanes"][_nofire(_str(wn))]["nx"] = ys
     for ev in f["events"] + f.get("events_old", []):
         key = _tl_match(list(groups), ev["version"])
         if key is None:
@@ -661,11 +677,17 @@ function tlFRows(k){   // the framework view: per version a band row, then one l
     const use = g.bt && g.vf_y ? {y: g.vf_y, t1: g.end ? tlParse(g.end)[0] : NA1} : null;
     const utip = use ? tr8('{0}: in use from {1} — real activations only', vl, g.vf_y) : '';
     const na = tlNa(g.cover, why, vl, 3, 20, use);
+    // the years not assessed (the grid's rule), hatched over the analysed span: the version's gap
+    // years on every lane, a window's years with an event it could not test on its own lane
+    const nxSp = (yr, tip) => ({t0: Date.UTC(yr, 0, 1), t1: Date.UTC(yr + 1, 0, 1), y: 3, hh: 20, cls: 'tlna', tip});
+    const gapSp = (g.gap || []).map(yr => nxSp(yr, tr8('{0}, {1} · not assessed: the backtest has no data for this year', vl, yr)));
     if(!g.lanes.length)
       out.push({h: 22, lab: `<span class='tlw muted'>${tlEsc(tr8(g.bt ? 'no window recorded' : 'no backtest and no real activation recorded'))}</span>`,
                 spans: tlNa(g.cover, why, vl, 3, 16, use).concat(tlUse(use, 3, 16, utip)), lines: st != null ? [st] : []});
     g.lanes.forEach(l => out.push({h: 26, lab: `<span class='tlw' title='${tlEsc(tlWin(l.w))}'>${tlEsc(tlWin(l.w))}</span>`,
-      spans: (cov ? [cov] : []).concat(na, tlUse(use, 3, 20, utip)), lines: st != null ? [st] : [],
+      spans: (cov ? [cov] : []).concat(gapSp, (l.nx || []).map(yr => nxSp(yr,
+        tr8('{0}, {1}, {2} · not assessed: an event this year could not be tested', vl, tlWin(l.w), yr))),
+        na, tlUse(use, 3, 20, utip)), lines: st != null ? [st] : [],
       marks: l.sims.map(s => tlSimMark(s, g, l, r)).concat(l.reals.map(e => tlEvMark(e, r, true)))}));
   });
   if(!out.length) out.push({h: 26, lab: `<span class='tlw muted'>${tlEsc(tr8('no version, backtest or real activation recorded'))}</span>`});
@@ -1194,7 +1216,7 @@ def build_history(page, d):
 <p class='meta' id='tl-f-head'></p>
 <div class='tl' id='tl-f'><div class='tll'></div><div class='tlsc'><svg role='group'
  {ATTR("aria-label", "One framework: its versions, simulated and real activations by date")}></svg></div></div>
-<p class='legend'>{TBF("<span class='tlk sq' style='background:#C5DFEF;box-shadow:inset 0 0 0 1px #64BDEA'></span> version endorsed · <span class='tlk sq' style='background:#FAF0BB;box-shadow:inset 0 0 0 1px #FFC800'></span> version in development · <span class='tlk sq' style='background:#F2F2F2;box-shadow:inset 0 0 0 1px #BFBFBF'></span> version of an earlier framework, replaced by a new one · <span class='tlk sq' style='background:#E3EDF6'></span> years its backtest analysed, written in the version's row (no mark: would not have activated) · <span class='tlk sq na'></span> not in the analysed period, or no backtest recorded: no simulation there · <span class='tlk sq use'></span> the version in use, from the year it took effect to its end: real activations only · <span class='tlk sq' style='background:{sim}'></span> would have activated: a block for the year, a square on the day or hour · <span class='tlk' style='background:{red}'></span> real activation, sized by the money released.", sim=SIM_COL, red=ACT_RED)}</p>"""
+<p class='legend'>{TBF("<span class='tlk sq' style='background:#C5DFEF;box-shadow:inset 0 0 0 1px #64BDEA'></span> version endorsed · <span class='tlk sq' style='background:#FAF0BB;box-shadow:inset 0 0 0 1px #FFC800'></span> version in development · <span class='tlk sq' style='background:#F2F2F2;box-shadow:inset 0 0 0 1px #BFBFBF'></span> version of an earlier framework, replaced by a new one · <span class='tlk sq' style='background:#E3EDF6'></span> years its backtest analysed, written in the version's row (no mark: would not have activated) · <span class='tlk sq na'></span> not in the analysed period, year not assessed, or no backtest recorded: no simulation result there · <span class='tlk sq use'></span> the version in use, from the year it took effect to its end: real activations only · <span class='tlk sq' style='background:{sim}'></span> would have activated: a block for the year, a square on the day or hour · <span class='tlk' style='background:{red}'></span> real activation, sized by the money released.", sim=SIM_COL, red=ACT_RED)}</p>"""
     grid_note = TB(
         "The version simulated is the current one; where the current version has no recorded backtest, the "
         "latest version that has one, as the row says. A solid red marker is an activation under the version "
@@ -1334,9 +1356,9 @@ table.cgrid tfoot th span {{ writing-mode:vertical-rl; transform:rotate(180deg);
   <rect width='4.5' height='4.5' fill='#F2F2F2'/><rect width='1.5' height='4.5' fill='#C5DFEF'/></pattern></defs></svg>
 {tl_html}
 <h2>{T("Every current framework, year by year")}</h2>
-<p class='meta'>{TBF("One row per framework: its current trigger run over the past years (the backtest), and its real activations. Each row gives the years its backtest analysed; years outside them are hatched, as no simulation exists for them. Years before {y} are summarised in the first column (years the trigger would have activated / years simulated). Hover a cell for the windows and the money; the framework's page has its window-by-window grid.", y=SPLIT_YEAR)}</p>
+<p class='meta'>{TBF("One row per framework: its current trigger run over the past years (the backtest), and its real activations. Each row gives the years its backtest analysed; years outside them, and the years the backtest could not assess, are hatched, as there is no simulation result for them. Years before {y} are summarised in the first column (years the trigger would have activated / years simulated). Hover a cell for the windows and the money; the framework's page has its window-by-window grid.", y=SPLIT_YEAR)}</p>
 {grid}
-<p class='legend'>{TB("<span class='dot sim'></span> would have activated (simulation, any window) · <span class='dot real'></span> activated, money released · <span class='dot old'></span> activated under a different version (hover for which) · <sup style='color:#A71F36'>2</sup> several activations that year · <span class='sw'></span> analysed year, would not have activated · <span class='sw na'></span> not in the analysed period, not assessed, or no backtest recorded · <span class='sw use'></span> the version in use: real activations only")}</p>
+<p class='legend'>{TB("<span class='dot sim'></span> would have activated (simulation, any window) · <span class='dot real'></span> activated, money released · <span class='dot old'></span> activated under a different version (hover for which) · <sup style='color:#A71F36'>2</sup> several activations that year · <span class='sw'></span> analysed year, would not have activated · <span class='sw na'></span> not in the analysed period, year not assessed, or no backtest recorded · <span class='sw use'></span> the version in use: real activations only")}</p>
 <p class='meta'>{grid_note}{after_note}{repl_note} {no_bt_note}</p>
 {cor_html}"""
     js = TL_JS + COR_JS + """
