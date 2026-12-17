@@ -2783,14 +2783,14 @@ function mountFlow(cfg){
     const n = hits.length > 11 ? 10 : hits.length;        // never 'and 1 more'
     showLine(tr8('{0} names contain “{1}”. Choose one:', hits.length, ask), hits.slice(0, n),
              hits.length > n ? tr8('and {0} more: type more of the name.', hits.length - n) : ''); }
-  function resolve(){
+  function resolve(byUser = true){          // false: the page's own call (redrawOnBack), which never scrolls
     const v = flS.value.trim();
     if(!v){ if(pick || ask) setPick('', '', false); return; }
     if(pick && v===pickLabel) return;       // the pick's own name, also where it has no money in this view
-    if(choices.has(v)){ if(choices.get(v)!==pick) setPick(choices.get(v), v, true); return; }
+    if(choices.has(v)){ if(choices.get(v)!==pick) setPick(choices.get(v), v, byUser); return; }
     if(!pick && v===ask) return;            // answered already: its buttons stay where they are
     const hits = matches(v);
-    if(hits.length===1){ setPick(choices.get(hits[0]), hits[0], true); return; }
+    if(hits.length===1){ setPick(choices.get(hits[0]), hits[0], byUser); return; }
     pick = ''; pickFn = null; pickLabel = ''; ask = v; drawFlow(); }
   function drawFlow(){
     const mode = modeOf();
@@ -2898,7 +2898,7 @@ function mountFlow(cfg){
   // leaving the box, so a redraw never rewrites what is being typed
   flS.addEventListener('input', ()=>{ const v = flS.value.trim(); if(!v || choices.has(v)) resolve(); });
   flS.addEventListener('keydown', ev=>{ if(ev.key==='Enter'){ ev.preventDefault(); resolve(); } });
-  flS.addEventListener('change', resolve);
+  flS.addEventListener('change', ev=>resolve(ev.isTrusted));
   document.addEventListener('aalang', ()=>{ fillYears(); drawFlow(); });
   // a box clicked into focus, or out of it (sankey.js says so): the chart is drawn again, the
   // boxes on its money's way named, and the box clicked kept where it was in the window
@@ -2908,6 +2908,18 @@ function mountFlow(cfg){
     if(n && d.top != null) scrollBy(0, n.getBoundingClientRect().top - d.top); });
   drawFlow();
   return drawFlow;
+}
+// Back: the browser puts the controls back as the reader left them, but only after the page's first
+// draw, so the figures showed the opening view under the reader's ticks (D272). Called at the end of
+// a page's script: draws again once the controls are back, and answers what its search boxes hold
+// (boxes: those besides the chart's own). 'All years' is not kept: the opening list has no such line
+function redrawOnBack(draw, ...boxes){
+  const state = () => [...document.querySelectorAll('select, input')].map(el=>/checkbox|radio/.test(el.type) ? el.checked : el.value).join('|');
+  const drawn = state(), fire = (el, type) => el.dispatchEvent(new Event(type));
+  window.addEventListener('pageshow', ()=>{ if(state()===drawn) return;
+    fire(document.querySelector("input[name='flM']:checked"), 'change');   // the chart's list of years
+    draw();
+    fire(document.getElementById('flS'), 'change'); boxes.forEach(el=>fire(el, 'input')); }, {once:true});
 }
 """
 
@@ -3439,8 +3451,8 @@ def build_funding(page, d):
 </div>
 <div class='grid'>
  <div class='panel'><h3 id='c9t'>{T("AA allocations by year, CERF and Country and Regional Funds — direct UN spend vs passed to partners")}</h3><canvas id='c9' height='280'></canvas>
-   {how("The CERF money in each bar is the money CERF released that year: the same figure as the CERF bar of <i>AA released by year, by fund</i> and the map's CERF figure for the same layers and year. It follows the same filters. Each CERF allocation's money is split by the share its agencies passed on to partners: the sub-grants CERF's records report for the allocation, divided by the allocation's project budgets (at most all of it). Project budgets can be larger than the money released, so the share carries over, not the budget. A sub-grant counts in the year the allocation's money is counted, whatever year its record carries. The rest is direct UN spend, which includes sub-grants not reported yet, so recent years show more direct spend. <i>Split not known</i>: money whose CERF allocation is not recorded, or has no project budgets; it is left out of the share sub-granted. Partner groups from the sub-grant partner type; 'other' includes partners not yet typed. 2023 looks low because the only framework activations that year were DRC cholera ($1.5M): the CERF early-action allocations reported to the Anticipation Hub for 2023 are not counted as anticipatory action here, following the definition the Grand Bargain adopted at the end of 2024.")}
-   {how(UN_POOL_HOW, title="With the Country and Regional Funds")}</div>
+   {how("The CERF money in each bar is the money CERF released that year: the same figure as the CERF bar of <i>AA released by year, by fund</i> and the map's CERF figure for the same layers and year. It follows the same filters. Each CERF allocation's money is split by the share its agencies passed on to partners: the sub-grants CERF's records report for the allocation, divided by the allocation's project budgets (at most all of it). Project budgets can be larger than the money released, so only the share carries over. A sub-grant counts in the year the allocation's money is counted, whatever year its record carries. The rest is direct UN spend, which includes sub-grants not reported yet, so recent years show more direct spend. <i>Split not known</i>: money whose CERF allocation is not recorded, or has no project budgets; it is left out of the share sub-granted. Partner groups from the sub-grant partner type; 'other' includes partners not yet typed. 2023 looks low because the only framework activations that year were DRC cholera ($1.5M): the CERF early-action allocations reported to the Anticipation Hub for 2023 are not counted as anticipatory action here, following the definition the Grand Bargain adopted at the end of 2024.")}
+   <div id='unPoolHow'>{how(UN_POOL_HOW, title="With the Country and Regional Funds")}</div></div>
  <div class='panel'><h3 id='c10t'>{T("Share of AA money passed to partners that went to local and national actors, by year — CERF and Country and Regional Funds")}</h3><canvas id='c10' height='280'></canvas>
    {how("Each bar is the part of one year's AA money released that went to partners, the partner part of the chart on the left (100%): to local and national actors (national / local NGOs, government, national Red Cross / Red Crescent societies), to international NGOs, and to partners not yet typed in the reports. The label is the local and national share; the recent years fill in as partners are typed. Follows the same filters as the chart on the left.")}</div>
 </div>
@@ -3752,14 +3764,14 @@ function draw(){
   fwPaint(s, N);
   // UN agencies and partners: the CERF part of c2 (A), split by the sub-grant reports, and with the
   // section's tick box (on when the page opens, D272) the Country and Regional Fund part, split by
-  // their grantees (RA). With the fund switch on CERF the box has nothing to add and is not shown
-  unPool.closest('label').style.display = s.fund==='cerf' ? 'none' : '';
+  // their grantees (RA). With the fund switch on CERF the box has nothing to add: it and its note are not shown
+  unPool.closest('label').style.display = unPoolHow.style.display = s.fund==='cerf' ? 'none' : '';
   const un = s.fund!=='pooled' || unPool.checked;
   unBox.style.display = un ? '' : 'none'; unNone.style.display = un ? 'none' : '';
   if(un) drawUN(s, A, RA);
   if(window._flowDraw) _flowDraw();
 }
-// UN vs partners (hidden when only the Country and Regional Funds are selected): the CERF rows of
+// UN vs partners (hidden with the fund switch on the Country and Regional Funds and the section's box unticked): the CERF rows of
 // c2 (A: every filter applied, by the activation's year), each allocation's money split by the
 // share its agencies sub-granted of its project budgets (D.unSplit: g by partner group, l by
 // localisation, p the partners); no split recorded: 'split not known'. So c9 = c2's CERF bars.
@@ -3859,8 +3871,8 @@ fwQ.addEventListener('input', ()=>{ const q = fwQ.value.toLowerCase().split(' ')
   fwAll.textContent = q.length ? tr8('tick shown') : tr8('tick all'); fwNone.textContent = q.length ? tr8('untick shown') : tr8('untick all'); });
 fwNote.addEventListener('click', ev=>{ if(ev.target.tagName==='BUTTON'){ fwSel = null; fwToDom(); fwCommit(); } });
 // 'Reset all filters' (2026-10-09 meeting): every control of the bar back to how the page opens —
-// the layers and cumulative as the page writes them (defaultChecked: current frameworks on;
-// non-framework, retired and cumulative off), the fund, hazard, region and GHO selects on their first
+// the layers and cumulative as the page writes them (defaultChecked: current frameworks and the
+// partners section's box on; non-framework, retired and cumulative off), the fund, hazard, region and GHO selects on their first
 // option ('' = all), every framework ticked with the list's search cleared, and no #fw= in the
 // address (fwCommit). The money-flow chart's own controls are views of that chart, not filters.
 fReset.addEventListener('click', ()=>{
@@ -3882,14 +3894,7 @@ document.addEventListener('click', ev=>{ if(fwPick.open && !fwPick.contains(ev.t
 document.addEventListener('keydown', ev=>{ if(ev.key==='Escape') fwPick.open = false; });
 window.addEventListener('hashchange', ()=>{ fwSel = fwFromHash(); fwToDom(); draw(); });
 draw();
-// Back: the browser puts the controls back as the reader left them, but only after this first draw,
-// so the figures showed the page's opening view under the reader's ticks (D272). Draw again then
-const ctlState = () => [...document.querySelectorAll('select, input[type=checkbox], input[type=radio]')]
-  .map(el=>el.type==='select-one' ? el.value : el.checked).join('|');
-const drawnWith = ctlState();
-window.addEventListener('pageshow', ()=>{ if(ctlState()===drawnWith) return;
-  document.querySelector("input[name='flM']:checked").dispatchEvent(new Event('change'));   // the money-flow chart's years
-  draw(); }, {once:true});"""
+redrawOnBack(draw, fwQ);"""
     import figure_check
     figure_check.KEY["financing"] = data     # the cross-page figure check (build_site)
     _dash_page(page, "dash-funding.html", "Financing",
@@ -3938,7 +3943,8 @@ const sel = () => ({cur:fCur.checked, ret:fRet.checked, adh:fAdh.checked, fund:f
 const relOK = (g, s) => g==='a' ? s.adh : g==='r' ? (s.ret || s.cur) : s.cur;
 const redraw = mountFlow({label:'AA money through funds and agencies to partners', yLab, cy:CY,
   keep: r=>{ const s = sel(); return relOK(r.g, s) && (!s.fund || (s.fund==='cerf') === (r.fu==='c')); }});
-[fCur, fRet, fAdh, fFund].forEach(el=>el.addEventListener('change', ()=>redraw()));"""
+[fCur, fRet, fAdh, fFund].forEach(el=>el.addEventListener('change', ()=>redraw()));
+redrawOnBack(redraw);"""
     _dash_page(page, FLOWS_THIS_YEAR, f"Money flows, {cy}", "", panels, json.dumps(sub, default=str), js)
 
 
