@@ -188,8 +188,9 @@ td.na { background:#F2F2F2; }
 .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr)); gap:16px; }   /* min(): never wider than a phone */
 /* three small charts in a row (Financing: by year, by hazard, by region; D268) */
 .grid.grid3 { grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); }
-.untg { display:inline-flex; gap:8px; align-items:center; font-size:14px; margin:0 0 10px; cursor:pointer; }
-.untg input { flex:none; width:16px; height:16px; margin:0; accent-color:#0074B7; cursor:pointer; }   /* flush with the text above it */
+.untg { display:flex; flex-wrap:wrap; gap:6px 16px; align-items:center; font-size:14px; margin:0 0 10px; }
+.untg label { display:inline-flex; gap:7px; align-items:center; cursor:pointer; }
+.untg input { flex:none; width:16px; height:16px; margin:0; accent-color:#0074B7; cursor:pointer; }
 /* a phone: the money flow keeps a readable size and scrolls sideways in its box; the activations table too */
 @media (max-width:760px){ #flow { overflow-x:auto; } #flow svg.sk { min-width:1000px; } }
 table.data.acts { min-width:560px; } table.data.acts td:first-child { white-space:nowrap; }
@@ -2966,8 +2967,8 @@ COF_WHO_HOW = ("Today's pre-arranged co-financing — the current year of the ch
                "same filters as the chart by year.")
 # the UN agencies and partners section with the Country and Regional Funds added (D268; a colleague's
 # review, 2026-12-09: "any chance we could include CBPF/Regional data in this (to toggle on/off)")
-UN_POOL_HOW = ("With <i>Add the Country and Regional Funds</i> ticked, as when the page opens, the tiles and both charts add the money "
-               "those funds released, the Country and Regional Fund bars of <i>AA released by year, by fund</i>. "
+UN_POOL_HOW = ("The money of the Country and Regional Funds in the tiles and both charts is the money those funds "
+               "released: the Country and Regional Fund bars of <i>AA released by year, by fund</i>. "
                "The funds grant their money to the implementing organisations directly, so each release is split "
                "by the organisations its allocation's projects were granted to, as in the money-flow chart. A grant "
                "to a UN agency counts as direct UN spend; a grant to any other organisation is money passed to "
@@ -3440,9 +3441,11 @@ def build_funding(page, d):
    {how(COF_WHO_HOW)}</div>
 </div>
 <h2>{T("UN agencies and partners")}</h2>
-<p class='meta'>{T("Once CERF releases AA money, the agencies partially spend it directly (in large part on procurement) and partially sub-grant it to implementing partners. The Country and Regional Funds grant their AA money to the implementing organisations directly.")}</p>
-<label class='untg' {ATTR("title", "adds the money the Country and Regional Funds released: the funds grant it to the implementing organisations directly (UN agencies, NGOs and others)")}><input type='checkbox' id='unPool' checked> {T("Add the Country and Regional Funds")}</label>
-<p class='empty' id='unNone' style='display:none'>{T("The sub-grant reports are CERF's: select CERF or both funds, or tick Add the Country and Regional Funds, to see who the money went to.")}</p>
+<p class='meta'>{T("Part of the AA money released is spent by UN agencies directly, in large part on procurement, and part is passed to implementing partners. CERF's agencies sub-grant it; the Country and Regional Funds grant it to the implementing organisations directly.")}</p>
+<div class='untg' id='unBar' role='group' {ATTR("aria-label", "Funds counted in this section")}><span>{T("Funds counted in this section:")}</span>
+ <label><input type='checkbox' id='unC' checked> CERF</label>
+ <label><input type='checkbox' id='unP' checked> {T("Country and Regional Funds")}</label></div>
+<p class='empty' id='unNone' style='display:none'>{T("Tick at least one fund to see who the money went to.")}</p>
 <div id='unBox'>
 <div class='tiles'>
  <div class='tile'><div class='v' id='uS'>–</div><div class='l' id='uSl'></div></div>
@@ -3450,10 +3453,10 @@ def build_funding(page, d):
  <div class='tile'><div class='v' id='uT'>–</div><div class='l' id='uTl'></div></div>
 </div>
 <div class='grid'>
- <div class='panel'><h3 id='c9t'>{T("AA allocations by year, CERF and Country and Regional Funds — direct UN spend vs passed to partners")}</h3><canvas id='c9' height='280'></canvas>
+ <div class='panel'><h3 id='c9t'></h3><canvas id='c9' height='280'></canvas>
    {how("The CERF money in each bar is the money CERF released that year: the same figure as the CERF bar of <i>AA released by year, by fund</i> and the map's CERF figure for the same layers and year. It follows the same filters. Each CERF allocation's money is split by the share its agencies passed on to partners: the sub-grants CERF's records report for the allocation, divided by the allocation's project budgets (at most all of it). Project budgets can be larger than the money released, so only the share carries over. A sub-grant counts in the year the allocation's money is counted, whatever year its record carries. The rest is direct UN spend, which includes sub-grants not reported yet, so recent years show more direct spend. <i>Split not known</i>: money whose CERF allocation is not recorded, or has no project budgets; it is left out of the share sub-granted. Partner groups from the sub-grant partner type; 'other' includes partners not yet typed. 2023 looks low because the only framework activations that year were DRC cholera ($1.5M): the CERF early-action allocations reported to the Anticipation Hub for 2023 are not counted as anticipatory action here, following the definition the Grand Bargain adopted at the end of 2024.")}
-   <div id='unPoolHow'>{how(UN_POOL_HOW, title="With the Country and Regional Funds")}</div></div>
- <div class='panel'><h3 id='c10t'>{T("Share of AA money passed to partners that went to local and national actors, by year — CERF and Country and Regional Funds")}</h3><canvas id='c10' height='280'></canvas>
+   <div id='unPoolHow'>{how(UN_POOL_HOW, title="How the Country and Regional Funds are counted")}</div></div>
+ <div class='panel'><h3 id='c10t'></h3><canvas id='c10' height='280'></canvas>
    {how("Each bar is the part of one year's AA money released that went to partners, the partner part of the chart on the left (100%): to local and national actors (national / local NGOs, government, national Red Cross / Red Crescent societies), to international NGOs, and to partners not yet typed in the reports. The label is the local and national share; the recent years fill in as partners are typed. Follows the same filters as the chart on the left.")}</div>
 </div>
 </div>"""
@@ -3762,16 +3765,20 @@ function draw(){
   tidy(stackedBy('c8', SS, r=>r.sector, r=>r.amount_usd, {keys:topKeys(SS,r=>r.sector,r=>r.amount_usd,18), allLabels:true, extra:HZ}));
   tiles(s, geo, A, N);
   fwPaint(s, N);
-  // UN agencies and partners: the CERF part of c2 (A), split by the sub-grant reports, and with the
-  // section's tick box (on when the page opens, D272) the Country and Regional Fund part, split by
-  // their grantees (RA). With the fund switch on CERF the box has nothing to add: it and its note are not shown
-  unPool.closest('label').style.display = unPoolHow.style.display = s.fund==='cerf' ? 'none' : '';
-  const un = s.fund!=='pooled' || unPool.checked;
-  unBox.style.display = un ? '' : 'none'; unNone.style.display = un ? 'none' : '';
-  if(un) drawUN(s, A, RA);
+  // UN agencies and partners: the CERF part of c2 (A), split by the sub-grant reports, and the Country
+  // and Regional Fund part, split by their grantees (RA); which funds: the section's tick boxes, all on
+  // when the page opens (D272)
+  const on = unFunds(s);
+  unBar.style.display = s.fund ? 'none' : '';
+  unPoolHow.style.display = on.has('pooled') ? '' : 'none';
+  unBox.style.display = on.size ? '' : 'none'; unNone.style.display = on.size ? 'none' : '';
+  if(on.size) drawUN(s, A, RA, on);
   if(window._flowDraw) _flowDraw();
 }
-// UN vs partners (hidden with the fund switch on the Country and Regional Funds and the section's box unticked): the CERF rows of
+// the funds the section counts: the boxes ticked; the page's fund filter, when set, leaves one fund,
+// so the section follows it and shows no boxes
+const unFunds = s => new Set(s.fund ? [s.fund] : [unC.checked && 'cerf', unP.checked && 'pooled'].filter(Boolean));
+// UN vs partners: the CERF rows of
 // c2 (A: every filter applied, by the activation's year), each allocation's money split by the
 // share its agencies sub-granted of its project budgets (D.unSplit: g by partner group, l by
 // localisation, p the partners); no split recorded: 'split not known'. So c9 = c2's CERF bars.
@@ -3782,9 +3789,9 @@ const POOL_G = {un:'direct UN spend', ingo:'INGO', nngo:'NNGO / local', rc:'Red 
                 gov:'government', oth:'other', nr:'split not known'};
 const POOL_L = {ingo:'intl', nngo:'local', rc:'local', gov:'local', oth:'untyped'};
 const RC_INTL = /international|internacional|f[ée]d[ée]ration|federaci[óo]n|\\bicrc\\b|\\bifrc\\b|\\bcicr\\b/i;   // the Federation, the ICRC
-function drawUN(s, A, RA){
-  const withP = unPool.checked && s.fund!=='cerf';
-  const C = s.fund==='pooled' ? [] : A.filter(r=>r.fund_code==='cerf');
+function drawUN(s, A, RA, on){
+  const withC = on.has('cerf'), withP = on.has('pooled');
+  const C = withC ? A.filter(r=>r.fund_code==='cerf') : [];
   const P = withP ? RA.filter(r=>r.ft!=='cerf') : [];
   const uy = uniqSorted(C.concat(P), r=>r.year);
   const by = {}, lby = {}, pids = new Set();
@@ -3807,13 +3814,9 @@ function drawUN(s, A, RA){
     const l = lby[r.year] ??= {year:r.year, local:0, intl:0, untyped:0};
     l[r.cat==='rc' && RC_INTL.test(r.name || '') ? 'intl' : (POOL_L[r.cat] || 'untyped')] += v;
     if(v > 0 && r.p!=null) pids.add(r.p); });
-  const onlyP = withP && s.fund==='pooled';
-  c9t.textContent = onlyP ? tr8('AA allocations by year, Country and Regional Funds — direct UN spend vs passed to partners')
-    : withP ? tr8('AA allocations by year, CERF and Country and Regional Funds — direct UN spend vs passed to partners')
-    : tr8('CERF AA allocations by year — direct UN spend vs sub-granted to partners');
-  c10t.textContent = onlyP ? tr8('Share of AA money passed to partners that went to local and national actors, by year — Country and Regional Funds')
-    : withP ? tr8('Share of AA money passed to partners that went to local and national actors, by year — CERF and Country and Regional Funds')
-    : tr8('Share of CERF AA sub-grants to local and national actors, by year');
+  const which = withC && withP ? tr8('all funds') : withC ? 'CERF' : tr8('Country and Regional Funds');
+  c9t.textContent = tr8('AA allocations by year, {0} — direct UN spend vs passed to partners', which);
+  c10t.textContent = tr8('Share of AA money passed to partners that went to local and national actors, by year — {0}', which);
   const UGC = {'direct UN spend':CAT_COLOR.un, 'INGO':CAT_COLOR.ingo, 'NNGO / local':CAT_COLOR.nngo,
     'Red Cross / Red Crescent':CAT_COLOR.rc, 'government':CAT_COLOR.gov, 'other':CAT_COLOR.oth, 'split not known':CAT_COLOR.nr};
   const ds = UG.map(g=>({label:g, backgroundColor:UGC[g],
@@ -3825,7 +3828,7 @@ function drawUN(s, A, RA){
   const lt = sumOf(L, r=>r.local), st = sumOf(L, r=>r.local+r.intl+r.untyped);
   uS.textContent = known ? Math.round(100*sub/known)+'%' : '–';
   uSl.textContent = (!withP ? tr8('of the CERF AA money released, sub-granted to partners')
-      : s.fund==='pooled' ? tr8('of the AA money the Country and Regional Funds released, granted to organisations other than UN agencies')
+      : !withC ? tr8('of the AA money the Country and Regional Funds released, granted to organisations other than UN agencies')
       : tr8('of the AA money released, passed to partners: the sub-grants of the CERF agencies and the grants of the Country and Regional Funds to organisations other than UN agencies'))
     + (uy.length ? ` (${uy[0]}→)` : '') + (s.rg ? ` · ${tr8(s.rg)}` : '');
   uL.textContent = st ? Math.round(100*lt/st)+'%' : '–';
@@ -3848,7 +3851,7 @@ function drawUN(s, A, RA){
 }
 uniqSorted(D.pre,r=>r.hz).forEach(h=>fHaz.add(new Option(tr8(h),h)));
 uniqSorted(D.pre,r=>r.region).forEach(r=>fReg.add(new Option(tr8(r),r)));
-[fHaz,fReg,fGho,fCum,fCur,fRet,fAdh,fFund,unPool].forEach(el=>el.addEventListener('change',draw));
+[fHaz,fReg,fGho,fCum,fCur,fRet,fAdh,fFund,unC,unP].forEach(el=>el.addEventListener('change',draw));
 // a language switch (site_i18n): the options built here, the framework list and every figure
 document.addEventListener('aalang', ()=>{
   [fHaz, fReg].forEach(el=>[...el.options].forEach(o=>{ if(o.value) o.text = tr8(o.value); }));
@@ -3872,11 +3875,11 @@ fwQ.addEventListener('input', ()=>{ const q = fwQ.value.toLowerCase().split(' ')
 fwNote.addEventListener('click', ev=>{ if(ev.target.tagName==='BUTTON'){ fwSel = null; fwToDom(); fwCommit(); } });
 // 'Reset all filters' (2026-10-09 meeting): every control of the bar back to how the page opens —
 // the layers and cumulative as the page writes them (defaultChecked: current frameworks and the
-// partners section's box on; non-framework, retired and cumulative off), the fund, hazard, region and GHO selects on their first
+// partners section's funds on; non-framework, retired and cumulative off), the fund, hazard, region and GHO selects on their first
 // option ('' = all), every framework ticked with the list's search cleared, and no #fw= in the
 // address (fwCommit). The money-flow chart's own controls are views of that chart, not filters.
 fReset.addEventListener('click', ()=>{
-  [fCur, fRet, fAdh, fCum, unPool].forEach(el=>{ el.checked = el.defaultChecked; });
+  [fCur, fRet, fAdh, fCum, unC, unP].forEach(el=>{ el.checked = el.defaultChecked; });
   [fFund, fHaz, fReg, fGho].forEach(el=>{ el.value = ([...el.options].find(o=>o.defaultSelected) || el.options[0]).value; });
   if(fwQ.value){ fwQ.value = ''; fwQ.dispatchEvent(new Event('input')); }
   fwPick.open = false; fwSel = null; fwToDom(); fwCommit(); });
