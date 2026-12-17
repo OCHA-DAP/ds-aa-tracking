@@ -3441,7 +3441,7 @@ def build_funding(page, d):
    {how(COF_WHO_HOW)}</div>
 </div>
 <h2>{T("UN agencies and partners")}</h2>
-<p class='meta'>{T("Part of the AA money released is spent by UN agencies directly, in large part on procurement, and part is passed to implementing partners. CERF's agencies sub-grant it; the Country and Regional Funds grant it to the implementing organisations directly.")}</p>
+<p class='meta'>{T("Part of the AA money released is spent by UN agencies directly, in large part on procurement, and part is passed to implementing partners. The agencies CERF funds sub-grant it; the Country and Regional Funds grant it to the implementing organisations directly.")}</p>
 <div class='untg' id='unBar' role='group' {ATTR("aria-label", "Funds counted in this section")}><span>{T("Funds counted in this section:")}</span>
  <label><input type='checkbox' id='unC' checked> CERF</label>
  <label><input type='checkbox' id='unP' checked> {T("Country and Regional Funds")}</label></div>
@@ -3454,7 +3454,7 @@ def build_funding(page, d):
 </div>
 <div class='grid'>
  <div class='panel'><h3 id='c9t'></h3><canvas id='c9' height='280'></canvas>
-   {how("The CERF money in each bar is the money CERF released that year: the same figure as the CERF bar of <i>AA released by year, by fund</i> and the map's CERF figure for the same layers and year. It follows the same filters. Each CERF allocation's money is split by the share its agencies passed on to partners: the sub-grants CERF's records report for the allocation, divided by the allocation's project budgets (at most all of it). Project budgets can be larger than the money released, so only the share carries over. A sub-grant counts in the year the allocation's money is counted, whatever year its record carries. The rest is direct UN spend, which includes sub-grants not reported yet, so recent years show more direct spend. <i>Split not known</i>: money whose CERF allocation is not recorded, or has no project budgets; it is left out of the share sub-granted. Partner groups from the sub-grant partner type; 'other' includes partners not yet typed. 2023 looks low because the only framework activations that year were DRC cholera ($1.5M): the CERF early-action allocations reported to the Anticipation Hub for 2023 are not counted as anticipatory action here, following the definition the Grand Bargain adopted at the end of 2024.")}
+   <div id='unCerfHow'>{how("The CERF money in each bar is the money CERF released that year: the same figure as the CERF bar of <i>AA released by year, by fund</i> and the map's CERF figure for the same layers and year. It follows the same filters. Each CERF allocation's money is split by the share its agencies passed on to partners: the sub-grants CERF's records report for the allocation, divided by the allocation's project budgets (at most all of it). Project budgets can be larger than the money released, so only the share carries over. A sub-grant counts in the year the allocation's money is counted, whatever year its record carries. The rest is direct UN spend, which includes sub-grants not reported yet, so recent years show more direct spend. <i>Split not known</i>: money whose CERF allocation is not recorded, or has no project budgets; it is left out of the share sub-granted. Partner groups from the sub-grant partner type; 'other' includes partners not yet typed. 2023 looks low because the only framework activations that year were DRC cholera ($1.5M): the CERF early-action allocations reported to the Anticipation Hub for 2023 are not counted as anticipatory action here, following the definition the Grand Bargain adopted at the end of 2024.", title="How CERF's money is counted")}</div>
    <div id='unPoolHow'>{how(UN_POOL_HOW, title="How the Country and Regional Funds are counted")}</div></div>
  <div class='panel'><h3 id='c10t'></h3><canvas id='c10' height='280'></canvas>
    {how("Each bar is the part of one year's AA money released that went to partners, the partner part of the chart on the left (100%): to local and national actors (national / local NGOs, government, national Red Cross / Red Crescent societies), to international NGOs, and to partners not yet typed in the reports. The label is the local and national share; the recent years fill in as partners are typed. Follows the same filters as the chart on the left.")}</div>
@@ -3770,7 +3770,7 @@ function draw(){
   // when the page opens (D272)
   const on = unFunds(s);
   unBar.style.display = s.fund ? 'none' : '';
-  unPoolHow.style.display = on.has('pooled') ? '' : 'none';
+  unCerfHow.style.display = on.has('cerf') ? '' : 'none'; unPoolHow.style.display = on.has('pooled') ? '' : 'none';
   unBox.style.display = on.size ? '' : 'none'; unNone.style.display = on.size ? 'none' : '';
   if(on.size) drawUN(s, A, RA, on);
   if(window._flowDraw) _flowDraw();
