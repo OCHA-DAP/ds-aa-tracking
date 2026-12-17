@@ -27,6 +27,10 @@ or its span is not recorded, a note saying so instead of a guess (no backtest: n
 either, in every view). The cream runs open for a current framework; in the timelines it ends
 with the version (version view) or with the framework's last version (a retired framework).
 
+Under the grid, a matrix says which current frameworks would have activated in the same years
+(D273): the correlation of the any-window backtest series of each pair (_correlations), drawn by
+COR_JS for the frameworks the page's filter bar shows.
+
 An earlier framework that a distinct new one replaced on the same country and hazard
 (dashboards.old_versions: Somalia drought's 2019 / 2020-06-23 food security framework, replaced by
 the 2026 one) is a retired framework: its activations are not the current framework's (not on
@@ -37,12 +41,13 @@ own in the portfolio timeline, and the version view keeps its versions under the
 
 import html
 import json
+import math
 import re
 from datetime import date
 
 import pandas as pd
 import site_i18n as i18n
-from dashboards import (HAZARDS, backtest_span, LIFE_LABEL, PAL, _dash_page, _event_href,
+from dashboards import (HAZARDS, backtest_gaps, backtest_span, LIFE_LABEL, PAL, _dash_page, _event_href,
                         _event_links, _fmt_usd, _loose, fund_label, haz, hazard_word, sim_before_start, sim_when,
                         untested_windows, version_start)
 from site_i18n import ATTR, ATTRC, OPT, TB, TBC, TBF, TC, TF, T
@@ -738,6 +743,126 @@ tlInit();
 """
 
 
+# ---------------- which frameworks would have activated in the same years (D273)
+COR_MIN = 15               # shared years a pair needs for its figure to be shown
+COR_REGIONS = ["Latin America & Caribbean", "West & Central Africa", "Eastern & Southern Africa",
+               "Asia", "Pacific"]    # the matrix's order; then by hazard, then by country
+# frameworks whose backtest years are a season's, which runs over two calendar years: southern-hemisphere
+# storms, by the year the season ends (D216), and Niger flood, whose Guinean flood window is November-February
+COR_SEASON = {("FJI", "storm"), ("MDG", "storm"), ("MOZ", "storm"), ("VUT", "storm"), ("NER", "flood")}
+
+
+def _assessed(d, f):
+    """(the years f's backtest could judge, those left out because an event of the year could not
+    be tested): the analysed period less its gap years (dashboards.backtest_gaps) and less the years
+    with an untested event (aa.backtest_event.met NULL) and no simulated activation — Vanuatu
+    storm's years with no forecast on record. Empty with no backtest or no recorded period."""
+    cov, _ = _cover(f)
+    if not cov:
+        return set(), set()
+    def of(df):
+        return df[(df["country_iso3"] == f["c"]) & (df["hazard"] == f["h"])
+                  & (df["version"].astype(str) == str(f["shown"]))]
+    yrs = set(range(cov[0], cov[1] + 1)) - (backtest_gaps(of(d["windows"])) - set(f["hit"]))
+    ev = d.get("bt_events")
+    ev = of(ev) if ev is not None and len(ev) else None
+    untested = ({int(y) for y in ev.loc[ev["met"].isna(), "event_year"]} - set(f["hit"])) & yrs if ev is not None else set()
+    return yrs - untested, untested
+
+
+def _phi(n, a, b, k):
+    """Correlation of two yes/no series over n years: a and b years yes, k of them in both. None when
+    either is yes in every year or in none."""
+    den = a * (n - a) * b * (n - b)
+    return (n * k - a * b) / math.sqrt(den) if den else None
+
+
+def _chance(n, a, b, k):
+    """Fisher's exact test, two-sided, of the same table: (its p-value, how often a pair with these
+    counts and no link would have one under 0.05)."""
+    ps = {x: math.comb(a, x) * math.comb(n - a, b - x) / math.comb(n, b)
+          for x in range(max(0, a + b - n), min(a, b) + 1)}
+    def p(x):
+        return sum(v for v in ps.values() if v <= ps[x] * (1 + 1e-9))
+    return p(k), sum(v for x, v in ps.items() if p(x) < 0.05)
+
+
+def _correlations(d, fws):
+    """The matrix's data. fw: the frameworks in its order; p: one [r, shared years, both, only the row's,
+    only the column's] per pair, row i against column j < i, row after row (r None: undefined, or
+    under COR_MIN shared years). And, over the pairs with a figure, for the text: their number, how
+    many pass a 5% test, how many chance alone would give, the pairs that still pass once their number
+    is allowed for (Holm), the range of shared years, and the untested years left out."""
+    cur = d["current"]
+    reg = {(r.country_iso3, r.hazard): r.region for r in cur.itertuples()}
+    def rank(x, order):
+        return order.index(x) if x in order else len(order)
+    fs = sorted(fws, key=lambda f: (rank(reg.get((f["c"], f["h"])), COR_REGIONS), rank(f["h"], HAZARDS), f["name"]))
+    yrs, left = [], []
+    for f in fs:
+        y, u = _assessed(d, f)
+        yrs.append(y)
+        if u:
+            left.append((f["name"], sorted(u)))
+    pairs, stat = [], []
+    for i, f in enumerate(fs):
+        for j, g in enumerate(fs[:i]):
+            both = yrs[i] & yrs[j]
+            a, b = set(f["hit"]) & both, set(g["hit"]) & both
+            n, k = len(both), len(a & b)
+            r = _phi(n, len(a), len(b), k) if n >= COR_MIN else None
+            pairs.append([None if r is None else round(r, 2), n, k, len(a) - k, len(b) - k])
+            if r is not None:
+                stat.append((*_chance(n, len(a), len(b), k), r, n, g["name"], f["name"]))
+    stat.sort(key=lambda x: x[0])
+    clear = []
+    for i, x in enumerate(stat):
+        if x[0] * (len(stat) - i) >= 0.05:
+            break
+        clear.append(x)
+    return dict(
+        fw=[dict(n=f["name"], s=f["slug"], l=f["life"], h=f["h"], g=rank(reg.get((f["c"], f["h"])), COR_REGIONS),
+                 y=int((f["c"], f["h"]) in COR_SEASON),
+                 w={"nb": "no backtest recorded", "nr": "analysed period not recorded"}.get(_cover(f)[1], ""))
+            for f in fs], p=pairs, min=COR_MIN), dict(
+        n=len(stat), sig=sum(x[0] < 0.05 for x in stat), chance=sum(x[1] for x in stat),
+        clear=[(x[4], x[5], x[2]) for x in clear], years=[min((x[3] for x in stat), default=0),
+                                                         max((x[3] for x in stat), default=0)], left=left)
+
+
+def _r2(r):
+    """A correlation as written on the page: +0.87, −0.43, 0.00."""
+    t = f"{abs(r):.2f}"
+    return t if t == "0.00" else ("+" if r > 0 else "−") + t
+
+
+COR_JS = """
+// ---- the matrix of frameworks that would have activated in the same years (D273)
+function corDraw(){
+  const {on, hz} = hstate(), C = D.cor, F = C.fw, box = tlq('cor');
+  const esc = t => String(t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+  const ix = F.map((f, i) => i).filter(i => on.has(F[i].l) && (!hz || F[i].h === hz));
+  if(ix.length < 2){ box.innerHTML = `<p class='empty'>${esc(tr8('Fewer than two frameworks are shown: change the filters at the top of the page.'))}</p>`; return; }
+  const nm = i => tr8(F[i].n), lab = i => esc(nm(i)) + (F[i].y ? ' *' : '');
+  const num = r => { const t = Math.abs(r).toFixed(2); return (r < 0 && t !== '0.00' ? '−' : '') + t; };
+  const mix = r => { const p = r < 0 ? [0,83,146] : [167,31,54], a = Math.abs(r);      // OCHA's dark blue, dark red
+    return 'rgb(' + p.map(v => Math.round(247 + (v - 247)*a)).join(',') + ')'; };
+  const edge = (k, at) => at > 0 && F[ix[at]].g !== F[ix[at - 1]].g ? ' ' + k : '';    // a line between regions
+  const cell = (i, j, cls) => { const [r, n, k, a, b] = C.p[i*(i - 1)/2 + j], miss = [j, i].filter(x => F[x].w);
+    const tip = miss.length ? miss.map(x => nm(x) + ': ' + tr8(F[x].w)).join(' · ')
+      : n < C.min ? tr8('{0} and {1}: {2} shared years, fewer than {3}', nm(i), nm(j), n, C.min)
+      : r === null ? tr8('{0} and {1}: over their {2} shared years, one of them would have activated every year or never, so there is no figure', nm(i), nm(j), n)
+      : tr8('{0} and {1}: {2} over {3} shared years. Years with both: {4}. Only {0}: {5}. Only {1}: {6}. Neither: {7}.', nm(i), nm(j), num(r), n, k, a, b, n - k - a - b);
+    return r === null ? `<td class='no${cls}' title="${esc(tip)}">·</td>`
+      : `<td class='${cls.trim()}' style='background:${mix(r)}${Math.abs(r) >= .77 ? ';color:#FFFFFF' : ''}' title="${esc(tip)}">${num(r)}</td>`; };
+  box.innerHTML = `<table class='cgrid'><tbody>${ix.map((i, y) => `<tr><th scope='row'><a href='${F[i].s}'>${lab(i)}</a></th>`
+      + ix.slice(0, y).map((j, x) => cell(i, j, edge('rt', y) + edge('cl', x))).join('')
+      + `<td class='me${edge('cl', y)}${edge('rt', y)}'></td></tr>`).join('')}</tbody><tfoot><tr><td></td>${
+      ix.map(i => `<th scope='col'><span>${lab(i)}</span></th>`).join('')}</tr></tfoot></table>`;
+}
+"""
+
+
 def build_history(page, d):
     fws = _frameworks(d)
     this_year = date.today().year
@@ -969,6 +1094,33 @@ def build_history(page, d):
         "{n} simulated rows dated after their version's start are not shown ({list}).").format(
             n=sum(f["n_after"] for f in aft),
             list=_esc(", ".join(w(f["name"]) + " " + str(f["shown"]) for f in aft)))) if aft else "")
+    # ---- the matrix of frameworks that would have activated in the same years
+    cor, cs = _correlations(d, fws)
+    def cor_clear(w):
+        if not cs["clear"]:
+            return w("Of the {n} pairs with at least {m} shared years, none is clearly beyond chance.").format(n=cs["n"], m=COR_MIN)
+        return w("Of the {n} pairs with at least {m} shared years, {k} are clearly beyond chance: {list}.").format(
+            n=cs["n"], m=COR_MIN, k=len(cs["clear"]),
+            list="; ".join(w("{a} and {b} ({r})").format(a=_esc(w(a)), b=_esc(w(b)), r=_r2(r)) for a, b, r in cs["clear"]))
+    cor_left = ((" " + TBC(lambda w: w("A year with an event that could not be tested is left out: {list}.").format(
+        list="; ".join(f"{_esc(w(n))} {', '.join(map(str, y))}" for n, y in cs["left"])))) if cs["left"] else "")
+    cor_html = f"""
+<h2 id='cor-sec'>{T("Frameworks that would have activated in the same years")}</h2>
+<p class='meta'>{TB("Each square compares two frameworks over the years both backtests analysed. <b>Red</b>: they tend to activate in the same years. <b>Blue</b>: they tend to activate in different years. Near 0: no pattern. Hover a square for the years behind it.")}</p>
+<div class='corbox'>
+<div class='corkey'>
+ <p>{TBC(cor_clear)} {TB("The other figures are mostly within what chance alone gives over so few years.")}</p>
+ <div class='corbar' aria-hidden='true'></div>
+ <div class='corax'><span>−1<br>{T("different years")}</span><span>0<br>{T("no pattern")}</span><span>+1<br>{T("same years")}</span></div>
+ <p>{TBF("<span class='tlk sq' style='background:#E6E6E6'></span> no figure: no backtest recorded, fewer than {m} shared years, or a framework that would have activated every year or never. Lines separate the regions.", m=COR_MIN)}</p>
+ <p>{TB("* The backtest's years are seasons that run over two calendar years, so they can be one year off another framework's.")}</p>
+</div>
+<div class='corsc' id='cor' role='group' {ATTR("aria-label", "Correlation between frameworks, pair by pair")}></div>
+</div>
+<details class='note' style='font-size:12px;margin:4px 0 10px'><summary style='cursor:pointer'>{T("How this is counted")}</summary>
+{TBF("The backtest is the one the grid above shows. A year counts as activated when any window of the framework would have activated in it, so a year in which only readiness money would go out counts like one in which all of it would. The figure is the correlation coefficient of the two yes-or-no series over the years both backtests could assess, {a} to {b} years for the pairs shown: +1 when the two always activate in the same years, −1 when each activates exactly in the years the other does not.", a=cs["years"][0], b=cs["years"][1])}{cor_left}
+{TBF("A rough guide to chance: {s} of the {n} pairs pass the usual 5% test (Fisher's exact test), where about {e} would with no link between any two frameworks. The pairs named above still pass once the number of pairs tested is allowed for (Holm's method).", s=cs["sig"], n=cs["n"], e=f"{cs['chance']:.0f}")}
+{TB("* Storms in the southern hemisphere count in the year their season ends (December 2012 counts in 2013), and one of Niger flood's windows runs from November to February.")}</details>"""
     life_boxes = "".join(
         f"<label><input type='checkbox' value='{lc}'{' checked' if LIFE_ON[lc] else ''} "
         f"onchange='hfilt()'> {T(LIFE_LABEL[lc])} ({sum(f['life'] == lc for f in fws)})</label>"
@@ -1056,7 +1208,7 @@ table.hgrid .dot.old {{ width:8px; height:8px; margin:0 2px; }}
 p.legend .sw {{ display:inline-block; width:14px; height:12px; background:#FFFFFF; border:1px solid #C5DFEF; vertical-align:middle; margin:0 2px; }}
 @media (max-width:700px) {{ table.hgrid th.fw {{ min-width:170px; max-width:200px; }} }}
 /* the interactive timeline */
-#tl-p-sec, #tl-f-sec {{ scroll-margin-top:84px; }}   /* clear of the sticky filter bar */
+#tl-p-sec, #tl-f-sec, #cor-sec {{ scroll-margin-top:84px; }}   /* clear of the sticky filter bar */
 .tl {{ display:flex; background:#FFFFFF; border:1px solid #E6E6E6; border-radius:6px; margin:6px 0 4px; }}
 .tl .tll {{ flex:0 0 250px; width:250px; border-right:1px solid #C5DFEF; font-size:12px; min-width:0; }}
 .tl .tlrow {{ display:flex; align-items:center; gap:6px; padding:0 8px; overflow:hidden; white-space:nowrap; box-sizing:border-box; }}
@@ -1107,6 +1259,27 @@ p.legend .sw {{ display:inline-block; width:14px; height:12px; background:#FFFFF
   box-shadow:0 2px 8px rgba(0,0,0,.2); }}
 @media (max-width:700px) {{ .tl .tll {{ flex-basis:128px; width:128px; font-size:11px; }} .tl .lf {{ display:none; }}
   .tlbar .rhint {{ display:none; }} }}
+/* the matrix of frameworks that would have activated in the same years: its text sits in the empty corner
+   where there is room, above the matrix otherwise */
+.corbox {{ display:grid; background:#FFFFFF; border:1px solid #E6E6E6; border-radius:6px; padding:14px; margin:6px 0; }}
+.corsc {{ overflow-x:auto; min-width:0; }}
+.corkey {{ max-width:500px; font-size:12.5px; color:#4D4D4D; }} .corkey p {{ margin:0 0 10px; }}
+.corbar {{ height:12px; border-radius:2px; background:linear-gradient(90deg, rgb(0,83,146), rgb(247,247,247), rgb(167,31,54)); }}
+.corax {{ display:flex; justify-content:space-between; font-size:11.5px; line-height:1.3; margin:3px 0 10px; text-align:center; }}
+.corax span:first-child {{ text-align:left; }} .corax span:last-child {{ text-align:right; }}
+@media (min-width:1200px) {{ .corkey, .corsc {{ grid-area:1 / 1; }} .corkey {{ justify-self:end; align-self:start; width:470px; z-index:2; }} }}
+table.cgrid {{ border-collapse:separate; border-spacing:0; font-size:10.5px; color:#000000; }}
+table.cgrid tbody th {{ position:sticky; left:0; z-index:1; background:#FFFFFF; text-align:right; font-weight:400; font-size:12px;
+  padding:0 8px 0 0; white-space:nowrap; }}
+table.cgrid td {{ width:32px; min-width:32px; height:26px; padding:0; text-align:center; box-sizing:border-box;
+  border:solid #FFFFFF; border-width:1px 0 0 1px; }}
+table.cgrid td.no {{ background:#E6E6E6; color:#737373; }} table.cgrid td.me {{ background:#F7F7F7; }}
+table.cgrid td.rt {{ border-top-color:#4D4D4D; }} table.cgrid td.cl {{ border-left-color:#4D4D4D; }}
+table.cgrid tbody td:hover {{ outline:2px solid #262626; outline-offset:-1px; }}
+table.cgrid tfoot td {{ background:#FFFFFF; position:sticky; left:0; z-index:1; }}
+table.cgrid tfoot th {{ font-weight:400; font-size:12px; vertical-align:top; padding:6px 0 0; }}
+table.cgrid tfoot th span {{ writing-mode:vertical-rl; transform:rotate(180deg); white-space:nowrap; }}
+@media (max-width:700px) {{ table.cgrid tbody th {{ white-space:normal; width:104px; min-width:104px; font-size:11px; line-height:1.1; }} }}
 </style>
 <div class='fbar' id='hbar'>{life_boxes}
  <label>{T("hazard")} <select id='hhaz' onchange='hfilt()'>{OPT("", "all")}{hz_opts}</select></label>
@@ -1120,8 +1293,9 @@ p.legend .sw {{ display:inline-block; width:14px; height:12px; background:#FFFFF
 <p class='meta'>{TBF("One row per framework: its current trigger run over the past years (the backtest), and its real activations. Each row gives the years its backtest analysed; years outside them are hatched, as no simulation exists for them. Years before {y} are summarised in the first column (years the trigger would have activated / years simulated). Hover a cell for the windows and the money; the framework's page has its window-by-window grid.", y=SPLIT_YEAR)}</p>
 {grid}
 <p class='legend'>{TB("<span class='dot sim'></span> would have activated (simulation, any window) · <span class='dot real'></span> activated, money released · <span class='dot old'></span> activated under a different version (hover for which) · <sup style='color:#A71F36'>2</sup> several activations that year · <span class='sw'></span> analysed year, would not have activated · <span class='sw na'></span> not in the analysed period, or no backtest recorded · <span class='sw use'></span> the version in use: real activations only")}</p>
-<p class='meta'>{grid_note}{after_note}{repl_note} {no_bt_note}</p>"""
-    js = TL_JS + """
+<p class='meta'>{grid_note}{after_note}{repl_note} {no_bt_note}</p>
+{cor_html}"""
+    js = TL_JS + COR_JS + """
 function hstate(){
   const on = new Set([...document.querySelectorAll('#hbar input[type=checkbox]:checked')].map(b=>b.value));
   return {on, hz: document.getElementById('hhaz').value};
@@ -1134,6 +1308,7 @@ function hfilt(){
     if(ok) n++; });
   document.getElementById('hn').textContent = tr8(n === 1 ? '{0} framework shown' : '{0} frameworks shown', n);
   if(typeof tlDraw === 'function') tlDraw();   // the timeline follows the same filters
+  corDraw();                                   // and so does the matrix under the grid
 }
 function histCsv(){
   const {on, hz} = hstate();
@@ -1150,11 +1325,16 @@ function histCsv(){
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 hfilt();
-document.addEventListener('aalang', hfilt);"""
+document.addEventListener('aalang', hfilt);
+// after the browser's Back button the controls come back as the reader left them, once the page has
+// drawn its opening view: draw again when they differ from what was drawn
+const hctl = () => [...document.querySelectorAll('#hbar input, #hbar select, #tlret, #tladh')].map(el=>el.type==='checkbox' ? el.checked : el.value).join('|');
+const hdrawn = hctl();
+window.addEventListener('pageshow', ()=>{ if(hctl() !== hdrawn) hfilt(); }, {once:true});"""
     intro = TB("A <b>simulated activation</b> means today's trigger would have activated in a past "
                "year, given the historical data for that year. A <b>real activation</b> means the trigger was actually met and the "
                "pre-arranged money was released.")
     import figure_check
     figure_check.KEY["history"] = tl         # the cross-page figure check (build_site)
     _dash_page(page, "pillar-history.html", "Historical activations", intro, panels,
-               json.dumps({"rows": rows, "tl": tl}, default=str).replace("</", "<\\/"), js)
+               json.dumps({"rows": rows, "tl": tl, "cor": cor}, default=str).replace("</", "<\\/"), js)
