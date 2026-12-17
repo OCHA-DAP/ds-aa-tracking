@@ -906,8 +906,14 @@ def build_history(page, d):
             extra = ", ".join(x for x in (lab, when if when != str(r.sim_year) else "") if x)
             f["hit"].setdefault(int(r.sim_year), []).append(
                 _str(r.window_name) + (f" ({extra})" if extra else ""))
-        f["n_sim"] = (f["y1"] - f["y0"] + 1) if f["y0"] is not None else 0
         f["n_hit"] = len(f["hit"])
+        # the years the backtest could judge (_assessed, as the matrix): the analysed period less
+        # the years no window could assess (DRC cholera's 2020 and 2021) and less those with an
+        # event that could not be tested (Vanuatu storm's); the count and the grid leave both out
+        f["assessed"], f["untested"] = _assessed(d, f)
+        cov = _cover(f)[0]
+        f["gap"] = (set(range(cov[0], cov[1] + 1)) - f["assessed"] - f["untested"]) if cov else set()
+        f["n_sim"] = len(f["assessed"])
     # the first year shown: a recorded span's start, else (span not recorded) the first simulated
     # activation — never a start backtest_span only inferred
     y_min = min([(_cover(f)[0] or [min(f["hit"])])[0] for f in fws if _cover(f)[0] or f["hit"]]
@@ -985,6 +991,10 @@ def build_history(page, d):
         s = (w("analysed {a}–{b}: activated in {n} of {m} simulated years").format(
                  a=cov[0], b=cov[1], n=f["n_hit"], m=f["n_sim"]) if cov else
              w("analysed period not recorded: would have activated in {n} simulated years").format(n=f["n_hit"]))
+        nx = sorted(f["gap"] | f["untested"])
+        if cov and nx:
+            s += w(" · year not assessed: {list}" if len(nx) == 1 else
+                   " · years not assessed: {list}").format(list=", ".join(map(str, nx)))
         if f["version"] is None:
             s += w(" · backtest of version {v}").format(v=f["shown"])
         elif str(f["shown"]) != str(f["version"]):
@@ -1040,16 +1050,17 @@ def build_history(page, d):
         # which the trigger would not have activated. No recorded span: only the years with a
         # simulated activation are known to be analysed.
         cov, _why = _cover(f)
-        sim_yrs = set(range(cov[0], cov[1] + 1)) if cov else set(f["hit"])
+        sim_yrs = f["assessed"] if cov else set(f["hit"])   # less the years not assessed, hatched too
         cells = ""
         if old:
             pre_ev = [ev for ev in f["events"] if ev["year"] < SPLIT_YEAR]
             if cov and cov[0] < SPLIT_YEAR:
                 a, b = cov[0], min(cov[1], SPLIT_YEAR - 1)
                 n_h = sum(1 for y in f["hit"] if y < SPLIT_YEAR)
+                m = sum(1 for y in f["assessed"] if a <= y <= b)
                 tip = ATTR("title", "{a}–{b}: would have activated in {n} of {m} simulated years",
-                           a=a, b=b, n=n_h, m=b - a + 1)
-                cells += (f"<td class='old' {tip}><b>{n_h}</b><span class='of'>/{b - a + 1}</span>"
+                           a=a, b=b, n=n_h, m=m)
+                cells += (f"<td class='old' {tip}><b>{n_h}</b><span class='of'>/{m}</span>"
                           f"{markers(pre_ev)}</td>")
             else:
                 n_h = sum(1 for y in f["hit"] if y < SPLIT_YEAR)   # only where the span is not recorded
@@ -1073,11 +1084,15 @@ def build_history(page, d):
                     t.append(w("simulation: would have activated — {list}").format(list=", ".join(sorted(set(hit)))))
                 elif y in sim_yrs:
                     t.append(w("simulation: would not have activated"))
+                elif y in f["gap"]:
+                    t.append(w("not assessed: the backtest has no data for this year"))
+                elif y in f["untested"]:
+                    t.append(w("not assessed: an event this year could not be tested"))
                 else:
                     t.append(_na_why(f, w))
                 return _nofire(" · ".join(t + [ev_tip(ev, w) for ev in evs]))
             mk = ("<span class='dot sim'></span>" if hit and not in_use else "") + markers(evs)
-            cls = "use" if in_use else "" if y in sim_yrs else "na"   # na: hatched, outside the analysed period
+            cls = "use" if in_use else "" if y in sim_yrs else "na"   # na: hatched, outside the analysed period or not assessed
             cells += (f"<td class='{cls}' {ATTRC('title', tips)}>{mk}</td>")
         trs.append(
             f"<tr class='hrow' data-life='{f['life']}' data-haz='{_esc(f['h'])}'>"
@@ -1321,7 +1336,7 @@ table.cgrid tfoot th span {{ writing-mode:vertical-rl; transform:rotate(180deg);
 <h2>{T("Every current framework, year by year")}</h2>
 <p class='meta'>{TBF("One row per framework: its current trigger run over the past years (the backtest), and its real activations. Each row gives the years its backtest analysed; years outside them are hatched, as no simulation exists for them. Years before {y} are summarised in the first column (years the trigger would have activated / years simulated). Hover a cell for the windows and the money; the framework's page has its window-by-window grid.", y=SPLIT_YEAR)}</p>
 {grid}
-<p class='legend'>{TB("<span class='dot sim'></span> would have activated (simulation, any window) · <span class='dot real'></span> activated, money released · <span class='dot old'></span> activated under a different version (hover for which) · <sup style='color:#A71F36'>2</sup> several activations that year · <span class='sw'></span> analysed year, would not have activated · <span class='sw na'></span> not in the analysed period, or no backtest recorded · <span class='sw use'></span> the version in use: real activations only")}</p>
+<p class='legend'>{TB("<span class='dot sim'></span> would have activated (simulation, any window) · <span class='dot real'></span> activated, money released · <span class='dot old'></span> activated under a different version (hover for which) · <sup style='color:#A71F36'>2</sup> several activations that year · <span class='sw'></span> analysed year, would not have activated · <span class='sw na'></span> not in the analysed period, not assessed, or no backtest recorded · <span class='sw use'></span> the version in use: real activations only")}</p>
 <p class='meta'>{grid_note}{after_note}{repl_note} {no_bt_note}</p>
 {cor_html}"""
     js = TL_JS + COR_JS + """
