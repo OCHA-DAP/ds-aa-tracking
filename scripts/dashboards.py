@@ -3413,15 +3413,6 @@ def build_funding(page, d):
  <div class='panel'><h3>{T("Pre-arranged by sector")}</h3><canvas id='c8' height='380'></canvas>
    {how("Sector lines of the same budgets; a line with an agency but no sector is not shown here. Money with no sector split recorded (most Country and Regional Fund envelopes) is not in this chart. Follows the same toggles as by agency.", two=True)}</div>
 </div>
-<h2>{T("Co-financing")}</h2>
-<p class='meta'>{T("Money from outside CERF and the Country and Regional Funds — agencies' own funds, donors, governments — pre-arranged for the frameworks. Not in the chart above, which follows the OCHA-managed funds.")}</p>
-<div class='grid'>
- <div class='panel'><h3>{T("Co-financing pre-arranged, by year")}</h3><canvas id='cofYear' height='260'></canvas><p class='empty' id='cofYearX' style='display:none'></p>
-   {f"<div class='note'>{nonaa_html}</div>" if nonaa_html else ""}
-   {how(COF_YEAR_HOW)}</div>
- <div class='panel'><h3>{T("Co-financing pre-arranged now, by co-financer")}</h3><div id='cofWhoBox' style='position:relative;height:300px'><canvas id='cofWho' style='max-height:none'></canvas></div><p class='empty' id='cofWhoX' style='display:none'></p>
-   {how(COF_WHO_HOW)}</div>
-</div>
 <h2>{T("Released financing")}</h2>
 <p class='meta'>{T("The money activations drew: a flow, so the years add up. The charts by hazard, region, agency and sector add up every year shown in the chart by year.")}</p>
 <div class='grid grid3'>
@@ -3437,6 +3428,15 @@ def build_funding(page, d):
    {how("The same money by the agency or organisation it went to, as the money-flow chart shows it. CERF: the funded projects of the allocation each release drew on, each project an agency's; where none of an allocation's projects is on record, the agencies of the country's AA projects that year, else of the region's. Country and Regional Funds: the organisations the projects of the allocation were granted to, else the fund's AA projects that year. A UN agency is one bar whichever fund paid it. <i>not recorded</i>: no project on record. At most 18 bars: the organisations that received the most, then the others added together in one bar, then <i>not recorded</i>, so the bars add up to the same total as the chart by year. Follows every filter of the page.")}</div>
  <div class='panel'><h3>{T("AA released by sector, all years")}</h3><canvas id='c14' height='380'></canvas>
    {how("The same money by sector: each allocation's money in the proportions of its projects' sectors (CERF) or clusters (Country and Regional Funds), under the sector names of the chart of pre-arranged money by sector. <i>not recorded</i>: a release with no allocation recorded, or none of whose projects has a sector or cluster on record. At most 18 bars, as in the chart by agency. Follows every filter of the page.")}</div>
+</div>
+<h2>{T("Co-financing")}</h2>
+<p class='meta'>{T("Money from outside CERF and the Country and Regional Funds — agencies' own funds, donors, governments — pre-arranged for the frameworks. Not in the charts above, which follow the OCHA-managed funds.")}</p>
+<div class='grid'>
+ <div class='panel'><h3>{T("Co-financing pre-arranged, by year")}</h3><canvas id='cofYear' height='260'></canvas><p class='empty' id='cofYearX' style='display:none'></p>
+   {f"<div class='note'>{nonaa_html}</div>" if nonaa_html else ""}
+   {how(COF_YEAR_HOW)}</div>
+ <div class='panel'><h3>{T("Co-financing pre-arranged now, by co-financer")}</h3><div id='cofWhoBox' style='position:relative;height:300px'><canvas id='cofWho' style='max-height:none'></canvas></div><p class='empty' id='cofWhoX' style='display:none'></p>
+   {how(COF_WHO_HOW)}</div>
 </div>
 <h2>{T("UN agencies and partners")}</h2>
 <p class='meta'>{T("Once CERF releases AA money, the agencies partially spend it directly (in large part on procurement) and partially sub-grant it to implementing partners.")}</p>
