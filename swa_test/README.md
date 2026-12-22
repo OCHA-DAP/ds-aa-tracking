@@ -27,9 +27,15 @@ site's own address frame it).
 | Static Web App | `chd-ds-web-aa-tracker-test` (resource group `IMB-CHD-DataScience-EastUS2`, Standard plan, previews off). |
 | App settings | `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET` (a client secret of the registration, ends 2027-06-16), `ENTRA_ADMIN_GROUP_ID`, `ENTRA_MEMBER_GROUP_ID`. |
 | Entra registration | `OCHA-OCHADS-AATRACKER-TEST` (made by OICT; owners: the team's `adm.` accounts). Assignment required; the token carries only the groups assigned to the app. |
-| Groups | `OCHA-OCHADS-AATRACKER-TEST-ADMINS-ASGM` → `admin`, `OCHA-OCHADS-AATRACKER-TEST-MEMBERS-ASGM` → `member`. Owners add people with their `adm.` accounts. Both roles see the whole copy today. |
+| Groups | `OCHA-OCHADS-AATRACKER-TEST-ADMINS-ASGM` → `admin`, `OCHA-OCHADS-AATRACKER-TEST-MEMBERS-ASGM` → `member`; owners add people with their `adm.` accounts. Since 2026-12-21 (D274) seven team groups also give `member`: for CHD, `OCHA-HSD-CHD` and `OCHA-HSD-CHD-DS`; for CERF, `OCHA-FOD-PFB-CERF`, `OCHA-FOD-PFB-CERF-PU` and `OCHA-FOD-PFB-CERF-FAU`; for CIS, `OCHA-FOD-CIS` and `OCHA-FPD-CIS`. Both roles see the whole copy today. |
 | Deploy key | Secret `AZURE_STATIC_WEB_APPS_API_TOKEN_AA_TRACKER_TEST` of the GitHub environment `aa-tracker-test` (main only). The app's deploy policy is *Deployment token*. |
-| Proxy | `chd-ds-aa-extract`'s `ALLOWED_ORIGINS` includes the copy's address; the dev pages make no proxy calls today. |
+| Proxy | Not needed: the dev pages make no proxy calls, so `chd-ds-aa-extract`'s `ALLOWED_ORIGINS` does not list the copy's address (listed 2026-12-16, removed 2026-12-21). |
+
+**Adding a team.** Assign its Entra group to the enterprise app `OCHA-OCHADS-AATRACKER-TEST` (Users
+and groups, default access), then add the group's ID to `ENTRA_MEMBER_GROUP_ID`, separated by a
+comma. The group must hold its people directly. Entra counts only direct members of a group assigned
+to the app, both for who may sign in and for the groups in the sign-in token, so a group of groups
+(such as `OCHA-All-Staff-Global`, 2,226 people in 130 nested office groups) lets almost nobody in.
 
 The plain pages are unpublished pages and carry the assistant panel's key. Keep every address
 behind a role, and never upload the plain pages or the staged folder as an artifact.

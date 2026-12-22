@@ -114,7 +114,7 @@ are kept forever (the year-end official state, for the map's time view).
 - **signed-in test copy** (D270, 2026-12-16): when a publish on `main` succeeds, the workflow
   `test-copy.yml` puts the development site on https://aa-tracker-test.datascience.unocha.org/
   (Static Web App `chd-ds-web-aa-tracker-test`): plain pages behind Entra ID sign-in in place of the
-  password, for the two Entra groups `OCHA-OCHADS-AATRACKER-TEST-ADMINS-ASGM` and `…-MEMBERS-ASGM`.
+  password, for the team's two Entra groups and, since 2026-12-21, the CHD, CERF and CIS team groups (D274).
   It unlocks the dev pages of the publish run's Pages package with `SITE_PASSWORD`, on its own
   runner, and checks after each deploy that nothing opens without signing in. See
   `swa_test/README.md`. Needs the secret `AZURE_STATIC_WEB_APPS_API_TOKEN_AA_TRACKER_TEST` in the
