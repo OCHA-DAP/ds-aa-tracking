@@ -42,6 +42,10 @@ Frameworks and versions are entered here (entry/admin pages).
 
 The GitHub Actions publish workflow (04:17 UTC) then restores `latest` into a throwaway
 Postgres and builds the site — see .github/workflows/publish.yml.
+
+  4. scripts/export_hnrp.py: the needs plans' area figures for the Coverage page (D274) ->
+     dev blob projects/ds-aa-tracking/hnrp/. After the snapshot, and never blocks it: the site
+     keeps the last extract when this fails.
 """
 
 import argparse
@@ -138,6 +142,10 @@ def main():
     except subprocess.CalledProcessError as ex:
         print(f"!! trim_assistant_log failed ({ex}); continuing to the snapshot", flush=True)
     run("scripts/export_snapshot.py", *(["--no-prune"] if a.no_prune else []))
+    try:   # last: the Coverage page's plan figures (D274); an old extract is better than no snapshot
+        run("scripts/export_hnrp.py", timeout=900)
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as ex:
+        print(f"!! export_hnrp failed ({ex}); the last extract stays", flush=True)
 
 
 if __name__ == "__main__":

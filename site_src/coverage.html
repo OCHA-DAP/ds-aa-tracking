@@ -1,0 +1,92 @@
+<style>
+.cv{font-size:14px}
+.cv button{font:inherit;cursor:pointer}
+.cv-intro{max-width:900px;margin:0 0 12px}
+.cv-bar{display:flex;flex-wrap:wrap;gap:10px 26px;align-items:flex-end;margin:0 0 10px}
+.cv-g{border:0;margin:0;padding:0;min-width:0}
+.cv-g legend{font-size:12px;font-weight:700;color:var(--muted);padding:0;margin-bottom:4px}
+.cv-seg{display:inline-flex;border:1px solid var(--grey-border);border-radius:4px;overflow:hidden;background:#fff}
+.cv-seg button{border:0;border-right:1px solid var(--line);background:#fff;color:var(--text);padding:6px 11px;min-height:32px}
+.cv-seg button:last-child{border-right:0}
+.cv-seg button.on{background:var(--blue-text);color:#fff;font-weight:500}
+.cv-seg button.na:not(.on){color:#8a8a8a}
+.cv button:focus-visible,.cv input:focus-visible,.cv canvas:focus-visible{outline:3px solid var(--blue-light);outline-offset:1px}
+.cv-ck{display:inline-flex;align-items:center;gap:5px;margin-right:13px;min-height:32px;cursor:pointer;white-space:nowrap}
+.cv-ck input{width:16px;height:16px;accent-color:var(--blue-text);margin:0}
+.cv-ck i{display:inline-block;width:10px;height:10px;border-radius:50%}
+.cv-main{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 330px;border:1px solid var(--line);border-radius:4px}
+.cv-map{position:relative;height:640px;background:#fff;overflow:hidden}
+.cv-map canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}
+.cv-map canvas.dragging{cursor:grabbing}.cv-map canvas.hit{cursor:pointer}
+.cv-zoom{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:4px}
+.cv-zoom button{width:34px;height:34px;border:1px solid var(--grey-border);border-radius:4px;background:#fff;font-size:18px;line-height:1;color:var(--ink)}
+.cv-zoom button.w{font-size:11px;font-weight:700}
+.cv-leg{position:absolute;left:10px;bottom:10px;background:rgba(255,255,255,.94);border:1px solid var(--line);border-radius:4px;padding:8px 10px;font-size:12px;max-width:270px;pointer-events:none}
+.cv-leg b{display:block;margin-bottom:3px;color:var(--ink)}
+.cv-leg .r{display:flex;align-items:center;gap:6px;line-height:17px}
+.cv-leg .s{width:18px;height:12px;border-radius:2px;flex:none;border:1px solid rgba(0,0,0,.12)}
+.cv-leg .g{margin-top:7px}
+.cv-note{position:absolute;left:10px;top:10px;max-width:min(420px,calc(100% - 70px));background:#fff7e0;border:1px solid #e8d28a;border-radius:4px;padding:7px 10px;font-size:13px;color:var(--ink)}
+.cv-tip{position:absolute;z-index:5;pointer-events:none;background:#fff;border:1px solid var(--grey-border);border-radius:4px;box-shadow:0 3px 14px rgba(0,0,0,.18);padding:9px 11px;font-size:13px;width:286px;color:var(--text)}
+.cv-tip h4{margin:0;font-size:14px}.cv-tip .u{color:var(--muted);font-size:12px;margin-bottom:5px}
+.cv-kv{display:grid;grid-template-columns:auto auto;gap:1px 12px;margin:0}.cv-kv dt{color:var(--text)}.cv-kv dd{margin:0;text-align:right;color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums}
+.cv-tip .f{border-top:1px solid var(--line);margin-top:7px;padding-top:6px}.cv-tip .f b{color:var(--ink)}
+.cv-side{border-left:1px solid var(--line);padding:12px 14px;overflow:auto;height:640px;font-size:13px}
+.cv-side h2{font-size:18px;margin:0 0 2px}.cv-side h3{font-size:14px;margin:14px 0 4px}
+.cv-side .m{color:var(--muted);font-size:12px}
+.cv-side .fw{border-top:1px solid var(--line);padding:9px 0}
+.cv-back{border:0;background:none;color:var(--blue-strong);padding:0 0 6px}
+.cv-src{margin:8px 0;padding:7px 10px;background:#fff7e0;border:1px solid #e8d28a;border-radius:4px;color:var(--ink)}
+.cv-list{list-style:none;margin:0;padding:0}.cv-list button{display:flex;width:100%;justify-content:space-between;gap:8px;border:0;border-bottom:1px solid var(--line);background:none;padding:6px 0;text-align:left;color:var(--ink)}
+.cv-list button:hover{background:var(--blue-lightest)}.cv-list span{color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap}
+.cv-badge{display:inline-block;border:1px solid var(--grey-border);border-radius:9px;padding:0 7px;font-size:11px;color:var(--text)}
+.cv-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:8px 0 18px}
+.cv-tile{border:1px solid var(--line);border-radius:4px;padding:11px 13px}.cv-tile .v{font-size:25px;font-weight:500;color:var(--ink)}.cv-tile .l{font-size:13px}
+.cv h2.s{margin:26px 0 4px;font-size:20px}
+.cv-key{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;margin:8px 0}.cv-key i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.cv-ch{display:grid;grid-template-columns:170px minmax(0,1fr);gap:0 10px;font-size:13px;max-width:1100px}
+.cv-ch .n{padding:5px 0;text-align:right;color:var(--ink);align-self:center}.cv-ch .n button{border:0;background:none;color:var(--blue-strong);padding:0;text-align:right}
+.cv-ch .b{padding:5px 0;border-left:1px solid var(--grey-border)}
+.cv-row{display:flex;align-items:center;height:13px;margin:2px 0}.cv-row .x{height:100%;flex:none;margin-right:1px}.cv-row .x:last-of-type{border-radius:0 3px 3px 0}
+.cv-row em{font-style:normal;font-size:12px;margin-left:5px;white-space:nowrap;color:var(--text);font-variant-numeric:tabular-nums}
+.cv-tw{overflow-x:auto;border:1px solid var(--line);border-radius:4px}
+.cv table{border-collapse:collapse;width:100%;font-size:13px}.cv th,.cv td{padding:6px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.cv th{position:sticky;top:0;background:#fff;color:var(--ink)}.cv td.r,.cv th.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cv details{margin:14px 0;max-width:900px}.cv summary{cursor:pointer;color:var(--blue-strong)}
+@media(max-width:900px){.cv-main{grid-template-columns:1fr}.cv-map{height:460px}.cv-side{border-left:0;border-top:1px solid var(--line);height:auto;max-height:420px}.cv-ch{grid-template-columns:104px minmax(0,1fr)}.cv-leg{position:static;max-width:none;border:0;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:4px 18px}.cv-leg .g{margin-top:0}.cv-seg{display:flex;flex-wrap:wrap}.cv-seg button{padding:6px 9px}}
+.cv-bt{position:fixed;z-index:30;pointer-events:none;background:#fff;border:1px solid var(--grey-border);border-radius:4px;box-shadow:0 3px 14px rgba(0,0,0,.18);padding:8px 10px;font-size:13px;width:270px}.cv-bt b{color:var(--ink)}
+</style>
+<div class="cv" id="cv">
+<p class="cv-intro">Where OCHA's anticipatory action frameworks work, over the humanitarian needs and response plans of the same year. Allocations outside a framework are not included. Drag to turn the globe, scroll to zoom, click a country to go to it.</p>
+<div class="cv-bar">
+ <fieldset class="cv-g"><legend>Year</legend><div class="cv-seg" id="cv-year"></div></fieldset>
+ <fieldset class="cv-g"><legend>Money on the map</legend><div class="cv-seg" id="cv-money"></div></fieldset>
+ <fieldset class="cv-g"><legend>Funds</legend><div id="cv-fund"></div></fieldset>
+</div>
+<div class="cv-bar">
+ <fieldset class="cv-g"><legend>Colour the plan's areas by</legend><div class="cv-seg" id="cv-fill"></div></fieldset>
+ <fieldset class="cv-g"><legend>Show only plan areas</legend><div id="cv-only"></div></fieldset>
+ <fieldset class="cv-g"><legend>Framework areas</legend><div id="cv-aa"></div></fieldset>
+</div>
+<div class="cv-bar">
+ <fieldset class="cv-g"><legend>Framework status</legend><div id="cv-st"></div></fieldset>
+ <fieldset class="cv-g"><legend>Hazard</legend><div id="cv-hz"></div></fieldset>
+</div>
+<div class="cv-main">
+ <div class="cv-map" id="cv-map"><canvas id="cv-c" tabindex="0" role="application" aria-label="Map of framework areas and needs plan areas. Arrow keys move it, plus and minus zoom. The same figures are in the tables below."></canvas>
+  <div class="cv-zoom"><button type="button" id="cv-in" aria-label="Zoom in">+</button><button type="button" id="cv-out" aria-label="Zoom out">−</button><button type="button" id="cv-world" class="w" title="Whole world" aria-label="Whole world">All</button></div>
+  <div class="cv-note" id="cv-note" role="status" hidden></div><div class="cv-tip" id="cv-tip" hidden></div></div>
+ <div class="cv-leg" id="cv-leg"></div>
+ <div class="cv-side" id="cv-side" aria-live="polite"></div>
+</div>
+<p class="cv-src" id="cv-src" hidden></p>
+<!--MAPNOTES-->
+<h2 class="s" id="cv-h1"></h2><p class="cv-intro" id="cv-p1"></p>
+<div class="cv-tiles" id="cv-tiles"></div>
+<div class="cv-bar"><fieldset class="cv-g"><legend>Show</legend><div class="cv-seg" id="cv-by"></div></fieldset></div>
+<div class="cv-key" id="cv-key"></div><div id="cv-chart"></div><div class="cv-bt" id="cv-bt" hidden></div>
+<h2 class="s" id="cv-h2"></h2><p class="cv-intro" id="cv-p2"></p>
+<div class="cv-tiles" id="cv-tiles2"></div><div class="cv-tw" id="cv-tab"></div>
+<details><summary>How this page is made</summary><div id="cv-how"></div></details>
+</div>
+<!--SCRIPT-->

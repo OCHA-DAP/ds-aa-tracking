@@ -61,7 +61,7 @@ check_stage() (
   # every file about to be uploaded, as paths relative to the site root
   FILES=$(find . -type f | sed 's|^\./||' | sort)
   BAD=$(echo "$FILES" | grep "/" | grep -v -E "^$ADMIN/([A-Za-z0-9_.-]+\.html|pdf\.min\.js|pdf\.worker\.min\.js)$" \
-        | grep -v -E "^$DEV/([A-Za-z0-9_.-]+\.html|adm-[A-Z]{3}\.json|chart\.umd\.js|sankey\.js|unocha\.css|roboto(-italic|-condensed)?\.woff2|ocha-logo\.svg)$" \
+        | grep -v -E "^$DEV/([A-Za-z0-9_.-]+\.html|adm-[A-Z]{3}\.json|cov-([A-Z]{3}|world)\.json|chart\.umd\.js|sankey\.js|unocha\.css|roboto(-italic|-condensed)?\.woff2|ocha-logo\.svg)$" \
         | grep -v -E "^$DEV/media/[0-9a-f]{16}-w[0-9]+\.jpg$" || true)
   if [ -n "$BAD" ]; then
     echo "FATAL: nested path outside $ADMIN/, $DEV/ and $DEV/media/ — aborting" >&2
@@ -175,6 +175,8 @@ done
 # the development map keeps them all (build_site.write_site)
 cp site_build/adm-*.json "$STAGE"/
 cp site_build/$DEV/adm-*.json "$STAGE/$DEV"/
+# the Coverage page's boundaries (D274), names and shapes only: the development site alone
+if [ -f site_build/$DEV/coverage.html ]; then cp site_build/$DEV/cov-*.json "$STAGE/$DEV"/; fi
 # the open layer (unencrypted by design; the build already checked it for the proxy token)
 for f in $(open_files site_build); do cp "site_build/$f" "$STAGE/$f"; done
 touch "$STAGE/.nojekyll"
