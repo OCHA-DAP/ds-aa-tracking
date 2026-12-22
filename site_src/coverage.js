@@ -13,8 +13,10 @@ const SEV = {1: ['Minimal', '#fdeee3'], 2: ['Stress', '#fbcfae'], 3: ['Severe', 
 const STEP = [1, 10e3, 50e3, 100e3, 250e3], STEPL = ['under 10,000', '10,000 to 50,000', '50,000 to 100,000', '100,000 to 250,000', 'over 250,000'];
 const RAMP = {p: ['#ece4f3', '#cfb8df', '#ab86c5', '#8254a3', '#542a75'], t: ['#e0f0e2', '#b3d9b9', '#7dba88', '#458f56', '#1d5f30']};
 const NIL = '#e4e7e9', LAND = '#f4f3f0', SEA = '#dfe8ed', AA = '#0077B8', AAD = '#005392';
+// yes or no: [people there, people there and a framework]; FW: a framework area without them
+const YES = {p: ['#cfb8df', '#542a75'], t: ['#b3d9b9', '#1d5f30']}, FW = '#3f93c9';
 const FILLS = {s: 'Severity', p: 'People in need', t: 'People targeted', n: 'Nothing'};
-const S = {y: Math.max(...Object.keys(C.areas).map(Number).filter(y => C.years.includes(y)), C.years[0]) || NOW, fill: 's', money: 'pre', funds: {cerf: 1, cbpf: 1, rhpf: 1}, aa: 1, st: {active: 1, updating: 1, development: 0},
+const S = {y: Math.max(...Object.keys(C.areas).map(Number).filter(y => C.years.includes(y)), C.years[0]) || NOW, fill: 's', money: 'pre', funds: {cerf: 1, cbpf: 1, rhpf: 1}, aa: 1, bin: 0, st: {active: 1, updating: 1, development: 0},
            hz: Object.fromEntries(Object.keys(C.hz).map(h => [h, 1])), only: {p: 0, t: 0, a: 0}, iso: null, by: 'country'};
 
 // ---------- what counts under the switches
@@ -73,9 +75,10 @@ function colour(a, j){
   if (S.fill === 'n') return null;
   const v = val(a, S.fill, j);
   if (S.fill === 's') return v ? SEV[v][1] : null;
-  if (v == null) return null; if (!v) return NIL;
+  if (v == null) return null; if (!v) return NIL; if (yesno()) return YES[S.fill][0];
   let k = 0; while (k < 4 && v >= STEP[k + 1]) k++;
   return RAMP[S.fill][k]; }
+const yesno = () => !!S.bin && 'pt'.includes(S.fill);
 function passes(a, j, iso){ return !(S.only.p && !(val(a, 'p', j) > 0)) && !(S.only.t && !(val(a, 't', j) > 0)) && !(S.only.a && !(CV[iso] && CV[iso].get(j) >= .1)); }
 let bubbles = [], HOT = null;
 function draw(){
@@ -93,14 +96,18 @@ function draw(){
       if (c) { if (!by.has(c)) by.set(c, []); by.get(c).push(s); } edges.push(s); }); }
   by.forEach((ss, c) => { ctx.beginPath(); ss.forEach(s => path(rings(s))); ctx.fillStyle = c; ctx.fill('evenodd'); ctx.strokeStyle = c; ctx.lineWidth = .7; ctx.stroke(); });
   if (S.fill === 'n' && Object.values(S.only).some(Boolean)) { ctx.beginPath(); edges.forEach(s => path(rings(s))); ctx.fillStyle = '#cfd6da'; ctx.fill('evenodd'); }
-  if (v.z >= 3.6) { ctx.beginPath(); edges.forEach(s => path(rings(s))); ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = v.z > 5 ? .8 : .4; ctx.stroke(); }
-  // where the frameworks work: hatched, with an outline
+  const seams = () => { if (v.z >= 3.6) { ctx.beginPath(); edges.forEach(s => path(rings(s))); ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = v.z > 5 ? .8 : .4; ctx.stroke(); } };
+  seams();
+  // where the frameworks work: hatched, with an outline; as yes or no, in plain colours
   if (S.aa) { const on = [], dash = [], nat = new Set(), un = new Set();
     FS.forEach(x => { if (!x.sc || x.sc.apx) { un.add(x.iso); return; } if (x.sc.nat) nat.add(x.iso);
       x.sc.u.forEach(([l, k]) => { const s = ((SHAPE[x.iso] || {})[l] || new Map()).get(k); if (s) (x.r.st === 'development' ? dash : on).push(s); }); });
     const land = i => (base.find(b => b.c === i) || {r: []}).r;
     if (on.length || nat.size || dash.length) { ctx.beginPath(); [...on, ...dash].forEach(s => path(rings(s))); nat.forEach(i => path(land(i)));
-      if (S.fill === 'n') { ctx.fillStyle = 'rgba(100,189,234,.45)'; ctx.fill(); } ctx.fillStyle = HATCH; ctx.fill(); }
+      if (yesno()) { ctx.save(); ctx.clip(); ctx.fillStyle = FW; ctx.fillRect(0, 0, v.W, v.H);
+        const [c, both] = YES[S.fill]; ctx.beginPath(); (by.get(c) || []).forEach(s => path(rings(s))); ctx.fillStyle = both; ctx.fill('evenodd'); ctx.strokeStyle = both; ctx.lineWidth = .7; ctx.stroke();
+        seams(); ctx.restore(); }
+      else { if (S.fill === 'n') { ctx.fillStyle = 'rgba(100,189,234,.45)'; ctx.fill(); } ctx.fillStyle = HATCH; ctx.fill(); } }
     ctx.strokeStyle = AAD; ctx.lineWidth = v.z > 4 ? 1.7 : 1;
     ctx.beginPath(); on.forEach(s => path(rings(s))); nat.forEach(i => path(land(i))); ctx.stroke();
     ctx.setLineDash([5, 3]); ctx.beginPath(); dash.forEach(s => path(rings(s))); ctx.stroke();
@@ -173,7 +180,7 @@ function describe(x, y){
   const h = at(x, y); if (!h) return null;
   const a = areas(h.iso), known = hasPlan(h.iso) || FS.some(f => f.iso === h.iso); if (!known) return null;
   const s = h.hit; let html = `<h4>${esc(s && s.nm || cname(h.iso))}</h4><div class='u'>${esc([s && s.nm && s.up && s.up !== s.nm ? s.up : '', s && s.nm ? cname(h.iso) : '', S.y].filter(Boolean).join(', '))}${a && a.pre && h.j >= 0 ? ' · preliminary' : ''}</div>`;
-  html += h.j >= 0 ? areaRows(h.iso, h.j) : `<div>${!hasPlan(h.iso) ? 'No needs and response plan in ' + S.y + '.' : a ? 'The plan has no figures for this area.' : 'The plan has no figures by area here for ' + S.y + '.'}</div>`;
+  html += h.j >= 0 ? areaRows(h.iso, h.j) : `<div>${!hasPlan(h.iso) ? 'No needs and response plan in ' + S.y + '.' : a ? 'The plan has no figures for this area.' : 'This page has no figures by area here for ' + S.y + '.'}</div>`;
   h.fw.forEach(f => { const c = covOf(f), sh = h.j >= 0 && Array.isArray(c) ? (c.find(q => q[0] === h.j) || [0, 0])[1] : 1;
     html += `<div class='f'>${fwHead(f)}<div class='u'>${f.sc.nat ? 'whole country' : sh < 1 ? `covers about ${Math.round(sh * 100)}% of this area's land` : 'covers this area'} · figures for the whole framework</div>${fwRows(f)}</div>`; });
   FS.filter(f => f.iso === h.iso && (!f.sc || f.sc.apx)).forEach(f => { html += `<div class='f'>${fwHead(f)}<div class='u'>its areas are not recorded in the tracker</div>${fwRows(f)}</div>`; });
@@ -273,26 +280,29 @@ function note(t){ const n = $('cv-note'); n.hidden = !t; n.textContent = t || ''
 function legend(){
   const r = (c, t) => `<div class='r'><span class='s' style='background:${c}'></span>${t}</div>`; let h = '';
   if (S.fill === 's' && hasFill('s')) h += '<b>Severity of needs, all sectors</b>' + [1, 2, 3, 4, 5].map(k => r(SEV[k][1], `${k}, ${SEV[k][0]}`)).join('');
-  if ('pt'.includes(S.fill) && hasFill(S.fill)) h += `<b>${FILLS[S.fill]}, by area</b>` + r(NIL, 'nobody') + STEPL.map((t, k) => r(RAMP[S.fill][k], t)).join('');
-  if (S.aa) h += `<div class='${h ? 'g' : ''}'>` + r(`repeating-linear-gradient(135deg,${AAD} 0 1.5px,#fff 1.5px 5px);border:1.5px solid ${AAD}`, 'Framework area') + r(`#fff;border:1.5px dashed ${AAD}`, 'in development') + r(`#fff;border:1.5px dotted ${AAD}`, 'areas not recorded') + '</div>';
+  const w = S.fill === 't' ? 'Targeted' : 'In need', nob = S.fill === 't' ? 'Nobody targeted' : 'Nobody in need';
+  if (yesno()) h += `<b>${FILLS[S.fill]}, yes or no</b>` + (hasFill(S.fill) ? (S.aa ? r(YES[S.fill][1], w + ', in a framework area') : '') + r(YES[S.fill][0], w + (S.aa ? ', no framework there' : '')) + (S.aa ? r(FW, `Framework area, ${nob.toLowerCase()} or no plan figures`) : '') + r(NIL, nob + (S.aa ? ', no framework there' : '')) : S.aa ? r(FW, 'Framework area') : '');
+  else if ('pt'.includes(S.fill) && hasFill(S.fill)) h += `<b>${FILLS[S.fill]}, by area</b>` + r(NIL, 'nobody') + STEPL.map((t, k) => r(RAMP[S.fill][k], t)).join('');
+  if (S.aa) h += `<div class='${h ? 'g' : ''}'>` + (yesno() ? r(`#fff;border:1.5px solid ${AAD}`, 'edge of a framework area') : r(`repeating-linear-gradient(135deg,${AAD} 0 1.5px,#fff 1.5px 5px);border:1.5px solid ${AAD}`, 'Framework area')) + r(`#fff;border:1.5px dashed ${AAD}`, 'in development') + r(`#fff;border:1.5px dotted ${AAD}`, 'areas not recorded') + '</div>';
   if (S.money !== 'off') h += `<div class='${h ? 'g' : ''}'>` + r(`${S.money === 'pre' ? '#002E6E' : '#27833A'};border-radius:50%;width:12px`, moneyLabel()) + '</div>';
   $('cv-leg').innerHTML = h; $('cv-leg').hidden = !h; }
 function update(){
   recount(); SYNC.forEach(f => f()); legend(); side(); stats(); tip(null);
   const m = [];
-  if (!C.areas[S.y]) m.push(`The plans have no figures by area before ${Math.min(...Object.keys(C.areas).concat(NOW + 2))}. The map shows the frameworks only.`.replace(/before \d+/, z => S.y < NOW ? z : 'for ' + S.y));
+  if (!C.areas[S.y]) m.push(`This page has no figures by area before ${Math.min(...Object.keys(C.areas).concat(NOW + 2))}. The map shows the frameworks only.`.replace(/before \d+/, z => S.y < NOW ? z : 'for ' + S.y));
   else if (!hasFill(S.fill)) m.push({s: `Severity by area is not available for ${S.y}.`, t: `The ${S.y} plans' targets by area are not available yet. The national targets are in the chart below.`, p: `People in need by area is not available for ${S.y}.`}[S.fill]);
   else if (S.only.t && !hasFill('t')) m.push(`The ${S.y} plans' targets by area are not available, so no area can be shown as targeted.`);
   if (S.money === 'rel' && S.y > NOW) m.push(`Nothing has been disbursed for ${S.y} yet.`);
   const src = [...new Set(Object.values(C.areas[S.y] || {}).map(a => a.note).filter(Boolean))].join(' ').replaceAll('{year}', S.y);
   $('cv-src').hidden = !src; $('cv-src').textContent = src;
   note(m.join(' ')); hash(); map.redraw(); }
-function hash(){ history.replaceState(null, '', '#' + [S.y, S.fill, S.money, S.iso].filter(Boolean).join('/')); }
+function hash(){ history.replaceState(null, '', '#' + [S.y, S.fill + (yesno() ? 'b' : ''), S.money, S.iso].filter(Boolean).join('/')); }
 function start(){ map.view.z = map.minZoom(); map.clampView(); if (S.iso) { const i = S.iso; go(i, 1); } }
 const [y0, f0, m0, i0] = location.hash.slice(1).split('/');
-if (C.years.includes(+y0)) S.y = +y0; if (FILLS[f0]) S.fill = f0; if (['pre', 'rel', 'off'].includes(m0)) S.money = m0; if (C.ctry[i0]) S.iso = i0;
+if (C.years.includes(+y0)) S.y = +y0; if (/^[pt]b$/.test(f0)) { S.fill = f0[0]; S.bin = 1; } else if (FILLS[f0]) S.fill = f0; if (['pre', 'rel', 'off'].includes(m0)) S.money = m0; if (C.ctry[i0]) S.iso = i0;
 seg('cv-year', C.years.map(y => [y, y]), () => S.y, k => { S.y = +k; });
 seg('cv-fill', Object.entries(FILLS), () => S.fill, k => { S.fill = k; }, k => !hasFill(k));
+seg('cv-bin', [['0', 'Numbers'], ['1', 'Yes or no']], () => 'pt'.includes(S.fill) ? S.bin : '', k => { S.bin = +k; if (!'pt'.includes(S.fill)) S.fill = 'p'; });
 seg('cv-money', [['pre', 'Pre-arranged'], ['rel', 'Disbursed'], ['off', 'None']], () => S.money, k => { S.money = k; });
 seg('cv-by', [['country', 'By country'], ['region', 'By region'], ['all', 'All plans together']], () => S.by, k => { S.by = k; });
 ticks('cv-fund', Object.entries(FUND), S.funds);
@@ -305,7 +315,7 @@ $('cv-in').onclick = () => map.zoomBy(1); $('cv-out').onclick = () => map.zoomBy
 document.addEventListener('keydown', e => { if (e.key === 'Escape') tip(null); });
 $('cv-how').innerHTML = `<p>Frameworks, money and people come from the AA tracker, under the same year rules as the Map. Frameworks in development are left out until their box is ticked. A past year shows what was in place that year, and disbursed money counts in the year of the activation it paid for (the tracker does not hold the day each payment was made). From ${NOW} on, the frameworks are shown as they stand today.${C.made ? ` Plan figures read on ${C.made}.` : ''}</p>
 <p>Area figures come from each year's needs and response plans, for the countries that published them. Where a year has no targets by area, the national ones are in the charts.</p>
-<p>Frameworks and plans often use different areas, so the two are compared by land area. A plan area counts as covered when frameworks take up at least 90% of it, and as partly covered from 10%. In the charts, the covered share of a country's areas is applied to the plan's national figure.</p>
+<p>Frameworks and plans often use different areas, so the two are compared by land area. Shown as yes or no, the map marks where the two overlap. A plan area counts as covered when frameworks take up at least 90% of it, and as partly covered from 10%. In the charts, the covered share of a country's areas is applied to the plan's national figure.</p>
 <p>A framework's people covered, targeted and reached are recorded for the framework as a whole. The tracker does not hold them by area.</p>
 <p>The map keeps areas in proportion: the whole world is drawn in the Equal Earth projection, and the drawing changes gradually to one centred on the view as you zoom in.</p>`;
 if (/[?&]debug\b/.test(location.search)) window.CVD = {S, C, map, SHAPE, update, go, at, shown, share, CV: () => CV};
