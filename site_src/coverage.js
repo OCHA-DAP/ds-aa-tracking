@@ -15,9 +15,9 @@ const RAMP = {p: ['#ece4f3', '#cfb8df', '#ab86c5', '#8254a3', '#542a75'], t: ['#
 const NIL = '#e4e7e9', LAND = '#f4f3f0', SEA = '#dfe8ed', AA = '#0077B8', AAD = '#005392';
 // yes or no: [people there, people there and a framework]; FW: a framework area without them
 const YES = {p: ['#cfb8df', '#542a75'], t: ['#b3d9b9', '#1d5f30']}, FW = '#3f93c9';
-const FILLS = {s: 'Severity', p: 'People in need', t: 'People targeted', n: 'Nothing'};
+const FILLS = {s: 'Severity', p: 'People in need', t: 'People targeted'};
 const S = {y: Math.max(...Object.keys(C.areas).map(Number).filter(y => C.years.includes(y)), C.years[0]) || NOW, fill: 's', money: 'pre', funds: {cerf: 1, cbpf: 1, rhpf: 1}, aa: 1, bin: 0, st: {active: 1, updating: 1, development: 0},
-           hz: Object.fromEntries(Object.keys(C.hz).map(h => [h, 1])), only: {p: 0, t: 0, a: 0}, iso: null, by: 'country'};
+           hz: Object.fromEntries(Object.keys(C.hz).map(h => [h, 1])), only: {p: 0, t: 0, a: 0}, on: {aa: 1, hn: 1}, iso: null, by: 'country'};
 
 // ---------- what counts under the switches
 const allFunds = () => Object.values(S.funds).every(Boolean);
@@ -25,7 +25,7 @@ const sumFunds = o => Object.entries(o || {}).reduce((a, [k, v]) => a + (k === '
 const rel = r => r.acts.reduce((a, x) => a + (x[2] === 'all' ? (allFunds() ? x[3] : 0) : S.funds[x[2]] ? x[3] : 0), 0);
 // a framework of the year: its status and hazard ticked, and money from a ticked fund (all ticked: any)
 function shown(){
-  const out = [];
+  const out = []; if (!S.on.aa) return out;
   for (const f of C.fw) { const r = f.y[S.y]; if (!r || !S.hz[f.hz]) continue;
     if (r.st === 'retired' ? !S.st.active : !S.st[r.st]) continue;
     if (!allFunds() && !sumFunds(r.pre) && !rel(r)) continue;
@@ -33,9 +33,11 @@ function shown(){
   return out; }
 const moneyLabel = () => S.money === 'rel' ? 'Disbursed in ' + S.y : S.y >= NOW ? 'Pre-arranged, in place today' : 'Pre-arranged in ' + S.y;
 const money = x => S.money === 'pre' ? sumFunds(x.r.pre) : S.money === 'rel' ? rel(x.r) : 0;
-const areas = (iso, y) => (C.areas[y == null ? S.y : y] || {})[iso];
+const areas = iso => S.on.hn ? (C.areas[S.y] || {})[iso] : undefined;
 const hasPlan = i => !!(plan(i) || areas(i));
-const plan = iso => (C.plans[S.y] || {})[iso];
+const plan = iso => S.on.hn ? (C.plans[S.y] || {})[iso] : undefined;
+const planAreas = () => S.on.hn ? Object.keys(C.areas[S.y] || {}) : [];     // countries with figures by area
+const aaMap = () => !!(S.on.aa && S.aa);                                     // the framework areas are drawn
 const covOf = x => x.sc && !x.sc.apx ? x.sc.nat ? 'all' : (C.ov[`${S.y}|${x.iso}|${x.sid}`] || {}).a : null;
 // how much of each plan area the shown frameworks of a country cover: Map(position in the record -> share)
 function covered(iso, fs){
@@ -45,7 +47,7 @@ function covered(iso, fs){
   return m; }
 const people = r => { let t = 0, d = 0, nt = 0, nd = 0; r.acts.forEach(a => { if (a[4] != null) { t += a[4]; nt++; } if (a[5] != null) { d += a[5]; nd++; } }); return {t: nt ? t : null, d: nd ? d : null}; };
 let FS = [], CV = {};
-function recount(){ FS = shown(); CV = {}; for (const i in C.areas[S.y] || {}) CV[i] = covered(i, FS); }
+function recount(){ FS = shown(); CV = {}; planAreas().forEach(i => { CV[i] = covered(i, FS); }); }
 
 // ---------- geometry
 let W = null; const FINE = {}, SHAPE = {};   // SHAPE[iso][layer] = Map(position -> {nm, up, coarse, fine})
@@ -72,43 +74,42 @@ function hatch(col, gap, w){ const d = map.dpr || 1, c = document.createElement(
 let HATCH = null, HD = 0;
 const val = (a, k, j) => a[k] ? a[k][j] : null;
 function colour(a, j){
-  if (S.fill === 'n') return null;
   const v = val(a, S.fill, j);
   if (S.fill === 's') return v ? SEV[v][1] : null;
   if (v == null) return null; if (!v) return NIL; if (yesno()) return YES[S.fill][0];
   let k = 0; while (k < 4 && v >= STEP[k + 1]) k++;
   return RAMP[S.fill][k]; }
-const yesno = () => !!S.bin && 'pt'.includes(S.fill);
-function passes(a, j, iso){ return !(S.only.p && !(val(a, 'p', j) > 0)) && !(S.only.t && !(val(a, 't', j) > 0)) && !(S.only.a && !(CV[iso] && CV[iso].get(j) >= .1)); }
+const yesno = () => !!(S.on.hn && S.bin && 'pt'.includes(S.fill));
+function passes(a, j, iso){ return !(S.only.p && !(val(a, 'p', j) > 0)) && !(S.only.t && !(val(a, 't', j) > 0)) && !(S.only.a && S.on.aa && !(CV[iso] && CV[iso].get(j) >= .1)); }
 let bubbles = [], HOT = null;
 function draw(){
   const v = map.view, d = map.dpr, R = map.frameRadius();
   ctx.setTransform(d, 0, 0, d, 0, 0); ctx.clearRect(0, 0, v.W, v.H);
   const near = v.z >= 3.6; if (HD !== d + '' + near) { HATCH = hatch('rgba(0,83,146,.75)', near ? 7 : 4, near ? 1.3 : .8); HD = d + '' + near; }
   ctx.lineJoin = 'round';
-  ctx.beginPath(); map.traceWorld(ctx); ctx.fillStyle = SEA; ctx.fill();
+  // the world's edge is in view only at the widest zooms; past them the sea fills the frame
+  ctx.fillStyle = SEA; if (v.t > 0) ctx.fillRect(0, 0, v.W, v.H); else { ctx.beginPath(); map.traceWorld(ctx); ctx.fill(); }
   const path = rs => { let n = 0; rs.forEach(r => { if (map.inFrame(r, R)) { map.traceRing(ctx, r); n++; } }); return n; };
   ctx.beginPath(); base.forEach(b => path(b.r)); ctx.fillStyle = LAND; ctx.fill('evenodd'); ctx.strokeStyle = LAND; ctx.lineWidth = .6; ctx.stroke();
   // the plans' areas, one path per colour; a stroke of the same colour closes the seams between them
   const by = new Map(), edges = [];
-  for (const iso in C.areas[S.y] || {}) { const a = areas(iso), L = (SHAPE[iso] || {})[a.L]; if (!L) continue;
+  for (const iso of planAreas()) { const a = areas(iso), L = (SHAPE[iso] || {})[a.L]; if (!L) continue;
     a.i.forEach((k, j) => { const s = L.get(k); if (!s || !passes(a, j, iso)) return; const c = colour(a, j);
       if (c) { if (!by.has(c)) by.set(c, []); by.get(c).push(s); } edges.push(s); }); }
   by.forEach((ss, c) => { ctx.beginPath(); ss.forEach(s => path(rings(s))); ctx.fillStyle = c; ctx.fill('evenodd'); ctx.strokeStyle = c; ctx.lineWidth = .7; ctx.stroke(); });
-  if (S.fill === 'n' && Object.values(S.only).some(Boolean)) { ctx.beginPath(); edges.forEach(s => path(rings(s))); ctx.fillStyle = '#cfd6da'; ctx.fill('evenodd'); }
   const seams = () => { if (v.z >= 3.6) { ctx.beginPath(); edges.forEach(s => path(rings(s))); ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = v.z > 5 ? .8 : .4; ctx.stroke(); } };
-  seams();
+  const yn = yesno() && aaMap(); if (!yn) seams();
   // where the frameworks work: hatched, with an outline; as yes or no, in plain colours
-  if (S.aa) { const on = [], dash = [], nat = new Set(), un = new Set();
+  if (aaMap()) { const on = [], dash = [], nat = new Set(), un = new Set();
     FS.forEach(x => { if (!x.sc || x.sc.apx) { un.add(x.iso); return; } if (x.sc.nat) nat.add(x.iso);
       x.sc.u.forEach(([l, k]) => { const s = ((SHAPE[x.iso] || {})[l] || new Map()).get(k); if (s) (x.r.st === 'development' ? dash : on).push(s); }); });
     const land = i => (base.find(b => b.c === i) || {r: []}).r;
     if (on.length || nat.size || dash.length) { ctx.beginPath(); [...on, ...dash].forEach(s => path(rings(s))); nat.forEach(i => path(land(i)));
       if (yesno()) { ctx.save();   // for a whole country, the plan areas past its drawn coast count too
         nat.forEach(i => { const q = areas(i), L = q && (SHAPE[i] || {})[q.L]; if (L) q.i.forEach(k => { const s = L.get(k); if (s) path(rings(s)); }); }); ctx.clip(); ctx.fillStyle = FW; ctx.fillRect(0, 0, v.W, v.H);
-        const [c, both] = YES[S.fill]; ctx.beginPath(); (by.get(c) || []).forEach(s => path(rings(s))); ctx.fillStyle = both; ctx.fill('evenodd'); ctx.strokeStyle = both; ctx.lineWidth = .7; ctx.stroke();
-        seams(); ctx.restore(); }
-      else { if (S.fill === 'n') { ctx.fillStyle = 'rgba(100,189,234,.45)'; ctx.fill(); } ctx.fillStyle = HATCH; ctx.fill(); } }
+        const [c, both] = YES[S.fill]; ctx.beginPath(); (by.get(c) || []).forEach(s => path(rings(s))); ctx.fillStyle = both; ctx.fill('evenodd'); ctx.strokeStyle = both; ctx.lineWidth = .7; ctx.stroke(); ctx.restore(); }
+      else { if (!S.on.hn) { ctx.fillStyle = 'rgba(100,189,234,.45)'; ctx.fill(); } ctx.fillStyle = HATCH; ctx.fill(); } }
+    if (yn) seams();
     ctx.strokeStyle = AAD; ctx.lineWidth = v.z > 4 ? 1.7 : 1;
     ctx.beginPath(); on.forEach(s => path(rings(s))); nat.forEach(i => path(land(i))); ctx.stroke();
     ctx.setLineDash([5, 3]); ctx.beginPath(); dash.forEach(s => path(rings(s))); ctx.stroke();
@@ -117,7 +118,7 @@ function draw(){
   for (const [t, dsh, w] of [['1', [], .8], ['2', [], .8], ['3', [5, 3], .9], ['4', [1.5, 2.5], 1.1]]) {
     ctx.beginPath(); (lines[t] || []).forEach(r => { if (map.inFrame(r, R)) map.traceLine(ctx, r); }); ctx.setLineDash(dsh); ctx.strokeStyle = '#7c868b'; ctx.lineWidth = w; ctx.stroke(); }
   ctx.setLineDash([]);
-  if (v.t < .3) { ctx.beginPath(); map.traceWorld(ctx); ctx.strokeStyle = '#b9c2c6'; ctx.lineWidth = 1; ctx.stroke(); }
+  if (v.t === 0) { ctx.beginPath(); map.traceWorld(ctx); ctx.strokeStyle = '#b9c2c6'; ctx.lineWidth = 1; ctx.stroke(); }
   if (HOT) { ctx.beginPath(); path(rings(HOT)); ctx.strokeStyle = '#111'; ctx.lineWidth = 2; ctx.stroke(); }
   drawMoney(v); }
 function drawMoney(v){
@@ -140,7 +141,7 @@ function drawMoney(v){
     bubbles.push([b.X, b.Y, Math.max(b.r, big ? 14 : 9), b.iso, b.m]); });
   // country names, for the countries with a framework or a plan, where there is room
   ctx.font = '500 12px "Roboto Condensed", Arial, sans-serif';
-  if (v.z > 2.7) new Set([...FS.map(x => x.iso), ...Object.keys(C.areas[S.y] || {})]).forEach(iso => { const c = (C.ctry[iso] || {}).c; if (!c) return; const p = map.projectLL(c[1], c[0]); if (!p) return;
+  if (v.z > 2.7) new Set([...FS.map(x => x.iso), ...planAreas()]).forEach(iso => { const c = (C.ctry[iso] || {}).c; if (!c) return; const p = map.projectLL(c[1], c[0]); if (!p) return;
     const X = map.scrX(p[0]), b = put.find(o => o.iso === iso), Y = map.scrY(p[1]) - (b ? Math.max(b.r, 11) + 9 : 0), n = cname(iso), w = ctx.measureText(n).width, q = [X - w / 2 - 2, Y - 7, X + w / 2 + 2, Y + 7, iso];
     if (boxes.some(o => o[4] !== iso && q[0] < o[2] && q[2] > o[0] && q[1] < o[3] && q[3] > o[1])) return; boxes.push(q);
     ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 3; ctx.strokeText(n, X, Y); ctx.fillStyle = '#262626'; ctx.fillText(n, X, Y); }); }
@@ -181,7 +182,7 @@ function describe(x, y){
   const h = at(x, y); if (!h) return null;
   const a = areas(h.iso), known = hasPlan(h.iso) || FS.some(f => f.iso === h.iso); if (!known) return null;
   const s = h.hit; let html = `<h4>${esc(s && s.nm || cname(h.iso))}</h4><div class='u'>${esc([s && s.nm && s.up && s.up !== s.nm ? s.up : '', s && s.nm ? cname(h.iso) : '', S.y].filter(Boolean).join(', '))}${a && a.pre && h.j >= 0 ? ' · preliminary' : ''}</div>`;
-  html += h.j >= 0 ? areaRows(h.iso, h.j) : `<div>${!hasPlan(h.iso) ? 'No needs and response plan in ' + S.y + '.' : a ? 'The plan has no figures for this area.' : 'This page has no figures by area here for ' + S.y + '.'}</div>`;
+  html += h.j >= 0 ? areaRows(h.iso, h.j) : !S.on.hn ? (h.fw.length || FS.some(f => f.iso === h.iso && (!f.sc || f.sc.apx)) ? '' : '<div>No framework area here.</div>') : `<div>${!hasPlan(h.iso) ? 'No needs and response plan in ' + S.y + '.' : a ? 'The plan has no figures for this area.' : 'This page has no figures by area here for ' + S.y + '.'}</div>`;
   h.fw.forEach(f => { const c = covOf(f), sh = h.j >= 0 && Array.isArray(c) ? (c.find(q => q[0] === h.j) || [0, 0])[1] : 1;
     html += `<div class='f'>${fwHead(f)}<div class='u'>${f.sc.nat ? 'whole country' : sh < 1 ? `covers about ${Math.round(sh * 100)}% of this area's land` : 'covers this area'} · figures for the whole framework</div>${fwRows(f)}</div>`; });
   FS.filter(f => f.iso === h.iso && (!f.sc || f.sc.apx)).forEach(f => { html += `<div class='f'>${fwHead(f)}<div class='u'>its areas are not recorded in the tracker</div>${fwRows(f)}</div>`; });
@@ -202,15 +203,19 @@ function lines_(iso){ const a = areas(iso), p = plan(iso), out = []; if (!a) ret
   return out; }
 function side(){
   const el = $('cv-side');
+  if (!S.on.aa && !S.on.hn) { el.innerHTML = `<h2>${S.iso ? esc(cname(S.iso)) : S.y}</h2><p>Frameworks and plans are both switched off.</p>`; return; }
+  if (!S.iso && !S.on.aa) { const is = [...new Set([...Object.keys(C.plans[S.y] || {}), ...planAreas()])].sort((a, b) => cname(a).localeCompare(cname(b)));
+    el.innerHTML = `<h2>${S.y}</h2><div class='m'>People in need. Choose a country to go to it.</div><ul class='cv-list'>` + is.map(i => `<li><button type='button' data-iso='${i}'>${esc(cname(i))}<span>${ppl((plan(i) || [])[0])}</span></button></li>`).join('') + '</ul>'; return; }
   if (!S.iso) { const by = {}; FS.forEach(x => { (by[x.iso] = by[x.iso] || []).push(x); });
     el.innerHTML = `<h2>${S.y}</h2><div class='m'>${plural(FS.length, 'framework')} in ${Object.keys(by).length} countries. Choose one to go to it.</div><ul class='cv-list'>` +
       Object.keys(by).sort((a, b) => cname(a).localeCompare(cname(b))).map(i => `<li><button type='button' data-iso='${i}'>${esc(cname(i))}<span>${esc(by[i].map(x => x.f.hl).join(', '))}</span></button></li>`).join('') + '</ul>'; return; }
   const p = plan(S.iso), a = areas(S.iso), fs = FS.filter(x => x.iso === S.iso), cv = CV[S.iso];
-  let h = `<button type='button' class='cv-back' data-iso=''>← All countries</button><h2>${esc(cname(S.iso))}</h2><div class='m'>${S.y}</div><h3>Needs and response plan</h3>`;
-  if (p) { const q = coverOf(S.iso, 'p', p[0]); h += kv([['People in need', num(p[0])], ['People targeted', num(p[1])], p[2] ? ['Reached', num(p[2])] : null, fs.length ? ['In need in framework areas', !q || (q.x && !q.f && !q.q) ? 'not known' : ppl(q.f) + (q.q ? `, and ${ppl(q.q)} in areas partly covered` : '') + (q.x ? ', rest not known' : '')] : null]);
+  let h = `<button type='button' class='cv-back' data-iso=''>← All countries</button><h2>${esc(cname(S.iso))}</h2><div class='m'>${S.y}</div>`;
+  if (S.on.hn) h += '<h3>Needs and response plan</h3>';
+  if (!S.on.hn) ; else if (p) { const q = coverOf(S.iso, 'p', p[0]); h += kv([['People in need', num(p[0])], ['People targeted', num(p[1])], p[2] ? ['Reached', num(p[2])] : null, fs.length ? ['In need in framework areas', !q || (q.x && !q.f && !q.q) ? 'not known' : ppl(q.f) + (q.q ? `, and ${ppl(q.q)} in areas partly covered` : '') + (q.x ? ', rest not known' : '')] : null]);
     if (!a) h += `<p class='m'>No figures by area for ${S.y}.</p>`; lines_(S.iso).forEach(t => { h += `<p class='m'>${t}</p>`; }); }
   else h += a ? `<p>The plan's national figures are not in our records, only figures by area. It is left out of the charts.</p>` : `<p>No humanitarian needs and response plan in ${S.y}.</p>`;
-  h += `<h3>Frameworks</h3>` + (fs.length ? fs.map(x => { const o = (C.ov[`${S.y}|${x.iso}|${x.sid}`] || {}).u, s = x.sc;
+  if (S.on.aa) h += `<h3>Frameworks</h3>` + (fs.length ? fs.map(x => { const o = S.on.hn && (C.ov[`${S.y}|${x.iso}|${x.sid}`] || {}).u, s = x.sc;
     const where = !s || s.apx ? 'Its areas are not recorded in the tracker.' : wide(x) ? wideName(x) + (s.nat && s.u.length ? `, with ${plural(s.u.length, 'priority area')}` : '') + planIn(x) + '.' : plural(s.u.length, 'area') + (o ? standing(x) : '') + '.';
     return `<div class='fw'>${fwHead(x)}<div class='m'>Version ${esc(x.r.v || '—')}${x.r.vu ? ', valid until ' + esc(x.r.vu) : ''}</div><div>${where}</div>${s && s.miss.length && !s.nat ? `<div class='m'>Not found on the map: ${esc(s.miss.join(', '))}</div>` : ''}${fwRows(x)}${x.f.page ? `<a href='${esc(x.f.page)}'>Framework page</a>` : ''}</div>`; }).join('') : `<p>None shown for ${S.y}.</p>`);
   el.innerHTML = h; el.scrollTop = 0; }
@@ -222,7 +227,7 @@ function planIn(x){ const a = areas(x.iso), c = covOf(x); if (!a || !a.p || !c) 
   return js.length ? `: ${k} areas with people in need` + (js.length - k ? `, ${js.length - k} with nobody in need` : '') + (nl ? `, ${nl} the plan does not list` : '') : ''; }
 const wide = x => x.sc.nat || (x.sc.u[0] || [''])[0][0] === 'z';
 const wideName = x => x.sc.nat ? 'Whole country' : unitName(x, 0).replace(/^t/, 'T');
-function count(x){ if (x.sc && wide(x)) return null;  const o = (C.ov[`${S.y}|${x.iso}|${x.sid}`] || {}).u; if (!o) return null; const c = {2: [], 1: [], 0: [], '-1': []}; o.forEach((v, k) => c[v].push(k)); return c; }
+function count(x){ if (!S.on.hn || (x.sc && wide(x))) return null; const o = (C.ov[`${S.y}|${x.iso}|${x.sid}`] || {}).u; if (!o) return null; const c = {2: [], 1: [], 0: [], '-1': []}; o.forEach((v, k) => c[v].push(k)); return c; }
 function standing(x){ const c = count(x), out = c[0].map(k => unitName(x, k)), no = c[-1].map(k => unitName(x, k)); return (c[2].length ? `, ${c[2].length} with people in need` : '') + (c[1].length ? `, ${c[1].length} inside a larger plan area with people in need` : '') + (out.length ? `, ${out.length} with nobody in need (${esc(out.join(', '))})` : '') + (no.length ? `, ${no.length} the plan does not list (${esc(no.join(', '))})` : ''); }
 
 // ---------- figures under the map
@@ -238,6 +243,9 @@ function coverOf(i, k, n){ const fs = FS.filter(x => x.iso === i); n = n || 0;
   const z = share(i, k); if (!z || !z.tot) return null;
   const f = Math.min(1, z.full / z.tot) * n, q = Math.min(1, z.part / z.tot) * n; return {f, q, x: fs.some(x => !x.sc || x.sc.apx) ? n - f - q : 0}; }
 function stats(){
+  $('cv-sec-hn').hidden = !S.on.hn; $('cv-sec-aa').hidden = !S.on.aa; if (S.on.hn) planStats(); if (S.on.aa) fwStats(); }
+function planStats(){
+  const aa = S.on.aa;
   const isos = Object.keys(C.plans[S.y] || {}).filter(i => (plan(i) || [])[0]), rows = isos.map(i => { const p = plan(i);
     return {i, n: cname(i), g: C.ctry[i].r, p: p[0], t: p[1] || 0, ps: coverOf(i, 'p', p[0]), ts: coverOf(i, 't', p[1])}; });
   const add = (n, rs) => { const o = {n, p: 0, t: 0, k: rs.length, ps: {f: 0, q: 0, x: 0}, ts: {f: 0, q: 0, x: 0}}; rs.forEach(r => { o.p += r.p; o.t += r.t; for (const [a, b] of [['ps', 'p'], ['ts', 't']]) if (r[a]) { o[a].f += r[a].f; o[a].q += r[a].q; o[a].x += r[a].x || 0; } else o[a].x += r[b]; }); return o; };
@@ -245,25 +253,27 @@ function stats(){
   const list = S.by === 'country' ? rows : S.by === 'region' ? Object.entries(reg).map(([g, r]) => add(g, r)) : [all];
   list.sort((a, b) => b.p - a.p);
   $('cv-h1').textContent = `People in the ${S.y} needs and response plans`;
-  $('cv-p1').textContent = rows.length ? `Humanitarian needs and response plans only (${plural(rows.length, 'plan')}). Flash appeals and regional plans are not included. The figures follow the frameworks ticked above.` : `No plan figures for ${S.y}.`;
+  $('cv-p1').textContent = rows.length ? `Humanitarian needs and response plans only (${plural(rows.length, 'plan')}). Flash appeals and regional plans are not included.${aa ? ' The figures follow the frameworks ticked above.' : ''}` : `No plan figures for ${S.y}.`;
   const natl = rows.filter(r => r.ps && FS.some(x => x.iso === r.i && x.sc && x.sc.nat && !x.sc.apx)).reduce((s, r) => s + r.ps.f, 0), inAA = all.ps.f, k = rows.filter(r => FS.some(x => x.iso === r.i)).length;
-  $('cv-tiles').innerHTML = !rows.length ? '' : [[ppl(all.p), 'people in need'], [ppl(all.t), 'people targeted by the plans'], [ppl(inAA) + ` (${pct(inAA, all.p)})`, 'in need in areas a framework covers' + (all.ps.q ? `, and ${ppl(all.ps.q)} in areas partly covered` : '') + (all.ps.x > 0 ? `, and not known for ${ppl(all.ps.x)}` : '') + (natl ? `. ${ppl(natl)} of the covered are in countries where a framework covers the whole country` : '')], [`${k} of ${rows.length}`, 'plans in a country with a framework']].map(tile).join('');
+  $('cv-tiles').innerHTML = !rows.length ? '' : [[ppl(all.p), 'people in need'], [ppl(all.t), 'people targeted by the plans'], !aa ? [String(rows.length), 'plans'] : [ppl(inAA) + ` (${pct(inAA, all.p)})`, 'in need in areas a framework covers' + (all.ps.q ? `, and ${ppl(all.ps.q)} in areas partly covered` : '') + (all.ps.x > 0 ? `, and not known for ${ppl(all.ps.x)}` : '') + (natl ? `. ${ppl(natl)} of the covered are in countries where a framework covers the whole country` : '')], aa && [`${k} of ${rows.length}`, 'plans in a country with a framework']].filter(Boolean).map(tile).join('');
   const mx = Math.max(1, ...list.map(r => r.p)), wd = v => `calc((100% - 64px) * ${(v / mx).toFixed(4)})`;
-  const bar = (tot, s, col, lab) => { const seg = [[s ? s.f : 0, col[0], 'in areas a framework covers'], [s ? s.q : 0, col[1], 'in areas partly covered'], [s ? s.x || 0 : tot, col[3], 'overlap not known']], rest = tot - seg.reduce((a, q) => a + q[0], 0); seg.splice(2, 0, [rest, col[2], 'elsewhere']);
-    return `<div class='cv-row' data-t='${esc(`<b>${esc(lab)}</b>` + kv([['Total', num(tot)], ...seg.filter(q => q[0] > 0.5).map(q => [q[2], ppl(q[0])])]))}'>${seg.filter(q => q[0] / mx > .0005).map(q => `<span class='x' style='width:${wd(q[0])};background:${q[1]}'></span>`).join('')}<em>${ppl(tot)}</em></div>`; };
+  const bar = (tot, s, col, lab) => { const seg = !aa ? [[tot, col[0], '']] : [[s ? s.f : 0, col[0], 'in areas a framework covers'], [s ? s.q : 0, col[1], 'in areas partly covered'], [s ? s.x || 0 : tot, col[3], 'overlap not known']], rest = tot - seg.reduce((a, q) => a + q[0], 0); if (aa) seg.splice(2, 0, [rest, col[2], 'elsewhere']);
+    return `<div class='cv-row' data-t='${esc(`<b>${esc(lab)}</b>` + kv([['Total', num(tot)], ...seg.filter(q => q[2] && q[0] > 0.5).map(q => [q[2], ppl(q[0])])]))}'>${seg.filter(q => q[0] / mx > .0005).map(q => `<span class='x' style='width:${wd(q[0])};background:${q[1]}'></span>`).join('')}<em>${ppl(tot)}</em></div>`; };
   const P = ['#7a4fa0', '#b79bcb', '#e1d8e8', 'repeating-linear-gradient(135deg,#e1d8e8 0 3px,#fff 3px 6px)'], T = ['#2f7a45', '#86bf90', '#d3e6d6', 'repeating-linear-gradient(135deg,#cfe3d2 0 3px,#fff 3px 6px)'];
-  $('cv-key').innerHTML = !rows.length ? '' : [[P[0], 'In need, in areas a framework covers'], [P[1], 'partly covered'], [P[2], 'elsewhere'], [T[0], 'Targeted, in areas a framework covers'], [T[1], 'partly covered'], [T[2], 'elsewhere'], [P[3], 'overlap not known']].map(q => `<span><i style='background:${q[0]}'></i>${q[1]}</span>`).join('');
+  $('cv-key').innerHTML = !rows.length ? '' : (!aa ? [[P[0], 'In need'], [T[0], 'Targeted']] : [[P[0], 'In need, in areas a framework covers'], [P[1], 'partly covered'], [P[2], 'elsewhere'], [T[0], 'Targeted, in areas a framework covers'], [T[1], 'partly covered'], [T[2], 'elsewhere'], [P[3], 'overlap not known']]).map(q => `<span><i style='background:${q[0]}'></i>${q[1]}</span>`).join('');
   $('cv-chart').innerHTML = `<div class='cv-ch'>` + list.map(r => `<div class='n'>${r.i ? `<button type='button' data-iso='${r.i}'>${esc(r.n)}</button>` : esc(r.n)}</div><div class='b'>${bar(r.p, r.ps, P, r.n + ', people in need')}${r.t ? bar(r.t, r.ts, T, r.n + ', people targeted') : ''}</div>`).join('') + '</div>';
-  // the frameworks beside the plans
-  const inP = FS.filter(x => plan(x.iso)), noP = FS.filter(x => !plan(x.iso)), sumc = l => l.reduce((s, x) => s + (x.r.cov || 0), 0), cs = FS.map(count);
+  }
+// the frameworks, beside the plans when those are on
+function fwStats(){
+  const hn = S.on.hn, inP = FS.filter(x => plan(x.iso)), noP = FS.filter(x => !plan(x.iso)), sumc = l => l.reduce((s, x) => s + (x.r.cov || 0), 0), cs = FS.map(count);
   let out = 0, inn = 0, big = 0; cs.forEach(c => { if (c) { inn += c[2].length; big += c[1].length; out += c[0].length + c[-1].length; } });
-  $('cv-h2').textContent = `Frameworks inside and outside the ${S.y} plans`;
-  $('cv-p2').textContent = 'A framework can be in a country with no plan, or in areas of a country where the plan counts nobody in need. People covered is what a framework plans for if it activates; people covered by two frameworks count twice.';
-  $('cv-tiles2').innerHTML = [[`${inP.length} of ${FS.length}`, `frameworks in a country with a plan, covering ${ppl(sumc(inP))} people`], [String(noP.length), `frameworks in a country without one, covering ${ppl(sumc(noP))} people`], [inn + out + big ? String(out) : '—', inn + out + big ? `of ${inn + out + big} framework areas compared have nobody in need, or are not listed, in the plan` : `no framework areas to compare in ${S.y}`]].map(tile).join('');
-  $('cv-tab').innerHTML = `<table><thead><tr><th>Country</th><th>Framework</th><th>Status</th><th class='r'>Pre-arranged</th><th class='r'>Disbursed in ${S.y}</th><th class='r'>People covered</th><th class='r'>Targeted by activations</th><th class='r'>Reached</th><th>Where it stands in the plan</th></tr></thead><tbody>` +
+  $('cv-h2').textContent = hn ? `Frameworks inside and outside the ${S.y} plans` : `Frameworks in ${S.y}`;
+  $('cv-p2').textContent = (hn ? 'A framework can be in a country with no plan, or in areas of a country where the plan counts nobody in need. ' : '') + 'People covered is what a framework plans for if it activates; people covered by two frameworks count twice.';
+  $('cv-tiles2').innerHTML = (!hn ? [[String(FS.length), 'frameworks in ' + (n => n === 1 ? '1 country' : n + ' countries')(new Set(FS.map(x => x.iso)).size)], [ppl(sumc(FS)), 'people covered']] : [[`${inP.length} of ${FS.length}`, `frameworks in a country with a plan, covering ${ppl(sumc(inP))} people`], [String(noP.length), `frameworks in a country without one, covering ${ppl(sumc(noP))} people`], [inn + out + big ? String(out) : '—', inn + out + big ? `of ${inn + out + big} framework areas compared have nobody in need, or are not listed, in the plan` : `no framework areas to compare in ${S.y}`]]).map(tile).join('');
+  $('cv-tab').innerHTML = `<table><thead><tr><th>Country</th><th>Framework</th><th>Status</th><th class='r'>Pre-arranged</th><th class='r'>Disbursed in ${S.y}</th><th class='r'>People covered</th><th class='r'>Targeted by activations</th><th class='r'>Reached</th>${hn ? '<th>Where it stands in the plan</th>' : ''}</tr></thead><tbody>` +
     [...FS].sort((a, b) => !!plan(b.iso) - !!plan(a.iso) || cname(a.iso).localeCompare(cname(b.iso))).map(x => { const c = count(x), p = people(x.r), a = areas(x.iso);
-      const w = !plan(x.iso) ? 'No plan in this country' : !x.sc || x.sc.apx ? 'Framework areas not recorded' : wide(x) ? wideName(x) + planIn(x) : !a ? 'Plan has no area figures' : c ? plural(x.sc.u.length, 'area') + standing(x) : '—', d = v => v ? usd(v) : '—';
-      return `<tr><td>${esc(cname(x.iso))}</td><td>${esc(x.f.hl)}</td><td>${STAT[x.r.st]}</td><td class='r'>${d(sumFunds(x.r.pre))}</td><td class='r'>${d(rel(x.r))}</td><td class='r'>${x.r.cov == null ? '—' : num(x.r.cov)}</td><td class='r'>${p.t == null ? '—' : num(p.t)}</td><td class='r'>${p.d == null ? '—' : num(p.d)}</td><td>${w}</td></tr>`; }).join('') + '</tbody></table>'; }
+      const w = !hn ? '' : !plan(x.iso) ? 'No plan in this country' : !x.sc || x.sc.apx ? 'Framework areas not recorded' : wide(x) ? wideName(x) + planIn(x) : !a ? 'Plan has no area figures' : c ? plural(x.sc.u.length, 'area') + standing(x) : '—', d = v => v ? usd(v) : '—';
+      return `<tr><td>${esc(cname(x.iso))}</td><td>${esc(x.f.hl)}</td><td>${STAT[x.r.st]}</td><td class='r'>${d(sumFunds(x.r.pre))}</td><td class='r'>${d(rel(x.r))}</td><td class='r'>${x.r.cov == null ? '—' : num(x.r.cov)}</td><td class='r'>${p.t == null ? '—' : num(p.t)}</td><td class='r'>${p.d == null ? '—' : num(p.d)}</td>${hn ? `<td>${w}</td>` : ''}</tr>`; }).join('') + '</tbody></table>'; }
 $('cv-chart').addEventListener('pointermove', e => { const r = e.target.closest('.cv-row'), t = $('cv-bt'); t.hidden = !r; if (!r) return; t.innerHTML = r.dataset.t;
   t.style.left = Math.min(e.clientX + 14, innerWidth - 290) + 'px'; t.style.top = Math.min(e.clientY + 14, innerHeight - t.offsetHeight - 8) + 'px'; });
 $('cv-chart').addEventListener('pointerleave', () => { $('cv-bt').hidden = true; });
@@ -273,34 +283,41 @@ const tile = ([v, l]) => `<div class='cv-tile'><div class='v'>${v}</div><div cla
 function seg(id, items, get, set, na){ const el = $(id); el.innerHTML = items.map(([k, t]) => `<button type='button' data-k='${k}'>${t}</button>`).join('');
   const sync = () => el.querySelectorAll('button').forEach(b => { const on = b.dataset.k === String(get()); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.classList.toggle('na', !!(na && na(b.dataset.k))); });
   el.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { set(b.dataset.k); update(); } }); SYNC.push(sync); }
-function ticks(id, items, obj){ $(id).innerHTML = items.map(([k, t, c]) => `<label class='cv-ck'><input type='checkbox' data-k='${k}' ${obj[k] ? 'checked' : ''}>${c ? `<i style='background:${c}'></i>` : ''}${esc(t)}</label>`).join('');
+function ticks(id, items, obj){ $(id).innerHTML = items.map(([k, t]) => `<label class='cv-ck'><input type='checkbox' data-k='${k}' ${obj[k] ? 'checked' : ''}>${esc(t)}</label>`).join('');
   $(id).addEventListener('change', e => { obj[e.target.dataset.k] = e.target.checked ? 1 : 0; update(); });
   SYNC.push(() => $(id).querySelectorAll('input').forEach(i => { i.checked = !!obj[i.dataset.k]; })); }
-const SYNC = [], hasFill = k => k === 'n' || Object.values(C.areas[S.y] || {}).some(a => a[k]);
+const SYNC = [], hasFill = k => Object.values(C.areas[S.y] || {}).some(a => a[k]);
 function note(t){ const n = $('cv-note'); n.hidden = !t; n.textContent = t || ''; }
 function legend(){
   const r = (c, t) => `<div class='r'><span class='s' style='background:${c}'></span>${t}</div>`; let h = '';
-  if (S.fill === 's' && hasFill('s')) h += '<b>Severity of needs, all sectors</b>' + [1, 2, 3, 4, 5].map(k => r(SEV[k][1], `${k}, ${SEV[k][0]}`)).join('');
+  if (S.on.hn && S.fill === 's' && hasFill('s')) h += '<b>Severity of needs, all sectors</b>' + [1, 2, 3, 4, 5].map(k => r(SEV[k][1], `${k}, ${SEV[k][0]}`)).join('');
   const w = S.fill === 't' ? 'Targeted' : 'In need', nob = S.fill === 't' ? 'Nobody targeted' : 'Nobody in need';
-  if (yesno()) h += `<b>${FILLS[S.fill]}, yes or no</b>` + (hasFill(S.fill) ? (S.aa ? r(YES[S.fill][1], w + ', in a framework area') : '') + r(YES[S.fill][0], w + (S.aa ? ', no framework there' : '')) + (S.aa ? r(FW, `Framework area, ${nob.toLowerCase()} or no plan figures`) : '') + r(NIL, nob + (S.aa ? ', no framework there' : '')) : S.aa ? r(FW, 'Framework area') : '');
-  else if ('pt'.includes(S.fill) && hasFill(S.fill)) h += `<b>${FILLS[S.fill]}, by area</b>` + r(NIL, 'nobody') + STEPL.map((t, k) => r(RAMP[S.fill][k], t)).join('');
-  if (S.aa) h += `<div class='${h ? 'g' : ''}'>` + (yesno() ? r(`#fff;border:1.5px solid ${AAD}`, 'edge of a framework area') : r(`repeating-linear-gradient(135deg,${AAD} 0 1.5px,#fff 1.5px 5px);border:1.5px solid ${AAD}`, 'Framework area')) + r(`#fff;border:1.5px dashed ${AAD}`, 'in development') + r(`#fff;border:1.5px dotted ${AAD}`, 'areas not recorded') + '</div>';
-  if (S.money !== 'off') h += `<div class='${h ? 'g' : ''}'>` + r(`${S.money === 'pre' ? '#002E6E' : '#27833A'};border-radius:50%;width:12px`, moneyLabel()) + '</div>';
+  const aa = aaMap(); if (yesno() && (aa || hasFill(S.fill))) h += `<b>${FILLS[S.fill]}, yes or no</b>` + (hasFill(S.fill) ? (aa ? r(YES[S.fill][1], w + ', in a framework area') : '') + r(YES[S.fill][0], w + (aa ? ', no framework there' : '')) + (aa ? r(FW, `Framework area, ${nob.toLowerCase()} or no plan figures`) : '') + r(NIL, nob + (aa ? ', no framework there' : '')) : aa ? r(FW, 'Framework area') : '');
+  else if (S.on.hn && !yesno() && 'pt'.includes(S.fill) && hasFill(S.fill)) h += `<b>${FILLS[S.fill]}, by area</b>` + r(NIL, 'nobody') + STEPL.map((t, k) => r(RAMP[S.fill][k], t)).join('');
+  if (aa) h += `<div class='${h ? 'g' : ''}'>` + (yesno() ? r(`#fff;border:1.5px solid ${AAD}`, 'edge of a framework area') : r(`repeating-linear-gradient(135deg,${AAD} 0 1.5px,#fff 1.5px 5px);border:1.5px solid ${AAD}`, 'Framework area')) + r(`#fff;border:1.5px dashed ${AAD}`, 'in development') + r(`#fff;border:1.5px dotted ${AAD}`, 'areas not recorded') + '</div>';
+  if (S.on.aa && S.money !== 'off') h += `<div class='${h ? 'g' : ''}'>` + r(`${S.money === 'pre' ? '#002E6E' : '#27833A'};border-radius:50%;width:12px`, moneyLabel()) + '</div>';
   $('cv-leg').innerHTML = h; $('cv-leg').hidden = !h; }
 function update(){
   recount(); SYNC.forEach(f => f()); legend(); side(); stats(); tip(null);
   const m = [];
-  if (!C.areas[S.y]) m.push(`This page has no figures by area before ${Math.min(...Object.keys(C.areas).concat(NOW + 2))}. The map shows the frameworks only.`.replace(/before \d+/, z => S.y < NOW ? z : 'for ' + S.y));
+  if (!S.on.aa && !S.on.hn) m.push('Frameworks and plans are both switched off.');
+  if (!S.on.hn) ;
+  else if (!C.areas[S.y]) m.push(`This page has no figures by area before ${Math.min(...Object.keys(C.areas).concat(NOW + 2))}. ${S.on.aa ? 'The map shows the frameworks only.' : ''}`.replace(/before \d+/, z => S.y < NOW ? z : 'for ' + S.y));
   else if (!hasFill(S.fill)) m.push({s: `Severity by area is not available for ${S.y}.`, t: `The ${S.y} plans' targets by area are not available yet. The national targets are in the chart below.`, p: `People in need by area is not available for ${S.y}.`}[S.fill]);
   else if (S.only.t && !hasFill('t')) m.push(`The ${S.y} plans' targets by area are not available, so no area can be shown as targeted.`);
-  if (S.money === 'rel' && S.y > NOW) m.push(`Nothing has been disbursed for ${S.y} yet.`);
-  const src = [...new Set(Object.values(C.areas[S.y] || {}).map(a => a.note).filter(Boolean))].join(' ').replaceAll('{year}', S.y);
+  if (S.on.aa && S.money === 'rel' && S.y > NOW) m.push(`Nothing has been disbursed for ${S.y} yet.`);
+  const src = [...new Set(planAreas().map(i => areas(i).note).filter(Boolean))].join(' ').replaceAll('{year}', S.y);
   $('cv-src').hidden = !src; $('cv-src').textContent = src;
   note(m.join(' ')); hash(); map.redraw(); }
-function hash(){ history.replaceState(null, '', '#' + [S.y, S.fill + (yesno() ? 'b' : ''), S.money, S.iso].filter(Boolean).join('/')); }
+function hash(){ history.replaceState(null, '', '#' + [S.y, S.fill + (S.bin && S.fill !== 's' ? 'b' : ''), S.money, S.on.aa ? '' : 'noaa', S.on.hn ? '' : 'nohnrp', S.iso].filter(Boolean).join('/')); }
 function start(){ map.view.z = map.minZoom(); map.clampView(); if (S.iso) { const i = S.iso; go(i, 1); } }
-const [y0, f0, m0, i0] = location.hash.slice(1).split('/');
-if (C.years.includes(+y0)) S.y = +y0; if (/^[pt]b$/.test(f0)) { S.fill = f0[0]; S.bin = 1; } else if (FILLS[f0]) S.fill = f0; if (['pre', 'rel', 'off'].includes(m0)) S.money = m0; if (C.ctry[i0]) S.iso = i0;
+// the address: the year, then what is shown, in any order ('n', no colours, is from before the switches)
+for (const w of location.hash.slice(1).split('/')) {
+  if (C.years.includes(+w)) S.y = +w; else if (/^[pt]b$/.test(w)) { S.fill = w[0]; S.bin = 1; } else if (FILLS[w]) S.fill = w;
+  else if (['pre', 'rel', 'off'].includes(w)) S.money = w; else if (w === 'noaa') S.on.aa = 0; else if (w === 'nohnrp' || w === 'n') S.on.hn = 0; else if (C.ctry[w]) S.iso = w; }
+// the two switches: everything about the frameworks, and everything about the plans
+for (const k of ['aa', 'hn']) { const i = $('cv-on-' + k), b = $('cv-box-' + k); i.onchange = () => { S.on[k] = i.checked ? 1 : 0; update(); };
+  SYNC.push(() => { i.checked = !!S.on[k]; b.classList.toggle('off', !S.on[k]); b.querySelector('fieldset.in').disabled = !S.on[k]; b.querySelector('.cv-sw em').textContent = S.on[k] ? 'On' : 'Off'; }); }
 seg('cv-year', C.years.map(y => [y, y]), () => S.y, k => { S.y = +k; });
 seg('cv-fill', Object.entries(FILLS), () => S.fill, k => { S.fill = k; }, k => !hasFill(k));
 seg('cv-bin', [['0', 'Numbers'], ['1', 'Yes or no']], () => 'pt'.includes(S.fill) ? S.bin : '', k => { S.bin = +k; if (!'pt'.includes(S.fill)) S.fill = 'p'; });
@@ -309,8 +326,9 @@ seg('cv-by', [['country', 'By country'], ['region', 'By region'], ['all', 'All p
 ticks('cv-fund', Object.entries(FUND), S.funds);
 ticks('cv-aa', [['aa', 'Show']], S);
 ticks('cv-st', [['active', 'Active'], ['updating', 'Being updated'], ['development', 'In development']], S.st);
-ticks('cv-hz', Object.entries(C.hz).map(([k, v]) => [k, v[0], v[1]]), S.hz);
+ticks('cv-hz', Object.entries(C.hz).map(([k, v]) => [k, v[0]]), S.hz);
 ticks('cv-only', [['p', 'with people in need'], ['t', 'targeted'], ['a', 'in a framework area']], S.only);
+SYNC.push(() => { const i = $('cv-only').querySelector('[data-k=a]'); i.disabled = !S.on.aa; i.parentNode.classList.toggle('no', !S.on.aa && !!S.on.hn); });   // needs both
 $('cv').addEventListener('click', e => { const b = e.target.closest('[data-iso]'); if (!b) return; go(b.dataset.iso || null); if (!$('cv-side').contains(b)) $('cv-map').scrollIntoView({block: 'nearest', behavior: 'smooth'}); });
 $('cv-in').onclick = () => map.zoomBy(1); $('cv-out').onclick = () => map.zoomBy(-1); $('cv-world').onclick = () => go(null);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') tip(null); });
