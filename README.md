@@ -233,6 +233,12 @@ are kept forever (the year-end official state, for the map's time view).
   `src/ds_aa_tracking/mirrors.py`; it ships in the proxy's zip, so a change to it needs a
   proxy redeploy (the admin page's labels follow at the next publish)
 - `scripts/dashboards.py` — dashboards, per-framework pages, explorer, entry forms
+- `scripts/page_coverage.py` (with `site_src/coverage.html`, `coverage.js`, `adaptive_map.js`) — the
+  Coverage page, on the development site only (`build_site.DEV_ONLY`, D274). It reads two inputs from
+  the private dev blob: `hnrp/`, written nightly by `scripts/export_hnrp.py`, and `raw/cod-ab-new/`,
+  written by hand with `scripts/fetch_cod_areas.py` when a country's boundaries change. **The
+  plans' area figures belong in the encrypted page only, never in a file beside it, a log or this
+  repository.** To work on it locally, `AA_HNRP_DIR=<folder>` reads a local extract
 - `scripts/page_model.py` — the Model page. Its trigger timelines ("How much warning do the
   triggers give?") draw `aa.trigger_timeline`: one panel per hazard on its own clock (hours to
   landfall, days to the flood peak, drought months against the rainy season, with a

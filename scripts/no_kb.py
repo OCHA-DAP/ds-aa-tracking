@@ -52,6 +52,8 @@ EXEMPT = _exempt()
 
 
 def _hits(rel, s, suffix):
+    # the Coverage page's data (D274; one line): never quoted in a log that anyone can read
+    s = re.sub(r"const COV=.*", "", s)
     public = not rel.startswith(ADMIN_DIR + "/")
     for x in EXEMPT:
         s = s.replace(x, "")
