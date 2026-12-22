@@ -205,7 +205,7 @@ function side(){
   const el = $('cv-side');
   if (!S.on.aa && !S.on.hn) { el.innerHTML = `<h2>${S.iso ? esc(cname(S.iso)) : S.y}</h2><p>Frameworks and plans are both switched off.</p>`; return; }
   if (!S.iso && !S.on.aa) { const is = [...new Set([...Object.keys(C.plans[S.y] || {}), ...planAreas()])].sort((a, b) => cname(a).localeCompare(cname(b)));
-    el.innerHTML = `<h2>${S.y}</h2><div class='m'>${plural(is.length, 'plan')}, with people in need. Choose one to go to it.</div><ul class='cv-list'>` + is.map(i => `<li><button type='button' data-iso='${i}'>${esc(cname(i))}<span>${ppl((plan(i) || [])[0])}</span></button></li>`).join('') + '</ul>'; return; }
+    el.innerHTML = `<h2>${S.y}</h2><div class='m'>People in need. Choose a country to go to it.</div><ul class='cv-list'>` + is.map(i => `<li><button type='button' data-iso='${i}'>${esc(cname(i))}<span>${ppl((plan(i) || [])[0])}</span></button></li>`).join('') + '</ul>'; return; }
   if (!S.iso) { const by = {}; FS.forEach(x => { (by[x.iso] = by[x.iso] || []).push(x); });
     el.innerHTML = `<h2>${S.y}</h2><div class='m'>${plural(FS.length, 'framework')} in ${Object.keys(by).length} countries. Choose one to go to it.</div><ul class='cv-list'>` +
       Object.keys(by).sort((a, b) => cname(a).localeCompare(cname(b))).map(i => `<li><button type='button' data-iso='${i}'>${esc(cname(i))}<span>${esc(by[i].map(x => x.f.hl).join(', '))}</span></button></li>`).join('') + '</ul>'; return; }
@@ -292,8 +292,8 @@ function legend(){
   const r = (c, t) => `<div class='r'><span class='s' style='background:${c}'></span>${t}</div>`; let h = '';
   if (S.on.hn && S.fill === 's' && hasFill('s')) h += '<b>Severity of needs, all sectors</b>' + [1, 2, 3, 4, 5].map(k => r(SEV[k][1], `${k}, ${SEV[k][0]}`)).join('');
   const w = S.fill === 't' ? 'Targeted' : 'In need', nob = S.fill === 't' ? 'Nobody targeted' : 'Nobody in need';
-  const aa = aaMap(); if (yesno()) h += `<b>${FILLS[S.fill]}, yes or no</b>` + (hasFill(S.fill) ? (aa ? r(YES[S.fill][1], w + ', in a framework area') : '') + r(YES[S.fill][0], w + (aa ? ', no framework there' : '')) + (aa ? r(FW, `Framework area, ${nob.toLowerCase()} or no plan figures`) : '') + r(NIL, nob + (aa ? ', no framework there' : '')) : aa ? r(FW, 'Framework area') : '');
-  else if (S.on.hn && 'pt'.includes(S.fill) && hasFill(S.fill)) h += `<b>${FILLS[S.fill]}, by area</b>` + r(NIL, 'nobody') + STEPL.map((t, k) => r(RAMP[S.fill][k], t)).join('');
+  const aa = aaMap(); if (yesno() && (aa || hasFill(S.fill))) h += `<b>${FILLS[S.fill]}, yes or no</b>` + (hasFill(S.fill) ? (aa ? r(YES[S.fill][1], w + ', in a framework area') : '') + r(YES[S.fill][0], w + (aa ? ', no framework there' : '')) + (aa ? r(FW, `Framework area, ${nob.toLowerCase()} or no plan figures`) : '') + r(NIL, nob + (aa ? ', no framework there' : '')) : aa ? r(FW, 'Framework area') : '');
+  else if (S.on.hn && !yesno() && 'pt'.includes(S.fill) && hasFill(S.fill)) h += `<b>${FILLS[S.fill]}, by area</b>` + r(NIL, 'nobody') + STEPL.map((t, k) => r(RAMP[S.fill][k], t)).join('');
   if (aa) h += `<div class='${h ? 'g' : ''}'>` + (yesno() ? r(`#fff;border:1.5px solid ${AAD}`, 'edge of a framework area') : r(`repeating-linear-gradient(135deg,${AAD} 0 1.5px,#fff 1.5px 5px);border:1.5px solid ${AAD}`, 'Framework area')) + r(`#fff;border:1.5px dashed ${AAD}`, 'in development') + r(`#fff;border:1.5px dotted ${AAD}`, 'areas not recorded') + '</div>';
   if (S.on.aa && S.money !== 'off') h += `<div class='${h ? 'g' : ''}'>` + r(`${S.money === 'pre' ? '#002E6E' : '#27833A'};border-radius:50%;width:12px`, moneyLabel()) + '</div>';
   $('cv-leg').innerHTML = h; $('cv-leg').hidden = !h; }

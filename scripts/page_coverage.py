@@ -90,8 +90,8 @@ class Layers:
                     self.g[iso, key] = None
                     return None
                 up = f"adm{lv - 1}_name" if lv > 1 else None
-                out = pd.DataFrame({"pc": g[f"adm{lv}_src"].astype(str).values, "nm": g[n].astype(str).values,
-                                    "up": g[up].astype(str).values if up else "", "geometry": g.geometry.values})
+                out = pd.DataFrame({"pc": g[f"adm{lv}_src"].astype(str).values, "nm": g[n].fillna("").astype(str).values,
+                                    "up": g[up].fillna("").astype(str).values if up else "", "geometry": g.geometry.values})
                 out["alt"] = [[_name(x) for x in r if isinstance(x, str)] for r in
                               g[[f"adm{lv}_name", f"adm{lv}_name1", f"adm{lv}_name2"]].itertuples(index=False)]
         if out is not None:
@@ -386,10 +386,10 @@ def write_geometry(fws, scopes, areas, layers, out):
             f_ = shapely.coverage_simplify(geoms, tol)
             c_ = shapely.coverage_simplify(geoms, 0.05)
             # [position, name, parent, rings]
-            fine[key] = [[k, lay["nm"][k], lay["up"][k] if lay["up"][k] != "nan" else "", _rings(_polys(g), 1000, tol * tol * 6)]
+            fine[key] = [[k, lay["nm"][k], lay["up"][k], _rings(_polys(g), 1000, tol * tol * 6)]
                          for k, g in zip(ids, f_)]
             world.setdefault(iso, {})[key] = [[k, _rings(_polys(g), 100, 0.004)] for k, g in zip(ids, c_)]
-        (out / f"cov-{iso}.json").write_text(json.dumps({"q": 1000, "l": fine}, ensure_ascii=False, separators=(",", ":")))
+        (out / f"cov-{iso}.json").write_text(json.dumps({"q": 1000, "l": fine}, ensure_ascii=False, allow_nan=False, separators=(",", ":")))
     base = L.un_world()
     q = 100
     enc = lambda ring: [v for a, b in zip([(0, 0), *ring], ring) for v in (round(b[0] * q) - round(a[0] * q), round(b[1] * q) - round(a[1] * q))]  # noqa: E731
@@ -397,7 +397,7 @@ def write_geometry(fws, scopes, areas, layers, out):
     way = lambda r, n: r if (turn(r) > 0) == (n == 0) else r[::-1]   # noqa: E731
     land = [[c, a["n"], [enc(way(r, n)) for p in a["p"] for n, r in enumerate(p)]] for c, a in base["areas"].items()]
     lines = {t: [enc(x) for x in base["lines"][t]["l"]] for t in L.LINE_TYPES}
-    (out / "cov-world.json").write_text(json.dumps({"q": q, "land": land, "lines": lines, "a": world}, ensure_ascii=False, separators=(",", ":")))
+    (out / "cov-world.json").write_text(json.dumps({"q": q, "land": land, "lines": lines, "a": world}, ensure_ascii=False, allow_nan=False, separators=(",", ":")))
     size = sum(f.stat().st_size for f in out.glob("cov-*.json"))
     print(f"  coverage: geometry of {len(isos)} countries, {size / 1e6:.1f} MB")
 
