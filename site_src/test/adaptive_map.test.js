@@ -19,7 +19,7 @@ test('a filled shape never sweeps across the map', () => {   // a 2-degree box, 
     const r = P.ring([1000, 1000, 200, 0, 0, 200, -200, 0, 0, -200], 100);
     if (!P.inFrame(r, P.frameRadius())) continue;
     let sub = [], bad = 0; const done = () => { if (!sub.length) return; const xs = sub.map(p => p[0]); if (Math.max(...xs) - Math.min(...xs) > 12 * P.view.S / 100 * 2) bad++; sub = []; };
-    P.traceRing({moveTo: (x, y) => { done(); sub = [[x, y]]; }, lineTo: (x, y) => sub.push([x, y]), closePath: done}, r);
+    P.traceRing({moveTo: (x, y) => { done(); sub = [[x, y]]; }, lineTo: (x, y) => sub.push([x, y])}, r); done();
     assert.equal(bad, 0, `lon ${lon} z ${z}`); } });
 test('a box fits the frame after zooming to it, across 180 degrees too', () => each(P => {
   for (const b of [[0, 11.7, 16, 23.5], [177, -20.7, 181.5, -16], [60.5, 29.4, 74.9, 38.5]]) {
@@ -30,5 +30,13 @@ test('a place under the pointer stays under it while dragging', () => {
   const P = Projection(9); Object.assign(P.view, {W: 1100, H: 640, lat: 10, lon: 170, z: 4}); P.clampView();
   let ll = P.toLL(500, 300); for (let k = 0; k < 40; k++) { ll = P.follow(ll, 500 - 9 * k, 300 + 2 * k);
     const p = P.projectLL(ll[0], ll[1]); assert.ok(Math.hypot(P.scrX(p[0]) - 500 + 9 * k, P.scrY(p[1]) - 300 - 2 * k) < 0.6); } });
+test('a filled shape ends where it starts', () => { const P = Projection(9); Object.assign(P.view, {W: 900, H: 600, lat: 5, lon: 5, z: 5}); P.clampView();
+  const pts = []; P.traceRing({moveTo: (x, y) => pts.push([x, y]), lineTo: (x, y) => pts.push([x, y])}, P.ring([0, 0, 100, 0, 0, 100, -100, 0], 10));
+  assert.equal(pts.length, 5); assert.deepEqual(pts[0], pts[4]); });
+test('once the drawing starts to change, the frame is wholly on the globe, so the sea fills it', () => {
+  let n = 0; for (const [W, H] of [[1100, 640], [390, 460], [2300, 640], [500, 900]]) for (const lat of [0, 25, -50, 85, -85]) for (const lon of [0, 175]) for (let z = 0; z <= 9; z += 0.05) {
+    const P = Projection(9); Object.assign(P.view, {W, H, lat, lon, z}); P.clampView(); if (!(P.view.t > 0)) continue; n++;
+    for (let k = 0; k <= 8; k++) for (const [X, Y] of [[W * k / 8, 0], [W * k / 8, H], [0, H * k / 8], [W, H * k / 8]]) assert.ok(P.toLL(X, Y), `${W}x${H} lat ${lat} z ${P.view.z} t ${P.view.t} at ${X},${Y}`); }
+  assert.ok(n > 1000); });
 test('point in shape', () => { const P = Projection(9), r = P.ring([0, 0, 100, 0, 0, 100, -100, 0], 10);
   assert.ok(P.holds(r, 5, 5)); assert.ok(!P.holds(r, 5, 11)); });

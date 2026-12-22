@@ -203,6 +203,7 @@ function Projection(maxZoom) {
   function traceRing(ctx, r) {
     const v = r.v, base = wrapPi(r.mid - view.lam0) - r.mid, half = (r.box[2] - r.box[0]) / 2 * D2R, at = base + r.mid;
     const W2 = view.W / 2, H2 = view.H / 2, S = view.S;
+    let X0 = 0, Y0 = 0;
     for (const turn of at + half > PI ? [0, -2 * PI] : at - half < -PI ? [0, 2 * PI] : [0]) {
       for (let i = 0; i < r.n; i++) {
         const o = i * 7;
@@ -210,9 +211,10 @@ function Projection(maxZoom) {
         if (dl > PI || dl < -PI) { dl = dl > 0 ? PI : -PI; cdl = -1; sdl = 0; }
         else { cdl = v[o + 6] * view.cL0 + v[o + 5] * view.sL0; sdl = v[o + 5] * view.cL0 - v[o + 6] * view.sL0; }
         projCore(dl, cdl, sdl, v[o + 1], v[o + 2], v[o + 3], v[o + 4], O, true);
-        if (i) ctx.lineTo(W2 + O[0] * S, H2 - O[1] * S); else ctx.moveTo(W2 + O[0] * S, H2 - O[1] * S);
+        const X = W2 + O[0] * S, Y = H2 - O[1] * S;
+        if (i) ctx.lineTo(X, Y); else { ctx.moveTo(X, Y); X0 = X; Y0 = Y; }
       }
-      ctx.closePath();
+      ctx.lineTo(X0, Y0);        // not closePath(): Chrome then measures the whole path again, for every shape
     }
   }
   // an open line; the pen lifts where it crosses the back of the globe
@@ -256,12 +258,14 @@ function Projection(maxZoom) {
 /* Pointer, wheel, touch and keyboard on a canvas. on: draw(), hover(x, y, e), leave(), click(x, y, e), moved() */
 function AdaptiveMap(canvas, on, maxZoom) {
   const P = Projection(maxZoom || 9), view = P.view;
-  let queued = false, anim = null, gesture = null, settle = null;
+  let queued = false, anim = null, aim = null, gesture = null, settle = null, over = null;
   const pointers = new Map();
   const xy = e => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   const redraw = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; if (view.W) { P.derive(); on.draw(); } }); } };
-  const stop = () => { if (anim) cancelAnimationFrame(anim); anim = null; };
+  const stop = () => { if (anim) cancelAnimationFrame(anim); anim = aim = null; };
   const moved = () => { clearTimeout(settle); settle = setTimeout(on.moved, 160); };
+  // the movement is over: the pointer may now be over another place
+  const rest = () => { anim = aim = null; moved(); if (over && !gesture) on.hover(over[0], over[1]); };
   const slow = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   function resize() {
     const W = canvas.clientWidth, H = canvas.clientHeight, d = Math.min(window.devicePixelRatio || 1, 2);
@@ -272,13 +276,27 @@ function AdaptiveMap(canvas, on, maxZoom) {
     if (first && on.ready) on.ready();
     redraw();
   }
+  // the wheel, the buttons and the keys say where the zoom is going (aim); the view gets there over a few
+  // frames, and the place under the pointer stays under it
   function zoomBy(dz, x, y) {
-    stop();
-    const X = x == null ? view.W / 2 : x, Y = y == null ? view.H / 2 : y, ll = P.toLL(X, Y), z0 = view.z, z1 = clampN(z0 + dz, P.minZoom(), P.maxZoom);
-    const t0 = performance.now(), ms = slow() ? 1 : 220;
-    const step = now => { const u = clampN((now - t0) / ms, 0, 1); view.z = z0 + (z1 - z0) * (1 - (1 - u) * (1 - u)); P.clampView();
-      if (ll) P.anchor(ll[0], ll[1], X, Y);
-      redraw(); if (u < 1) anim = requestAnimationFrame(step); else { anim = null; moved(); } };
+    const X = x == null ? view.W / 2 : x, Y = y == null ? view.H / 2 : y;
+    const z = clampN((aim ? aim.z : view.z) + dz, P.minZoom(), P.maxZoom);
+    if (!aim) { if (z === view.z) return; stop(); on.leave(); }
+    if (aim) { aim.z = z; if (aim.X !== X || aim.Y !== Y) Object.assign(aim, {X, Y, ll: P.toLL(X, Y)}); return; }
+    aim = {z, X, Y, ll: P.toLL(X, Y)};
+    let t0 = performance.now();
+    const step = now => { const left = aim.z - view.z, k = slow() ? 1 : 1 - Math.exp(-Math.max(0, now - t0) / 70), done = Math.abs(left) * (1 - k) < 0.002; t0 = now;
+      view.z = done ? aim.z : view.z + left * k; P.clampView();
+      if (aim.ll) P.anchor(aim.ll[0], aim.ll[1], aim.X, aim.Y);
+      redraw(); if (done) rest(); else anim = requestAnimationFrame(step); };
+    anim = requestAnimationFrame(step);
+  }
+  // a drag let go while moving glides on and slows down
+  function glide(ll, x, y, vx, vy) {
+    let t0 = performance.now();
+    const step = now => { const dt = Math.max(0, now - t0), k = Math.exp(-dt / 180); t0 = now;
+      x += vx * dt; y += vy * dt; vx *= k; vy *= k; ll = P.follow(ll, x, y);
+      redraw(); if (Math.hypot(vx, vy) < 0.01) rest(); else anim = requestAnimationFrame(step); };
     anim = requestAnimationFrame(step);
   }
   // fly to a view: out first when it is far, so the journey is seen
@@ -288,11 +306,11 @@ function AdaptiveMap(canvas, on, maxZoom) {
     const dip = Math.max(0, Math.min(a.z, to.z) - P.minZoom()) * far * 0.8, t0 = performance.now(), T = slow() ? 1 : ms || 750;
     const step = now => { const u = clampN((now - t0) / T, 0, 1), k = u < 0.5 ? 2 * u * u : 1 - 2 * (1 - u) * (1 - u);
       view.lon = a.lon + dLon * k; view.lat = a.lat + (to.lat - a.lat) * k; view.z = a.z + (to.z - a.z) * k - dip * Math.sin(PI * u);
-      P.clampView(); redraw(); if (u < 1) anim = requestAnimationFrame(step); else { anim = null; moved(); } };
+      P.clampView(); redraw(); if (u < 1) anim = requestAnimationFrame(step); else rest(); };
     anim = requestAnimationFrame(step);
   }
   const fitBox = (b, zMax, ms) => fly(P.fit(b[0], b[1], b[2], b[3], zMax, 36), ms);
-  const drag = (x, y) => { gesture = {type: 'drag', x0: x, y0: y, ll: P.toLL(x, y), moved: false}; };
+  const drag = (x, y) => { gesture = {type: 'drag', x0: x, y0: y, ll: P.toLL(x, y), moved: false, at: []}; };
   const pinch = () => { const [a, b] = [...pointers.values()];
     gesture = {type: 'pinch', d0: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, z0: view.z, ll: P.toLL((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), moved: true}; };
   canvas.addEventListener('pointerdown', e => {
@@ -302,13 +320,14 @@ function AdaptiveMap(canvas, on, maxZoom) {
     if (pointers.size === 1) drag(x, y); else if (pointers.size === 2) pinch(); else gesture = {type: 'none', moved: true};
   });
   canvas.addEventListener('pointermove', e => {
-    const [x, y] = xy(e);
+    const [x, y] = xy(e); over = e.pointerType === 'mouse' ? [x, y] : null;
     if (pointers.has(e.pointerId)) pointers.set(e.pointerId, [x, y]);
     if (gesture && gesture.type === 'drag' && pointers.size === 1) {
       if (!gesture.moved && Math.hypot(x - gesture.x0, y - gesture.y0) < 4) return;
       if (!gesture.moved) on.leave();
       gesture.moved = true; canvas.classList.add('dragging');
       if (gesture.ll) gesture.ll = P.follow(gesture.ll, x, y);
+      gesture.at.push([e.timeStamp, x, y]); if (gesture.at.length > 8) gesture.at.shift();
       redraw(); return;
     }
     if (gesture && gesture.type === 'pinch' && pointers.size === 2) {
@@ -317,7 +336,7 @@ function AdaptiveMap(canvas, on, maxZoom) {
       if (gesture.ll) gesture.ll = P.follow(gesture.ll, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
       redraw(); return;
     }
-    if (!gesture && e.pointerType === 'mouse') on.hover(x, y, e);
+    if (!gesture && !anim && e.pointerType === 'mouse') on.hover(x, y, e);
   });
   const end = e => {
     if (!pointers.delete(e.pointerId)) return;
@@ -325,16 +344,21 @@ function AdaptiveMap(canvas, on, maxZoom) {
     if (gesture && gesture.type === 'drag' && !gesture.moved && e.type === 'pointerup') on.click(x, y, e);
     if (pointers.size === 2) pinch();
     else if (pointers.size === 1) { const [p] = [...pointers.values()]; drag(p[0], p[1]); gesture.moved = true; }
-    else if (!pointers.size) { gesture = null; canvas.classList.remove('dragging'); moved(); }
+    else if (!pointers.size) {
+      const g = gesture, p = g && g.type === 'drag' && g.moved && g.ll && e.type === 'pointerup' && !slow() ? (g.at || []).filter(q => e.timeStamp - q[0] < 90) : [];
+      gesture = null; canvas.classList.remove('dragging'); moved();
+      if (p.length > 1) {        // the speed over the last moments of the drag, in pixels a millisecond
+        const [a, b] = [p[0], p[p.length - 1]], dt = Math.max(8, e.timeStamp - a[0]), v = Math.hypot(b[1] - a[1], b[2] - a[2]) / dt, k = Math.min(1, 3 / (v || 1)) / dt;
+        if (v > 0.12) glide(g.ll, b[1], b[2], (b[1] - a[1]) * k, (b[2] - a[2]) * k); }
+    }
   };
   canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end);
-  canvas.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !gesture) on.leave(); });
+  canvas.addEventListener('pointerleave', e => { over = null; if (e.pointerType === 'mouse' && !gesture) on.leave(); });
   canvas.addEventListener('wheel', e => {
-    e.preventDefault(); stop();
-    const [x, y] = xy(e), dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY, ll = P.toLL(x, y);
-    view.z -= clampN(dy, -200, 200) / 250; P.clampView();
-    if (ll) P.anchor(ll[0], ll[1], x, y);
-    redraw(); moved();
+    e.preventDefault(); if (gesture) return;
+    const [x, y] = xy(e), dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
+    // a pinch on a trackpad comes as a wheel with ctrlKey, 100 for each e-fold: the map keeps to the fingers
+    zoomBy(e.ctrlKey ? -clampN(dy, -40, 40) / (100 * Math.LN2) : -clampN(dy, -200, 200) / 250, x, y);
   }, {passive: false});
   canvas.addEventListener('keydown', e => {
     const step = 60, k = {ArrowLeft: [step, 0], ArrowRight: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step]}[e.key];

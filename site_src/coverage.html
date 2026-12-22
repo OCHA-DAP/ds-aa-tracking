@@ -4,6 +4,24 @@
 .cv-intro{max-width:900px;margin:0 0 12px}
 .cv-bar{display:flex;flex-wrap:wrap;gap:10px 26px;align-items:flex-end;margin:0 0 10px}
 .cv-g{border:0;margin:0;padding:0;min-width:0}
+.cv-ctl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,528px);gap:10px;margin:0 0 12px}
+@media(max-width:1200px){.cv-ctl{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.cv-box{border:1px solid var(--line);border-top:3px solid var(--grey-border);border-radius:4px;padding:8px 13px 7px;min-width:0}
+.cv-box.gen{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px 20px;border-top-width:1px;padding:7px 13px}
+.cv-box.aa{border-top-color:var(--blue-text);background:#f5fafd}.cv-box.hn{border-top-color:#7a4fa0;background:#faf7fc}
+.cv-box.off{border-top-color:var(--grey-border);background:#fafafa}
+.cv-yr{display:flex;flex-wrap:wrap;align-items:center;gap:5px 9px}.cv-yr b{font-size:12px;color:var(--muted)}
+.cv-box h2{font-size:15px;margin:0;line-height:1.3}
+.cv-box fieldset.in{border:0;margin:0;padding:0;min-width:0;display:flex;flex-wrap:wrap;gap:7px 22px}
+.cv-box.off fieldset.in{opacity:.4}.cv-box.off button,.cv-box.off .cv-ck{cursor:default}
+.cv-sw{display:flex;align-items:center;gap:9px;cursor:pointer;margin:0 0 7px;padding:0 0 7px;border-bottom:1px solid var(--line)}
+.cv-sw input{appearance:none;-webkit-appearance:none;flex:none;width:38px;height:22px;border-radius:11px;background:#8d979c;position:relative;margin:0;cursor:pointer;transition:background .15s}
+.cv-sw input::after{content:'';position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s}
+.cv-sw input:checked::after{left:19px}.aa .cv-sw input:checked{background:var(--blue-text)}.hn .cv-sw input:checked{background:#7a4fa0}
+.cv-ck.no{opacity:.4;cursor:default}
+.cv-sw em{font-style:normal;font-weight:400;margin-left:auto;font-size:13px;color:var(--muted);white-space:nowrap}
+@media(forced-colors:active){.cv-sw input{appearance:auto;-webkit-appearance:auto;width:18px;height:18px}.cv-sw input::after{content:none}}
+.cv .mapdisc{font-size:11.5px;line-height:1.4;color:#949494;font-style:italic;margin:6px 0 2px}
 .cv-g legend{font-size:12px;font-weight:700;color:var(--muted);padding:0;margin-bottom:4px}
 .cv-seg{display:inline-flex;border:1px solid var(--grey-border);border-radius:4px;overflow:hidden;background:#fff}
 .cv-seg button{border:0;border-right:1px solid var(--line);background:#fff;color:var(--text);padding:6px 11px;min-height:32px}
@@ -11,9 +29,8 @@
 .cv-seg button.on{background:var(--blue-text);color:#fff;font-weight:500}
 .cv-seg button.na:not(.on){color:#8a8a8a}
 .cv button:focus-visible,.cv input:focus-visible,.cv canvas:focus-visible{outline:3px solid var(--blue-light);outline-offset:1px}
-.cv-ck{display:inline-flex;align-items:center;gap:5px;margin-right:13px;min-height:32px;cursor:pointer;white-space:nowrap}
+.cv-ck{display:inline-flex;align-items:center;gap:5px;margin-right:11px;min-height:32px;cursor:pointer;white-space:nowrap}.cv-ck:last-child{margin-right:0}
 .cv-ck input{width:16px;height:16px;accent-color:var(--blue-text);margin:0}
-.cv-ck i{display:inline-block;width:10px;height:10px;border-radius:50%}
 .cv-main{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 330px;border:1px solid var(--line);border-radius:4px}
 .cv-map{position:relative;height:640px;background:#fff;overflow:hidden}
 .cv-map canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}
@@ -53,25 +70,28 @@
 .cv table{border-collapse:collapse;width:100%;font-size:13px}.cv th,.cv td{padding:6px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 .cv th{position:sticky;top:0;background:#fff;color:var(--ink)}.cv td.r,.cv th.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .cv details{margin:14px 0;max-width:900px}.cv summary{cursor:pointer;color:var(--blue-strong)}
-@media(max-width:900px){.cv-main{grid-template-columns:1fr}.cv-map{height:460px}.cv-side{border-left:0;border-top:1px solid var(--line);height:auto;max-height:420px}.cv-ch{grid-template-columns:104px minmax(0,1fr)}.cv-leg{position:static;max-width:none;border:0;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:4px 18px}.cv-leg .g{margin-top:0}.cv-seg{display:flex;flex-wrap:wrap}.cv-seg button{padding:6px 9px}}
+@media(max-width:900px){.cv-ctl{grid-template-columns:minmax(0,1fr)}.cv-main{grid-template-columns:1fr}.cv-map{height:460px}.cv-side{border-left:0;border-top:1px solid var(--line);height:auto;max-height:420px}.cv-ch{grid-template-columns:104px minmax(0,1fr)}.cv-leg{position:static;max-width:none;border:0;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:4px 18px}.cv-leg .g{margin-top:0}.cv-seg{display:flex;flex-wrap:wrap}.cv-seg button{padding:6px 9px}}
 .cv-bt{position:fixed;z-index:30;pointer-events:none;background:#fff;border:1px solid var(--grey-border);border-radius:4px;box-shadow:0 3px 14px rgba(0,0,0,.18);padding:8px 10px;font-size:13px;width:270px}.cv-bt b{color:var(--ink)}
 </style>
 <div class="cv" id="cv">
 <p class="cv-intro">Where OCHA's anticipatory action frameworks work, over the humanitarian needs and response plans of the same year. Allocations outside a framework are not included. Drag to turn the globe, scroll to zoom, click a country to go to it.</p>
-<div class="cv-bar">
- <fieldset class="cv-g"><legend>Year</legend><div class="cv-seg" id="cv-year"></div></fieldset>
- <fieldset class="cv-g"><legend>Money on the map</legend><div class="cv-seg" id="cv-money"></div></fieldset>
- <fieldset class="cv-g"><legend>Funds</legend><div id="cv-fund"></div></fieldset>
-</div>
-<div class="cv-bar">
- <fieldset class="cv-g"><legend>Colour the plan's areas by</legend><div class="cv-seg" id="cv-fill"></div></fieldset>
- <fieldset class="cv-g"><legend>Show people as</legend><div class="cv-seg" id="cv-bin"></div></fieldset>
- <fieldset class="cv-g"><legend>Show only plan areas</legend><div id="cv-only"></div></fieldset>
- <fieldset class="cv-g"><legend>Framework areas</legend><div id="cv-aa"></div></fieldset>
-</div>
-<div class="cv-bar">
- <fieldset class="cv-g"><legend>Framework status</legend><div id="cv-st"></div></fieldset>
- <fieldset class="cv-g"><legend>Hazard</legend><div id="cv-hz"></div></fieldset>
+<div class="cv-ctl">
+ <section class="cv-box gen"><h2>General</h2>
+  <div class="cv-g cv-yr" role="group" aria-label="Year"><b>Year</b><div class="cv-seg" id="cv-year"></div></div></section>
+ <section class="cv-box aa" id="cv-box-aa"><h2><label class="cv-sw"><input type="checkbox" role="switch" id="cv-on-aa" checked>Anticipatory action frameworks<em aria-hidden="true"></em></label></h2>
+  <fieldset class="in" aria-label="Anticipatory action frameworks">
+   <fieldset class="cv-g"><legend>Money on the map</legend><div class="cv-seg" id="cv-money"></div></fieldset>
+   <fieldset class="cv-g"><legend>Framework areas</legend><div id="cv-aa"></div></fieldset>
+   <fieldset class="cv-g"><legend>Funds</legend><div id="cv-fund"></div></fieldset>
+   <fieldset class="cv-g"><legend>Framework status</legend><div id="cv-st"></div></fieldset>
+   <fieldset class="cv-g"><legend>Hazard</legend><div id="cv-hz"></div></fieldset>
+  </fieldset></section>
+ <section class="cv-box hn" id="cv-box-hn"><h2><label class="cv-sw"><input type="checkbox" role="switch" id="cv-on-hn" checked>Humanitarian needs and response plans (HNRP)<em aria-hidden="true"></em></label></h2>
+  <fieldset class="in" aria-label="Humanitarian needs and response plans">
+   <fieldset class="cv-g"><legend>Colour the plan's areas by</legend><div class="cv-seg" id="cv-fill"></div></fieldset>
+   <fieldset class="cv-g"><legend>Show people as</legend><div class="cv-seg" id="cv-bin"></div></fieldset>
+   <fieldset class="cv-g"><legend>Show only plan areas</legend><div id="cv-only"></div></fieldset>
+  </fieldset></section>
 </div>
 <div class="cv-main">
  <div class="cv-map" id="cv-map"><canvas id="cv-c" tabindex="0" role="application" aria-label="Map of framework areas and needs plan areas. Arrow keys move it, plus and minus zoom. The same figures are in the tables below."></canvas>
@@ -82,12 +102,16 @@
 </div>
 <p class="cv-src" id="cv-src" hidden></p>
 <!--MAPNOTES-->
+<div id="cv-sec-hn">
 <h2 class="s" id="cv-h1"></h2><p class="cv-intro" id="cv-p1"></p>
 <div class="cv-tiles" id="cv-tiles"></div>
 <div class="cv-bar"><fieldset class="cv-g"><legend>Show</legend><div class="cv-seg" id="cv-by"></div></fieldset></div>
 <div class="cv-key" id="cv-key"></div><div id="cv-chart"></div><div class="cv-bt" id="cv-bt" hidden></div>
+</div>
+<div id="cv-sec-aa">
 <h2 class="s" id="cv-h2"></h2><p class="cv-intro" id="cv-p2"></p>
 <div class="cv-tiles" id="cv-tiles2"></div><div class="cv-tw" id="cv-tab"></div>
+</div>
 <details><summary>How this page is made</summary><div id="cv-how"></div></details>
 </div>
 <!--SCRIPT-->
