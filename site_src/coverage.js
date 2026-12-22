@@ -104,7 +104,8 @@ function draw(){
       x.sc.u.forEach(([l, k]) => { const s = ((SHAPE[x.iso] || {})[l] || new Map()).get(k); if (s) (x.r.st === 'development' ? dash : on).push(s); }); });
     const land = i => (base.find(b => b.c === i) || {r: []}).r;
     if (on.length || nat.size || dash.length) { ctx.beginPath(); [...on, ...dash].forEach(s => path(rings(s))); nat.forEach(i => path(land(i)));
-      if (yesno()) { ctx.save(); ctx.clip(); ctx.fillStyle = FW; ctx.fillRect(0, 0, v.W, v.H);
+      if (yesno()) { ctx.save();   // for a whole country, the plan areas past its drawn coast count too
+        nat.forEach(i => { const q = areas(i), L = q && (SHAPE[i] || {})[q.L]; if (L) q.i.forEach(k => { const s = L.get(k); if (s) path(rings(s)); }); }); ctx.clip(); ctx.fillStyle = FW; ctx.fillRect(0, 0, v.W, v.H);
         const [c, both] = YES[S.fill]; ctx.beginPath(); (by.get(c) || []).forEach(s => path(rings(s))); ctx.fillStyle = both; ctx.fill('evenodd'); ctx.strokeStyle = both; ctx.lineWidth = .7; ctx.stroke();
         seams(); ctx.restore(); }
       else { if (S.fill === 'n') { ctx.fillStyle = 'rgba(100,189,234,.45)'; ctx.fill(); } ctx.fillStyle = HATCH; ctx.fill(); } }
