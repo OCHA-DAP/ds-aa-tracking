@@ -172,10 +172,13 @@ def _scope_styles(html):
 
 
 # ---------------------------------------------------------------- pages
+DEV_ONLY = {"coverage.html"}     # build_site.DEV_ONLY: not part of the site the mock-up shows (D274)
+
+
 def reachable(site):
     """index.html and every page reachable from it by links: the tabs and the framework pages
     the map opens. The unlisted pages are linked from no listed page (build_site checks)."""
-    names = {p.name for p in site.glob("*.html") if not p.name.startswith("mock-")}
+    names = {p.name for p in site.glob("*.html") if not p.name.startswith("mock-")} - DEV_ONLY
     pat = _quoted(names)
     seen, todo = set(), ["index.html"]
     while todo:
@@ -195,6 +198,7 @@ def _tab_row(top, name):
         raise SystemExit(f"FATAL: {name}: no tabs or no language toggle in its header")
     tabs = [(re.search(r'href="([^"]+)"', a)[1], a, label)
             for a, label in re.findall(r"<a\b([^>]*)>(.*?)</a>", nav[1], re.S)]
+    tabs = [t for t in tabs if t[0] not in DEV_ONLY]
     here = name if any(href == name for href, _, _ in tabs) else "index.html"
     sub, selected = ' class="sub"', ' aria-selected="true" aria-current="page"'
     items = "".join(

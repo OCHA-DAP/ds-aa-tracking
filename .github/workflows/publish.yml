@@ -107,7 +107,7 @@ jobs:
         with:
           node-version: "20"
       - name: Test the signed-in test copy's roles function and sign-in rules
-        run: node --test swa_test/api/test/*.test.js
+        run: node --test swa_test/api/test/*.test.js site_src/test/*.test.js
       - name: Restore caches (FieldMaps COD-AB, Natural Earth, framework document texts)
         uses: actions/cache@v4
         with:

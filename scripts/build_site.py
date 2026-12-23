@@ -212,6 +212,10 @@ PUBLIC_TABS = ("index.html", "pillar-model.html", "pillar-history.html", "pillar
 # from any listed page: reached only by their links (they may link to each other), until
 # they are ready to be tabs (user, 2026-10-19)
 UNLISTED_TABS = ("climate-adaptation.html", "climate-coding-accuracy.html")
+# the development site only (D274; owner, 2026-12-21: "only on the dev site? I don't even want the
+# heading showing up on the prod site"): no "Coming soon" page and no heading on the open site, and
+# the build stops if a file there names one (_check_dev_only). Their geometry files are cov-*.json
+DEV_ONLY = {"coverage.html": "Coverage"}
 ROOT_ASSETS = ("chart.umd.js", "sankey.js")           # the public pages load these; admin pages through ../
 # the brand's files (D262): the type and the OCHA logo of the header, beside the pages of both sites
 BRAND_ASSETS = ("roboto.woff2", "roboto-italic.woff2", "roboto-condensed.woff2", "ocha-logo.svg")
@@ -403,7 +407,7 @@ def public_pages():
     # page would silently turn admin-only and the tabs' links to them would be cut
     if "index.html" in _PAGES and not on_map and any(n.startswith("fw-") for n in _PAGES):
         raise SystemExit("FATAL: the map (index.html) references no framework page: cannot tell which are public")
-    return {n for n in _PAGES if n in PUBLIC_TABS or n in on_map}
+    return {n for n in _PAGES if n in PUBLIC_TABS or n in on_map or n in DEV_ONLY}
 
 
 def _render(name, title, body, nav, meta, public=False, banner=ADMIN_BANNER, policy=True, head="", lead=""):
@@ -738,6 +742,24 @@ def _soon_body(name):
             "<script>document.querySelectorAll('a.soon-dev').forEach(a => { a.href += location.hash; });</script>")
 
 
+def _dev_nav():
+    """The header of the development site: the open site's, with the pages of DEV_ONLY after the map."""
+    at = f'<a href="index.html">{T("Map")}</a>'
+    if NAV.count(at) != 1:
+        raise SystemExit("FATAL: the header has no map link to put the development pages after")
+    return NAV.replace(at, at + "".join(f'\n   <a href="{n}">{html.escape(t)}</a>' for n, t in DEV_ONLY.items() if n in _PAGES))
+
+
+def _check_dev_only(root):
+    """No file of the open site names a page of DEV_ONLY or its geometry."""
+    hits = [f.name for f in sorted(root.iterdir()) if f.is_file() and (
+        f.name in DEV_ONLY or f.name.startswith("cov-") or (
+            f.suffix in (".html", ".md", ".txt", ".json", ".csv", ".xml", ".js")
+            and any(n in f.read_text(errors="replace") for n in (*DEV_ONLY, "cov-world.json"))))]
+    if hits:
+        raise SystemExit("FATAL: the open site names a page of the development site only: " + ", ".join(hits[:10]))
+
+
 def write_site():
     """Write every registered page: the open site at the root, the development site under dev/,
     the admin site under admin/.
@@ -804,7 +826,7 @@ def write_site():
             for n in set(to_admin.findall(body)):
                 cut.setdefault(name, set()).add(n)
             body = to_admin.sub("#", body)
-        doc = _render(name, title, body, NAV, kw.pop("meta", meta), public=True, banner=banner, **kw)
+        doc = _render(name, title, body, kw.pop("nav", NAV), kw.pop("meta", meta), public=True, banner=banner, **kw)
         if (token and token in doc) or "x-site-token" in doc:
             raise SystemExit(f"FATAL: public page {name} carries the data service's token")
         # the version notes under "What changed" are the curators' bookkeeping (what a sheet
@@ -823,12 +845,13 @@ def write_site():
     left_out = landing.OPEN_LEFT_OUT    # development site only, no "Coming soon" at the root (D202)
     import page_assistant   # the assistant: the development site only (scripts/page_assistant.py)
     panel = page_assistant.widget()
+    dev_nav = _dev_nav()
     for name, (title, body) in _PAGES.items():
         if name in public:
-            doc = public_doc(name, title, body, DEV_BANNER)
+            doc = public_doc(name, title, body, DEV_BANNER, nav=dev_nav)
             doc = doc.replace("</body>", panel + "</body>", 1)     # its corner button, on every page
             (dev_dir / name).write_text(doc)
-            if name in left_out["pages"]:
+            if name in left_out["pages"] or name in DEV_ONLY:
                 continue
             # the open site: OPEN_PAGES, and "Coming soon" for the rest (its cleaning is the
             # development page's, already reported)
@@ -889,7 +912,7 @@ def write_site():
     (OUT / "unocha.css").unlink(missing_ok=True)
     for d in (OUT, dev_dir):
         for f in list(d.glob("*.html")):
-            if f.name not in public or (d == OUT and f.name in left_out["pages"]):
+            if f.name not in public or (d == OUT and (f.name in left_out["pages"] or f.name in DEV_ONLY)):
                 f.unlink()
     # the open layer's files that this build did not write (a page taken off the open site loses
     # its data with it): publish.sh publishes whatever open files are here
@@ -904,9 +927,10 @@ def write_site():
         # visible in the publish run's summary, not only in its log
         print(f"::warning::public page {name}: link(s) to admin-only page(s) removed: {', '.join(sorted(gone))}")
     page_assistant.check_open_site(OUT)     # not on the open site: a promote must not take it live
+    _check_dev_only(OUT)
     import no_kb
     no_kb.check(OUT)    # no reference to the knowledge base on any page or open file (D199)
-    n_dev_only = len(left_out["pages"] & public)
+    n_dev_only = len((left_out["pages"] | set(DEV_ONLY)) & public)
     print(f"  public site: {len(public)} pages ({DEV_DIR}/; open at the root: {', '.join(OPEN_PAGES)}, and "
           f"{len(public) - len(OPEN_PAGES) - n_dev_only} 'Coming soon' pages"
           f"{f', {n_dev_only} on {DEV_DIR}/ only' if n_dev_only else ''}) · admin site: {len(admin) + 1} pages ({ADMIN_DIR}/) · "

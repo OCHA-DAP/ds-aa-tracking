@@ -5873,4 +5873,15 @@ def build_all(e, page, tbl):
     build_entry(page, d, e)
     import landing
     landing.build_landing(page, d, e)
+    import page_coverage    # the development site only (D274); after the map, whose areas it reads
+    try:
+        page_coverage.build_coverage(page, d, landing.OUT / "dev")
+    except Exception as ex:  # noqa: BLE001 — a page still being tried out never stops the nightly site
+        import os
+        if "GITHUB_ACTIONS" not in os.environ:
+            raise
+        # anyone can read an Actions log: the kind of error only, never its text (it can quote a figure)
+        if os.environ.get("GITHUB_EVENT_NAME") == "pull_request":
+            raise SystemExit(f"FATAL: the Coverage page was not built ({type(ex).__name__})") from None
+        print(f"::warning::the Coverage page was not built, the site goes out without it ({type(ex).__name__})")
     return d                      # the open layer (llm_layer) reuses the frames
