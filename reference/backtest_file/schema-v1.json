@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/OCHA-DAP/ds-aa-tracking/blob/main/reference/backtest_file/schema-v1.json",
+  "$id": "https://raw.githubusercontent.com/OCHA-DAP/ds-aa-tracking/main/reference/backtest_file/schema-v1.json",
   "title": "Backtest file, version 1",
   "description": "One framework version's simulated record: what its triggers would have done, from the data. Never a real activation.",
   "type": "object",
@@ -232,6 +232,7 @@
         },
         "label": {
           "type": "string",
+          "pattern": "^(\\S(.*\\S)?)?$",
           "description": "The event's name (a storm). Left out or '' for the year or season itself."
         },
         "sid": {
@@ -245,7 +246,8 @@
         },
         "time": {
           "type": "string",
-          "description": "ISO 8601 with a UTC offset, where the hour is known."
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$",
+          "description": "Where the hour is known: as 2011-07-05T06:00:00+00:00 or 2011-07-05T06:00Z, always with Z or a UTC offset."
         },
         "time_precision": {
           "enum": [
@@ -318,6 +320,7 @@
         "consecutive": {
           "type": "integer",
           "minimum": 1,
+          "maximum": 32767,
           "description": "Forecasts in a row that must meet the threshold. Left out: 1."
         },
         "cadence": {
@@ -327,6 +330,10 @@
         },
         "analysis": {
           "$ref": "#/$defs/analysis"
+        },
+        "source": {
+          "$ref": "#/$defs/source",
+          "description": "Where this trigger's events came from, when that is not the file's source (an analysis kept elsewhere)."
         },
         "note": {
           "type": "string",
@@ -354,7 +361,8 @@
           "maximum": 2200
         },
         "label": {
-          "type": "string"
+          "type": "string",
+          "pattern": "^(\\S(.*\\S)?)?$"
         },
         "date": {
           "type": "string",
@@ -362,7 +370,8 @@
         },
         "time": {
           "type": "string",
-          "description": "ISO 8601 with a UTC offset, where the hour is known."
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$",
+          "description": "Where the hour is known: as 2011-07-05T06:00:00+00:00 or 2011-07-05T06:00Z, always with Z or a UTC offset."
         },
         "met": {
           "type": "boolean"

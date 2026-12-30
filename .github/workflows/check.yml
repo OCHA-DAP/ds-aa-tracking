@@ -6,7 +6,7 @@
 name: Check
 on:
   pull_request:
-    paths: ["scripts/**", "src/**", "site_src/**", "i18n/**", ".github/workflows/**", "pyproject.toml", "uv.lock"]
+    paths: ["scripts/**", "src/**", "site_src/**", "i18n/**", "tests/**", "reference/backtest_file/**", ".github/workflows/**", "pyproject.toml", "uv.lock"]
 
 # a new push to the pull request replaces its running check
 concurrency:
@@ -26,3 +26,13 @@ jobs:
       contents: read
       pages: write
       id-token: write
+
+  # the backtest file's format and checks (D277): standard library only, no database
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m unittest discover tests

@@ -327,7 +327,8 @@ analysis: the version's simulated record in the shape of the event record. The f
 library only) checks a file and writes it
 (`python scripts/backtest_file.py validate FILE`); `docs/backtest-record-sop.md` has the
 steps, and what is not built yet (the loader into the record, the registry of where each
-backtest came from, the nightly check). Tests: `python -m unittest discover tests`.
+backtest came from, the nightly check). Tests: `python -m unittest discover tests`, run by
+the pull request check.
 
 **Money released before OneGMS shows it, and money refunded.** A CERF amount that went out
 before OneGMS records the allocation is an `aa.activation_funding` row with

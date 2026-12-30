@@ -7,6 +7,7 @@ Made-up data only (country ZZZ): no framework's backtest is in this repository.
 
 import copy
 import json
+import math
 import os
 import re
 import subprocess
@@ -69,6 +70,21 @@ class Numbers(unittest.TestCase):
         self.assertEqual(s["counted_years"], [2004, 2008, 2016, 2021])   # any window, once a year
         self.assertEqual(s["overall_return_period"], 6.25)
 
+    def test_halves_round_up_as_in_the_views(self):
+        self.assertEqual(bf._rp(20, 8), (2.63, 0.4))             # 21 / 8 = 2.625
+        self.assertEqual(bf._rp(16, 1), (17.0, 0.063))           # 1 / 16 = 0.0625
+        self.assertEqual(bf._rp(10, 0), (None, 0.0))
+
+    def test_windows_with_different_spans(self):
+        doc = example("ZZZ-storm-2026-01-15.json")
+        doc["windows"][1]["analysis"] = {"start": 2010, "end": 2027, "gap_years": [2026]}
+        s = bf.summary(doc)
+        self.assertEqual(s["windows"][1]["analysis_years"], 17)
+        self.assertEqual(s["windows"][1]["counted_years"], [2016])
+        self.assertEqual(s["analysis_years"], 27)       # 2000-2027, less 2026 that no window covers
+        self.assertEqual(s["counted_years"], [2004, 2008, 2016, 2021])
+        self.assertEqual(s["overall_return_period"], 7.0)
+
     def test_gap_year_is_not_counted(self):
         doc = example("ZZZ-drought-2026-01-15.json")
         doc["windows"][0]["events"].append({"year": 2017, "met": True})
@@ -89,6 +105,15 @@ class Refused(unittest.TestCase):
         w = lambda d: d["windows"][0]
         self.refused(lambda d: d.pop("source"), "source is missing")
         self.refused(lambda d: d.update(schema_version=2), "schema_version: must be 1")
+        self.refused(lambda d: d.update(schema_version=True), "schema_version: must be 1")
+        self.refused(lambda d: w(d)["triggers"][0].update(trigger_code="forecast\n"), "does not match")
+        self.refused(lambda d: w(d)["triggers"][0].update(consecutive=100000), "must be 32767 or less")
+        self.refused(lambda d: w(d)["events"][0].update(label="Alba "), "does not match")
+        self.refused(lambda d: w(d)["events"][1].update(value=math.nan, unit="mm"), "must be number")
+        self.refused(lambda d: w(d)["events"][1].update(value=math.inf, unit="mm"), "must be number")
+        self.refused(lambda d: w(d)["reported"].update(return_period=math.nan), "must be number")
+        self.refused(lambda d: w(d)["triggers"][0].update(source={"kind": "code"}),
+                     "repository is missing (source of kind code)")
         self.refused(lambda d: d.update(simulated_years=[2015]), "is not a field of the format")
         self.refused(lambda d: d["framework"].update(version="v2"), "does not match")
         self.refused(lambda d: d["framework"].update(country_iso3="zzz"), "does not match")
@@ -129,13 +154,22 @@ class Refused(unittest.TestCase):
         self.refused(lambda d: w(d)["analysis"].update(gap_years=[2001]), "gap year 2001 is outside")
         self.refused(lambda d: w(d)["triggers"][0]["analysis"].update(gap_years=[2001]), "gap year 2001 is outside")
         self.refused(lambda d: w(d)["triggers"][0]["analysis"].update(end=1990), "before it starts")
-        self.refused(lambda d: w(d)["triggers"][0]["events"][0].update(time="2011-07-01 06:00"), "has no UTC offset")
+        self.refused(lambda d: w(d)["triggers"][0]["events"][0].update(time="2011-07-01 06:00"), "does not match")
         self.refused(lambda d: w(d)["events"][1].update(date="2015-02-30"), "is no date")
         self.refused(lambda d: w(d)["events"][1].update(date="2019-07-01"), "more than a year from")
-        self.refused(lambda d: w(d)["events"][1].update(time="2015-07-01T06:00:00"), "has no UTC offset")
-        self.refused(lambda d: w(d)["events"][1].update(time="noon"), "is no ISO 8601 time")
-        self.refused(lambda d: w(d)["events"].append({"year": 2010, "met": True}),
-                     "every event needs a name", base="ZZZ-storm-2026-01-15.json")
+        self.refused(lambda d: w(d)["events"][1].update(time="2015-02-30T06:00:00Z"), "is no date")
+        self.refused(lambda d: w(d)["events"][1].update(time="1999-07-01T06:00:00Z"), "more than a year from")
+
+    def test_one_written_form_for_a_time(self):
+        # the forms a newer Python reads and an older one does not are all refused
+        for bad in ("2015-07-01T06:00:00", "noon", "2015-07-01T06:00:00.5+00:00",
+                    "2015-07-01T06:00:00+0000", "20150701T060000+00:00", "2015-W27-2T06:00+00:00",
+                    "2015-07-01T24:00:00+00:00", "2015-07-01T06:00:00+00:00\n"):
+            self.refused(lambda d: d["windows"][0]["events"][1].update(time=bad), "does not match")
+        for good in ("2015-07-01T06:00:00+00:00", "2015-07-01T06:00Z", "2015-07-01T06:00:00-05:30"):
+            doc = example("ZZZ-drought-2026-01-15.json")
+            doc["windows"][0]["events"][1]["time"] = good
+            self.assertEqual(bf.check(doc)[0], [], good)
 
     def test_name(self):
         self.refused(lambda d: None, "the file must be named ZZZ-drought-2026-01-15.json",
@@ -150,8 +184,8 @@ class Refused(unittest.TestCase):
 class ToCheck(unittest.TestCase):
     """Reported, never refused: `met` is entered (D252), the triggers' rule is descriptive (D253)."""
 
-    def warned(self, change, expect):
-        doc = example("ZZZ-drought-2026-01-15.json")
+    def warned(self, change, expect, base="ZZZ-drought-2026-01-15.json"):
+        doc = example(base)
         change(doc)
         errors, warnings = bf.check(doc)
         self.assertEqual(errors, [])
@@ -190,6 +224,19 @@ class ToCheck(unittest.TestCase):
         self.warned(lambda d: d["windows"][0]["events"][1].update(value=3), "a value with no unit")
         self.warned(lambda d: d["windows"][0]["triggers"][1].update(events=[]), "no event entered for this trigger")
 
+    def test_a_window_counted_by_event(self):
+        storm = "ZZZ-storm-2026-01-15.json"
+        # the record keeps a storm window's year-only rows, so the file does too
+        self.warned(lambda d: d["windows"][0]["events"].append({"year": 2010, "met": True}),
+                    "per event, and this event has no name", base=storm)
+        self.warned(lambda d: d["windows"][1].update(events=[]), "per event, with no event listed",
+                    base=storm)
+
+        def one_trigger(d):       # a trigger met a storm the window record has as not assessed
+            d["windows"][0]["triggers"] = [{"trigger_code": "wind", "name": "Wind speed", "events": [
+                {"year": 2012, "label": "Dalia", "met": True}]}]
+        self.warned(one_trigger, "2012: the triggers, by their rule, met it", base=storm)
+
 
 class Writing(unittest.TestCase):
     def test_write_is_stable_and_named(self):
@@ -203,6 +250,8 @@ class Writing(unittest.TestCase):
                 first = f.read()
             written = json.loads(first)
             self.assertEqual(written, example("ZZZ-storm-2026-01-15.json"))   # same content, events in order
+            with open(os.path.join(EXAMPLES, "ZZZ-storm-2026-01-15.json"), encoding="utf-8") as f:
+                self.assertEqual(json.dumps(written), json.dumps(json.load(f)))   # and the fields
             self.assertEqual(bf.check(written, path), ([], []))
             bf.write(written, os.path.join(tmp, "backtest"))
             with open(path, encoding="utf-8") as f:
@@ -230,8 +279,9 @@ class Writing(unittest.TestCase):
                     rows.append(dict(e, window_code=w["window_code"], trigger_code=t["trigger_code"], note=None))
                 t["events"] = []
         self.assertEqual(bf.add_events(doc, rows), want)
-        with self.assertRaises(bf.BacktestFileError):
+        with self.assertRaises(bf.BacktestFileError) as raised:
             bf.add_events(doc, [{"window_code": "nope", "year": 2020, "met": True}])
+        self.assertIn("no window 'nope' in the file", str(raised.exception))
         with self.assertRaises(bf.BacktestFileError):
             bf.add_events(doc, [{"window_code": "action", "trigger_code": "nope", "year": 2020, "met": True}])
 
@@ -240,6 +290,30 @@ class Writing(unittest.TestCase):
         bf.add_events(doc, [{"window_code": "action", "year": 2012, "label": "Dalia", "met": None}])
         self.assertIn({"year": 2012, "label": "Dalia", "met": None}, doc["windows"][1]["events"])
         self.assertEqual(bf.check(doc)[0], [])
+
+    def test_a_missing_value_from_a_data_frame_is_left_out(self):
+        doc = example("ZZZ-storm-2026-01-15.json")
+        bf.add_events(doc, [{"window_code": "action", "year": 2018, "label": "Hera", "met": False,
+                             "value": math.nan, "unit": math.nan}])
+        self.assertIn({"year": 2018, "label": "Hera", "met": False}, doc["windows"][1]["events"])
+        doc["windows"][1]["events"][-1]["value"] = math.nan     # put in by hand: refused, not written
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(bf.BacktestFileError):
+                bf.write(doc, os.path.join(tmp, "backtest"))
+            self.assertFalse(os.path.exists(os.path.join(tmp, "backtest")))
+
+    def test_nan_in_a_file_is_refused(self):
+        with open(os.path.join(EXAMPLES, "ZZZ-storm-2026-01-15.json"), encoding="utf-8") as f:
+            text = f.read()
+        for bad in ("NaN", "1e999"):
+            with tempfile.TemporaryDirectory() as tmp:
+                path = os.path.join(tmp, "ZZZ-storm-2026-01-15.json")
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(text.replace('"value": 105', '"value": ' + bad, 1))
+                run = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "backtest_file.py"),
+                                      "validate", path], capture_output=True, text=True)
+                self.assertEqual(run.returncode, 1, bad)
+                self.assertIn("REFUSED", run.stdout)
 
     def test_a_field_given_twice_is_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -293,6 +367,44 @@ class SourceFromGit(unittest.TestCase):
             bf.source_from_git(self.script)
         self.assertIn("changes that are not committed", str(raised.exception))
 
+    def test_a_changed_helper_is_refused(self):
+        helper = os.path.join(self.repo, "analysis", "helper.py")
+        with open(helper, "w") as f:
+            f.write("# made up\n")
+        self.git("add", "analysis")
+        self.git("commit", "-q", "-m", "backtest")
+        with open(helper, "a") as f:
+            f.write("# changed\n")
+        with self.assertRaises(bf.BacktestFileError) as raised:
+            bf.source_from_git(self.script)
+        self.assertIn("analysis/helper.py", str(raised.exception))
+
+    def test_committing_the_file_changes_no_line(self):
+        self.git("add", "analysis/backtest.py")
+        self.git("commit", "-q", "-m", "backtest")
+        first = bf.source_from_git(self.script)
+        os.mkdir(os.path.join(self.repo, "backtest"))
+        out = os.path.join(self.repo, "backtest", "ZZZ-drought-2026-01-15.json")
+        with open(out, "w") as f:
+            f.write("{}\n")
+        self.git("add", "backtest")
+        self.git("commit", "-q", "-m", "the file")
+        self.assertEqual(bf.source_from_git(self.script), first)       # the code's commit, not HEAD
+        with open(out, "a") as f:
+            f.write("\n")                                              # written again, not committed
+        self.assertEqual(bf.source_from_git(self.script), first)
+
+    def test_other_origins_need_the_repository_named(self):
+        self.git("add", "analysis/backtest.py")
+        self.git("commit", "-q", "-m", "backtest")
+        for origin in ("https://dev.azure.com/org/project/_git/repo", "https://gitlab.com/group/sub/repo.git",
+                       "/some/folder/ds-aa-zzz"):
+            self.git("remote", "set-url", "origin", origin)
+            with self.assertRaises(bf.BacktestFileError, msg=origin):
+                bf.source_from_git(self.script)
+        self.assertEqual(bf.source_from_git(self.script, repository="OCHA-DAP/ds-aa-zzz")["repository"],
+                         "OCHA-DAP/ds-aa-zzz")
+
     def test_https_origin(self):
         self.git("remote", "set-url", "origin", "https://github.com/OCHA-DAP/ds-aa-zzz-drought")
         self.git("add", "analysis/backtest.py")
@@ -302,8 +414,8 @@ class SourceFromGit(unittest.TestCase):
 
 class RecordColumns(unittest.TestCase):
     """Every field of the file has a column in the record (src/ds_aa_tracking/schema.py), and
-    every column of the two event tables and the trigger table has a field: the format and the
-    tables cannot part without this failing."""
+    every column of the two event tables and the trigger table has a field: a column added
+    or dropped fails here. Names only: types and CHECK rules are not compared."""
 
     @classmethod
     def setUpClass(cls):
@@ -336,7 +448,7 @@ class RecordColumns(unittest.TestCase):
             else:
                 yield at
         fields = set(walk(bf.SCHEMA, "")) - {"schema_version"}
-        fields = {f for f in fields if not f.startswith("source.")}     # the registry's, a later change
+        fields = {f for f in fields if ".source." not in "." + f}       # the registry's, a later change
         self.assertEqual(fields, set(bf.FIELDS))
 
     def test_the_event_tables_have_no_column_the_file_cannot_give(self):

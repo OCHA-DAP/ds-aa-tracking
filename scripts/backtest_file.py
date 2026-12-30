@@ -10,8 +10,10 @@ function that writes the file.
 
 ONE file, standard library only, Python 3.9 or later, so it can be copied into an analysis
 repo as it is, or imported from a checkout of this one. An analyst working in R writes the
-JSON directly and checks it with any JSON Schema library against
-reference/backtest_file/schema-v1.json (printed from SCHEMA below: one home for the rules).
+JSON directly. reference/backtest_file/schema-v1.json (printed from SCHEMA below) checks its
+shape with any JSON Schema library; the rules a schema cannot state (something listed twice,
+impossible dates, a gap year outside the analysis) are checked only by this module's
+`validate` command, which needs nothing but Python.
 
 What is refused (the file is not written, nothing is sent on):
 - the shape: a missing or unknown field, a wrong type, a code that is not lower_snake_case,
@@ -20,12 +22,14 @@ What is refused (the file is not written, nothing is sent on):
 - a file not named <ISO3>-<hazard>-<version>.json;
 - a window, a trigger, or an event (year + label) listed twice;
 - an analysis span that ends before it starts, or a gap year outside it;
-- a date or time that is no date, a date more than a year from the event's year;
-- a window whose chance to activate is per event with an event that has no name.
+- a date or time that is no date, or more than a year from the event's year; a time with
+  no UTC offset; a number that is not finite (NaN).
 
 What is only reported (a human call, as in the database: `met` is entered, never computed):
 - a year where the window's record and its triggers, combined by their rule, disagree;
 - a reported return period more than a tenth from the one the events give;
+- a window whose chance to activate is per event, with an event that has no name or with
+  no event at all;
 - a met event in a year recorded as not assessed, a value with no unit, a trigger with no
   event, no note on which analysis this is.
 
@@ -38,11 +42,14 @@ Usage:
            "windows": [{"window_code": "action", "analysis": {...}, "chance_unit": "year",
                         "events": [], "triggers": [...]}]}
     add_events(doc, rows)          # rows: one dict per tested event, per window or per trigger
-    write(doc, "backtest")         # checks it, then writes backtest/<ISO3>-<hazard>-<version>.json
+    path, to_check = write(doc, "backtest")   # checks it, then writes the file
+    print("\n".join(to_check))     # what a person has to judge: read it
 """
 
 import datetime
+import decimal
 import json
+import math
 import os
 import re
 import subprocess
@@ -52,6 +59,11 @@ SCHEMA_VERSION = 1
 
 CODE = "^[a-z][a-z0-9_]*$"            # aa.window.window_code, aa.window_trigger.trigger_code
 DATE = "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+# One written form for a time, so a file is read the same by every Python and by R: date, T,
+# hours and minutes, optional seconds, then Z or an offset.
+TIME = ("^[0-9]{4}-[0-9]{2}-[0-9]{2}T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?"
+        "(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$")
+LABEL = "^(\\S(.*\\S)?)?$"          # no space at either end: 'Alba' and 'Alba ' are one event
 
 
 def _obj(required, properties, **more):
@@ -68,7 +80,7 @@ _PROB = {"type": "number", "minimum": 0, "maximum": 1}
 # renamed later (D254) changes the map, never a committed file.
 SCHEMA = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$id": "https://github.com/OCHA-DAP/ds-aa-tracking/blob/main/reference/backtest_file/schema-v1.json",
+    "$id": "https://raw.githubusercontent.com/OCHA-DAP/ds-aa-tracking/main/reference/backtest_file/schema-v1.json",
     "title": "Backtest file, version 1",
     "description": "One framework version's simulated record: what its triggers would have "
                    "done, from the data. Never a real activation.",
@@ -138,14 +150,15 @@ SCHEMA = {
         }),
         "window_event": _obj(["year", "met"], {
             "year": _YEAR,
-            "label": {"type": "string",
+            "label": {"type": "string", "pattern": LABEL,
                       "description": "The event's name (a storm). Left out or '' for the "
                                      "year or season itself."},
             "sid": {"type": "string", "pattern": "^[0-9]{7}[NS][0-9]{5}$",
                     "description": "A storm's IBTrACS id."},
             "date": {"type": "string", "pattern": DATE},
-            "time": {"type": "string",
-                     "description": "ISO 8601 with a UTC offset, where the hour is known."},
+            "time": {"type": "string", "pattern": TIME,
+                     "description": "Where the hour is known: as 2011-07-05T06:00:00+00:00 or "
+                                    "2011-07-05T06:00Z, always with Z or a UTC offset."},
             "time_precision": {"enum": ["year", "month", "day", "hour"]},
             "met": {"type": ["boolean", "null"],
                     "description": "The window would have activated. null: it could not be "
@@ -165,21 +178,25 @@ SCHEMA = {
                          "description": "A window activates when every required trigger is "
                                         "met and, if it has optional ones, at least one of "
                                         "them. Left out: optional."},
-            "consecutive": {"type": "integer", "minimum": 1,
+            "consecutive": {"type": "integer", "minimum": 1, "maximum": 32767,
                             "description": "Forecasts in a row that must meet the "
                                            "threshold. Left out: 1."},
             "cadence": {"type": "string", "minLength": 1,
                         "description": "How often it is checked: monthly, dekadal, daily …"},
             "analysis": {"$ref": "#/$defs/analysis"},
+            "source": {"$ref": "#/$defs/source",
+                       "description": "Where this trigger's events came from, when that is "
+                                      "not the file's source (an analysis kept elsewhere)."},
             "note": {"type": "string", "minLength": 1},
             "events": {"type": "array", "items": {"$ref": "#/$defs/trigger_event"}},
         }),
         "trigger_event": _obj(["year", "met"], {
             "year": _YEAR,
-            "label": {"type": "string"},
+            "label": {"type": "string", "pattern": LABEL},
             "date": {"type": "string", "pattern": DATE},
-            "time": {"type": "string",
-                     "description": "ISO 8601 with a UTC offset, where the hour is known."},
+            "time": {"type": "string", "pattern": TIME,
+                     "description": "Where the hour is known: as 2011-07-05T06:00:00+00:00 or "
+                                    "2011-07-05T06:00Z, always with Z or a UTC offset."},
             "met": {"type": "boolean"},
             "value": {"type": "number"},
             "unit": {"type": "string", "minLength": 1},
@@ -189,7 +206,8 @@ SCHEMA = {
 }
 
 # Where each field goes in the record (aa schema). tests/test_backtest_file.py checks every
-# column against src/ds_aa_tracking/schema.py, so the file and the tables cannot part unseen.
+# column's name against src/ds_aa_tracking/schema.py (the pull request check runs it), so a
+# column added to or dropped from the tables fails there.
 # D254 renames trigger_event and version_performance_reported later; only this map changes.
 FIELDS = {
     "framework.country_iso3": "framework_version.country_iso3",
@@ -260,9 +278,18 @@ def _is(value, name):
         return value is None
     if name == "integer":
         return isinstance(value, int) and not isinstance(value, bool)
-    if name == "number":
-        return isinstance(value, (int, float)) and not isinstance(value, bool)
+    if name == "number":                     # NaN and infinity are no JSON numbers
+        return (isinstance(value, (int, float)) and not isinstance(value, bool)
+                and math.isfinite(value))
     raise ValueError(f"type {name!r} is not one this module reads")
+
+
+def _matches(pattern, value):
+    """As JSON Schema reads a pattern: `$` is the end of the text, where Python's also matches
+    before a last line break."""
+    if pattern.endswith("$") and not pattern.endswith("\\$"):
+        pattern = pattern[:-1] + "\\Z"
+    return re.search(pattern, value) is not None
 
 
 def _shape(value, schema, at, out):
@@ -270,7 +297,8 @@ def _shape(value, schema, at, out):
     if "$ref" in schema:
         schema = SCHEMA["$defs"][schema["$ref"].rsplit("/", 1)[1]]
     here = at or "the file"
-    if "const" in schema and value != schema["const"]:
+    if "const" in schema and (value != schema["const"]
+                              or type(value) is not type(schema["const"])):   # True == 1
         out.append("{}: must be {}".format(here, json.dumps(schema["const"])))
         return
     if "enum" in schema and value not in schema["enum"]:
@@ -282,8 +310,10 @@ def _shape(value, schema, at, out):
             out.append("{}: must be {}".format(here, " or ".join(names)))
             return
     if isinstance(value, str):
-        if "pattern" in schema and not re.search(schema["pattern"], value):
-            out.append("{}: {!r} does not match {}".format(here, value, schema["pattern"]))
+        if "pattern" in schema and not _matches(schema["pattern"], value):
+            out.append("{}: {!r} does not match {}{}".format(
+                here, value, schema["pattern"],
+                " ({})".format(schema["description"]) if "description" in schema else ""))
         if len(value) < schema.get("minLength", 0):
             out.append(f"{here}: must not be empty")
     if _is(value, "number"):
@@ -377,8 +407,8 @@ def _rules(doc, errors, warnings):
                 errors.append(f"{eat}: the event is listed twice (same year and label)")
             seen_e.add(key)
             if w["chance_unit"] == "event" and not e.get("label"):
-                errors.append(f"{eat}: the window's chance to activate is per event, so every "
-                              "event needs a name")
+                warnings.append(f"{eat}: the window's chance to activate is per event, and "
+                                "this event has no name")
             _dates(e, eat, errors, warnings)
             if e["met"] is True and e["year"] in gaps:
                 warnings.append(f"{eat}: met, in a year recorded as not assessed (it is kept, "
@@ -428,22 +458,16 @@ def _analysis(a, at, errors):
 
 
 def _dates(e, at, errors, warnings):
-    if "date" in e:
-        try:
-            d = datetime.date.fromisoformat(e["date"])
-        except ValueError:
-            errors.append("{}: date {!r} is no date".format(at, e["date"]))
-        else:
-            if abs(d.year - e["year"]) > 1:
-                errors.append("{}: date {} is more than a year from the event's year".format(at, e["date"]))
-    if "time" in e:
-        try:
-            t = datetime.datetime.fromisoformat(e["time"].replace("Z", "+00:00"))
-        except ValueError:
-            errors.append("{}: time {!r} is no ISO 8601 time".format(at, e["time"]))
-        else:
-            if t.tzinfo is None:
-                errors.append("{}: time {!r} has no UTC offset".format(at, e["time"]))
+    for field in ("date", "time"):           # the shape fixed their form; the day must exist
+        if field in e:
+            try:
+                d = datetime.date.fromisoformat(e[field][:10])
+            except ValueError:
+                errors.append(f"{at}: {field} {e[field]!r} is no date")
+            else:
+                if abs(d.year - e["year"]) > 1:
+                    errors.append(f"{at}: {field} {e[field]} is more than a year from the "
+                                  "event's year")
     if "value" in e and "unit" not in e:
         warnings.append(f"{at}: a value with no unit")
 
@@ -466,13 +490,18 @@ def check(doc, name=None):
 
 def _rp(n_years, n_met):
     """Return period (Weibull plotting position) and yearly probability, as the views compute them."""
-    return (round((n_years + 1.0) / n_met, 2) if n_met else None,
-            round(n_met / float(n_years), 3) if n_years else None)
+    def rounded(top, bottom, places):       # halves round up, as Postgres numeric does
+        q = decimal.Decimal(top) / decimal.Decimal(bottom)
+        return float(q.quantize(decimal.Decimal(1).scaleb(-places), decimal.ROUND_HALF_UP))
+
+    return (rounded(n_years + 1, n_met, 2) if n_met else None,
+            rounded(n_met, n_years, 3) if n_years else None)
 
 
 def summary(doc):
     """What the record's views will compute from this file: per window and for the version,
-    the reference years, the years counted, the return period. Lines starting '! ' are a
+    the reference years, the years counted, the return period. The version's figure is the
+    record's only if the file lists every window of the version. Lines starting '! ' are a
     reported figure more than a tenth from the computed one."""
     lines, windows, covered, counted_all = [], [], set(), set()
     for w in doc["windows"]:
@@ -505,15 +534,16 @@ def add_events(doc, rows):
 
     Each row is a dict with window_code, year and met, optionally trigger_code (the row is
     then that trigger's; without it, the window's own) and any other field of an event
-    (label, date, value, unit, note; sid, time, time_precision for a window's). A value of
-    None is left out, except met on a window's event (not assessed)."""
+    (label, date, time, value, unit, note; sid and time_precision for a window's). A value
+    of None or NaN (a missing value in a data frame) is left out, except met on a window's
+    event, where None is "not assessed"."""
     windows = {w["window_code"]: w for w in doc["windows"]}
     for n, row in enumerate(rows):
-        row = dict(row)
-        try:
-            window = windows[row.pop("window_code")]
-        except KeyError:
-            raise BacktestFileError(["row %d: no window %r in the file" % (n, row.get("window_code"))])
+        row = {k: None if isinstance(v, float) and math.isnan(v) else v for k, v in row.items()}
+        name = row.pop("window_code", None)
+        if name not in windows:
+            raise BacktestFileError(["row %d: no window %r in the file" % (n, name)])
+        window = windows[name]
         code = row.pop("trigger_code", None)
         if code is None:
             target = window["events"]
@@ -554,37 +584,51 @@ def write(doc, folder="backtest"):
     os.makedirs(folder, exist_ok=True)
     path = os.path.join(folder, file_name(doc))
     with open(path, "w", encoding="utf-8") as f:
-        json.dump(_ordered(doc, SCHEMA), f, indent=2, ensure_ascii=False)
+        json.dump(_ordered(doc, SCHEMA), f, indent=2, ensure_ascii=False, allow_nan=False)
         f.write("\n")
     return path, warnings
 
 
-def source_from_git(script, variant=None):
+def source_from_git(script, variant=None, repository=None, folder="backtest"):
     """The file's `source` for a backtest produced by `script`: its repository, its path and
-    the commit it is at. Refuses a script that is not committed as it stands, since the file
-    would then name a commit that does not hold the code that made it."""
-    script = os.path.abspath(script)
-    folder = os.path.dirname(script)
+    the commit of the code. Refuses when the repository has changes that are not committed
+    (the script or anything it imports), since the file would then name a commit that does
+    not hold the code that made it. Files in `folder`, where the backtest files are written,
+    are left out of both: the commit is the last one that changed anything else, so writing
+    the file again after committing it changes no line.
 
-    def git(*args):
-        return subprocess.run(("git", "-C", folder) + args, check=True, capture_output=True,
+    The repository is read from a github.com `origin`; give `repository="owner/name"` for
+    any other, or when origin is a personal fork."""
+    script = os.path.abspath(script)
+    here = os.path.dirname(script)
+    code = (".", f":(exclude,glob)**/{folder}/**")       # everything but the backtest files
+
+    def git(*args, at=None):
+        return subprocess.run(("git", "-C", at or here) + args, check=True, capture_output=True,
                               text=True).stdout.strip()
 
     try:
         root = git("rev-parse", "--show-toplevel")
         path = git("ls-files", "--full-name", "--error-unmatch", script)
-        dirty = git("status", "--porcelain", "--", script)
-        commit = git("rev-parse", "HEAD")
-        remote = git("remote", "get-url", "origin")
+        dirty = git("status", "--porcelain", "--untracked-files=no", "--", *code, at=root)
+        commit = git("log", "-1", "--format=%H", "--", *code, at=root)
+        if not commit or subprocess.run(("git", "-C", root, "diff", "--quiet", commit, "HEAD",
+                                         "--") + code).returncode:
+            commit = git("rev-parse", "HEAD")
+        remote = repository or git("remote", "get-url", "origin")
     except (subprocess.CalledProcessError, OSError) as e:
         raise BacktestFileError(["{} is not a committed file of a git repository with an "
                                  "origin ({})".format(script, getattr(e, "stderr", "") or e)])
     if dirty:
-        raise BacktestFileError([f"{os.path.relpath(script, root)} has changes that are not committed: commit it, then "
-                                 "write the file"])
-    m = re.search(r"[:/]([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(\.git)?/?$", remote)
+        raise BacktestFileError(["the repository has changes that are not committed: commit "
+                                 "them, then write the file\n" + dirty])
+    if "." not in os.path.basename(path):
+        raise BacktestFileError([f"{path} has no file extension: the source names a file"])
+    m = re.search(r"^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)$" if repository else
+                  r"github\.com[:/]([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(\.git)?/?$", remote)
     if not m:
-        raise BacktestFileError([f"origin {remote!r} does not name an owner/repository"])
+        raise BacktestFileError([f"{remote!r} does not name a github.com owner/repository: "
+                                 'give repository="owner/name"'])
     source = {"kind": "code", "repository": m.group(1), "path": path, "commit": commit}
     if variant:
         source["variant"] = variant
@@ -600,8 +644,11 @@ def _load(path):
             raise BacktestFileError(["a field is given twice: {}".format(", ".join(twice))])
         return dict(pairs)
 
+    def no_constant(name):
+        raise BacktestFileError([f"{name} is not a JSON number"])
+
     with open(path, encoding="utf-8") as f:
-        return json.load(f, object_pairs_hook=no_repeat)
+        return json.load(f, object_pairs_hook=no_repeat, parse_constant=no_constant)
 
 
 def main(argv):

@@ -52,8 +52,16 @@ When to write it:
 - **Once a candidate is registered as a version in development**, the file is written. It
   can be rewritten freely while the version is in development. Git history on that one file
   is the trail.
+- **When the tracker gives the version a new label** (a version in development carries the
+  date it was reported, and takes its endorsement date once that is known), the file is
+  renamed with `git mv` and its `framework.version` changed in the same commit, so the
+  history follows the file.
 - **At endorsement**, the final file is written from the endorsed document's table (step 7).
 - **After endorsement**, a changed analysis is a new version with a new file.
+
+The file lists every window of the version. The version's overall return period is worked
+out across all of them, so a file with a window left out prints a different figure from the
+record's.
 
 In Python, the analyst maps the analysis output into rows and calls one function:
 
@@ -74,17 +82,31 @@ doc = {
     }],
 }
 add_events(doc, rows)     # one row per tested event: window_code, year, met, [trigger_code], ...
-write(doc, "backtest")    # checks it, then writes backtest/ZZZ-drought-2026-01-15.json
+path, to_check = write(doc, "backtest")   # checks it, then writes backtest/ZZZ-drought-2026-01-15.json
+print("\n".join(to_check))                # what a person has to judge (step 2): read it
 ```
 
 `scripts/backtest_file.py` is one file with no dependency beyond Python 3.9. An analysis
-repository can copy it or import it from a checkout of this one. `source_from_git` fills in
-the repository, the script's path and the commit, and refuses a script with uncommitted
-changes, since the file would then name a commit that does not hold the code that made it.
+repository can copy it or import it from a checkout of this one. A missing value in a data
+frame (NaN) is left out by `add_events`.
 
-In R, or anywhere else, write the JSON directly and check it against
-`reference/backtest_file/schema-v1.json` with any JSON Schema library. The schema file is
-printed from the Python module, and a test fails if the two differ.
+`source_from_git` fills in the repository, the script's path and the commit of the code:
+
+- It refuses when the repository has tracked changes that are not committed, in the script
+  or in anything beside it, since the file would then name a commit that does not hold the
+  code that made it.
+- The commit is the last one that changed anything other than the backtest files, so
+  committing the file and writing it again changes no line.
+- The repository is read from a github.com `origin`. Give `repository="owner/name"` for any
+  other host, or when `origin` is a personal fork.
+
+In R, or anywhere else, write the JSON directly. `reference/backtest_file/schema-v1.json`
+checks its shape with any JSON Schema library. The schema cannot state every rule (something
+listed twice, a day that does not exist, a gap year outside the analysis), so the file is
+also run through the command in step 2, which needs only Python. The schema file is printed
+from the Python module, and the pull request check fails if the two differ.
+
+Whole numbers are written with no decimal point (`2015`, never `2015.0`).
 
 A backtest copied from a framework document, with no code behind it, uses
 `"source": {"kind": "document", "document": "<the document and page>"}`.
@@ -98,26 +120,34 @@ The check does three things.
 **It refuses a file that breaks a rule.** Nothing is written, and each message says where
 the problem is.
 
-- A missing field, an unknown field or a wrong type.
+- A missing field, an unknown field or a wrong type. A number that is not finite (NaN).
 - A file not named `<ISO3>-<hazard>-<version>.json`.
 - A source with no repository, file and full commit hash (code), or no document reference
-  (document). A branch name or a folder is refused.
-- A window, a trigger or an event (year and label) listed twice.
+  (document). A branch name is refused, and so is a path with no file extension.
+- A window, a trigger or an event (year and label) listed twice. A label with a space at
+  either end.
 - An analysis that ends before it starts, or a gap year outside it.
-- A date that is no date, or more than a year from the event's year. A time with no UTC
-  offset.
-- A window whose chance to activate is per event, with an event that has no name.
+- A date or a time whose day does not exist, or that is more than a year from the event's
+  year.
+- A time in any form but one: `2011-07-05T06:00:00+00:00` or `2011-07-05T06:00Z`, always
+  with `Z` or a UTC offset. One form, so every Python version and R read a file the same
+  way.
 
 **It reports what a person has to judge.** These do not stop the file.
 
-- A year where the window's record and its triggers, combined by their rule, disagree.
+- A year where the window's record and its triggers, combined by their rule, disagree. The
+  comparison is by year, as in the record's own check.
 - A reported return period more than a tenth from the one the events give.
 - A met event in a year recorded as not assessed.
-- A value with no unit, a trigger with no events, no note on which analysis this is.
+- A window whose chance to activate is per event, with an event that has no name, or with
+  no event listed. The record holds such rows today, so the file can carry them.
+- A value with no unit, a trigger with no events, no note on which analysis this is (asked
+  for in every file).
 
 **It prints what the record will compute**: for each window and for the version, the
-reference years, the years counted and the return period. This is the same arithmetic as the
-record's own views (`v_simulated_window_performance`, `v_simulated_framework_performance`).
+reference years, the years counted and the return period. This is the arithmetic of the
+record's own views (`v_simulated_window_performance`, `v_simulated_framework_performance`),
+rounded the same way.
 
 What no check can see stays with review at endorsement, for example whether an analysis that
 starts in 2010 should have started in 1990.
@@ -148,8 +178,9 @@ nightly job (D252), and the committed file is the copy to check it against.
 `aa.framework_version` gets four columns: the repository, the branch to watch, the file's
 path, and the commit the rows were written from. That makes it the registry of every
 framework's backtest. A trigger whose analysis lives elsewhere gets its own entry on
-`aa.window_trigger` (Burkina Faso drought mixes a forecast trigger and an observational
-one). Links to private repositories stay off the open site.
+`aa.window_trigger`, from the trigger's own `source` in the file (a framework can mix a
+forecast trigger from one repository and an observational one from another). Links to
+private repositories stay off the open site.
 
 ### 6. Flag differences every night (not built)
 
@@ -194,6 +225,7 @@ triggers, counted by year, and two storm windows copied from a document, counted
 | `…triggers[].trigger_code`, `.name`, `.basis`, `.indicator`, `.threshold`, `.lead_time`, `.note` | The trigger as the document states it | same names |
 | `…triggers[].required`, `.consecutive`, `.cadence` | How the triggers combine and how often they are checked (D253) | same names |
 | `…triggers[].analysis` | The trigger's own analysis years, where they differ | `analysis_start`, `analysis_end`, `analysis_gap_years` |
+| `…triggers[].source` | Where this trigger's events came from, when not the file's source | the registry (step 5) |
 | `…triggers[].events[]` | Every event the trigger was tested on: `year`, `label`, `date`, `time`, `met`, `value`, `unit`, `note` | `trigger_event` |
 
 Points that follow from the event record:
@@ -211,7 +243,23 @@ Points that follow from the event record:
   (D254: `trigger_event` to `simulated_trigger_event`, `version_performance_reported` to
   `simulated_reported`) change that map and no committed file.
 - **A new format version** is a new `schema_version` and a new schema file. Version 1 files
-  stay valid for as long as the record reads them.
+  stay valid for as long as the record reads them. Version 1 has no field for anything
+  outside this table, so a new field of any kind is a new version, and a copy of the checker
+  made before it refuses the newer files.
+
+## Open for the owner
+
+Two points decide what the loader does, and are cheaper to settle before files exist.
+
+1. **Who owns the fields the registry also holds.** The file states each trigger's name,
+   indicator, threshold and rule, each window's reference years and unit, and the reported
+   figures. The tracker's editor also enters these from the framework document. Either the
+   file overwrites the registry's values, or the loader refuses a file that differs from
+   them. If the registry stays the owner, `triggers[].name` need not be required.
+2. **Windows with no reference years.** The file requires `analysis` on every window,
+   because the return period divides by it. The record allows a window with events and no
+   reference years, and a few exist. Those cannot be exported to a file until their
+   reference years are entered.
 
 ## What this change builds, and what comes after
 
@@ -220,7 +268,8 @@ Built here:
 - this page;
 - the format: `reference/backtest_file/schema-v1.json`;
 - the check and the function that writes the file: `scripts/backtest_file.py`;
-- two made-up example files and the tests (`python -m unittest discover tests`).
+- two made-up example files and the tests (`python -m unittest discover tests`), which the
+  pull request check now runs.
 
 Not built, in the order they depend on each other:
 
@@ -255,3 +304,4 @@ Each line below is a change for the owner to confirm.
 | 8 | Open question: where the format lives | In this repository, next to the tables it mirrors | The tracker owns the record |
 | 9 | Open question: a shared exporter or a copy per repository | One file with no dependency, copied or imported; every backtest file records its format version; R users write the JSON and use the schema | A copy can go stale, so the format version in each file is what the record checks |
 | 10 | Trial on two named development versions | No version named yet | One of the two was not on the database when checked on 17 November; to re-check before choosing |
+| 11 | One source for the file, and a separate entry for a trigger analysed elsewhere | The same, with the trigger's own `source` carried in the file | So the file is complete without the registry |
