@@ -36,7 +36,7 @@
           "maximum": 1
         }
       },
-      "description": "The version's headline figures as published, not computed."
+      "description": "The version's headline figures as published. The record computes its own from the events."
     },
     "windows": {
       "type": "array",
@@ -92,12 +92,12 @@
         "path": {
           "type": "string",
           "pattern": "^[^/].*\\.[A-Za-z0-9]+$",
-          "description": "The script or notebook, from the repository's root: a file, never a folder."
+          "description": "The script or notebook, from the repository's root. It names a file, with its extension."
         },
         "commit": {
           "type": "string",
           "pattern": "^[0-9a-f]{40}$",
-          "description": "The commit of the code that produced the events: a full hash, never a branch name."
+          "description": "The commit of the code that produced the events: the full hash. A branch name is refused."
         },
         "document": {
           "type": "string",
@@ -200,7 +200,7 @@
               "maximum": 1
             }
           },
-          "description": "The window's figures as published, not computed."
+          "description": "The window's figures as published. The record computes its own from the events."
         },
         "events": {
           "type": "array",

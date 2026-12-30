@@ -2,8 +2,8 @@
 
     backtest/<ISO3>-<hazard>-<version>.json
 
-It holds what a version's triggers would have done, from the data (simulated, never a real
-activation: D254): for each window, every event it was assessed on, met or not, and below it
+It holds what a version's triggers would have done, from the data (the simulated record
+only, D254; a real activation is never in it): for each window, every event it was assessed on, met or not, and below it
 the same per trigger where known. docs/backtest-record-sop.md says how the file is produced,
 checked and written to the record; this module is the format (version 1), the check, and the
 function that writes the file.
@@ -25,7 +25,7 @@ What is refused (the file is not written, nothing is sent on):
 - a date or time that is no date, or more than a year from the event's year; a time with
   no UTC offset; a number that is not finite (NaN).
 
-What is only reported (a human call, as in the database: `met` is entered, never computed):
+What is only reported (a human call, as in the database, where `met` is entered):
 - a year where the window's record and its triggers, combined by their rule, disagree;
 - a reported return period more than a tenth from the one the events give;
 - a window whose chance to activate is per event, with an event that has no name or with
@@ -76,8 +76,8 @@ _NUM_POS = {"type": "number", "exclusiveMinimum": 0}
 _PROB = {"type": "number", "minimum": 0, "maximum": 1}
 
 # The format, as JSON Schema (draft 2020-12, the subset `_shape` below reads). The field
-# names are the file's own, not the tables': FIELDS maps each to its column, so a table
-# renamed later (D254) changes the map, never a committed file.
+# names are the file's own. FIELDS maps each to its column, so a table renamed later (D254)
+# changes the map and no committed file.
 SCHEMA = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "https://raw.githubusercontent.com/OCHA-DAP/ds-aa-tracking/main/reference/backtest_file/schema-v1.json",
@@ -94,7 +94,8 @@ SCHEMA = {
         "reported": _obj([], {
             "overall_return_period": _NUM_POS,
             "overall_probability": _PROB,
-        }, description="The version's headline figures as published, not computed."),
+        }, description="The version's headline figures as published. The record "
+                       "computes its own from the events."),
         "windows": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/window"}},
     },
     "$defs": {
@@ -109,11 +110,11 @@ SCHEMA = {
             "repository": {"type": "string", "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$",
                            "description": "owner/name of the repository the code is in."},
             "path": {"type": "string", "pattern": "^[^/].*\\.[A-Za-z0-9]+$",
-                     "description": "The script or notebook, from the repository's root: a "
-                                    "file, never a folder."},
+                     "description": "The script or notebook, from the repository's root. "
+                                    "It names a file, with its extension."},
             "commit": {"type": "string", "pattern": "^[0-9a-f]{40}$",
-                       "description": "The commit of the code that produced the events: a "
-                                      "full hash, never a branch name."},
+                       "description": "The commit of the code that produced the events: "
+                                      "the full hash. A branch name is refused."},
             "document": {"type": "string", "minLength": 1,
                          "description": "kind 'document': the document and the page the "
                                         "backtest was copied from."},
@@ -142,7 +143,8 @@ SCHEMA = {
                                            "year with no event did not activate), or per "
                                            "event (only the listed events were assessed)."},
             "reported": _obj([], {"return_period": _NUM_POS, "probability": _PROB},
-                             description="The window's figures as published, not computed."),
+                             description="The window's figures as published. The record "
+                                         "computes its own from the events."),
             "events": {"type": "array", "items": {"$ref": "#/$defs/window_event"},
                        "description": "Every event the window was assessed on, met or not, "
                                       "at any date."},
@@ -279,8 +281,9 @@ def _is(value, name):
     if name == "integer":
         return isinstance(value, int) and not isinstance(value, bool)
     if name == "number":                     # NaN and infinity are no JSON numbers
-        return (isinstance(value, (int, float)) and not isinstance(value, bool)
-                and math.isfinite(value))
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return False
+        return isinstance(value, int) or math.isfinite(value)
     raise ValueError(f"type {name!r} is not one this module reads")
 
 
@@ -408,7 +411,8 @@ def _rules(doc, errors, warnings):
             seen_e.add(key)
             if w["chance_unit"] == "event" and not e.get("label"):
                 warnings.append(f"{eat}: the window's chance to activate is per event, and "
-                                "this event has no name")
+                                "this event has no name (where the source gives none: "
+                                "'unnamed 1', 'unnamed 2' of that year)")
             _dates(e, eat, errors, warnings)
             if e["met"] is True and e["year"] in gaps:
                 warnings.append(f"{eat}: met, in a year recorded as not assessed (it is kept, "
@@ -593,15 +597,15 @@ def source_from_git(script, variant=None, repository=None, folder="backtest"):
     """The file's `source` for a backtest produced by `script`: its repository, its path and
     the commit of the code. Refuses when the repository has changes that are not committed
     (the script or anything it imports), since the file would then name a commit that does
-    not hold the code that made it. Files in `folder`, where the backtest files are written,
-    are left out of both: the commit is the last one that changed anything else, so writing
-    the file again after committing it changes no line.
+    not hold the code that made it. The .json files in `folder`, where the backtest files
+    are written, are left out of both: the commit is the last one that changed anything
+    else, so writing the file again after committing it changes no line.
 
     The repository is read from a github.com `origin`; give `repository="owner/name"` for
     any other, or when origin is a personal fork."""
     script = os.path.abspath(script)
     here = os.path.dirname(script)
-    code = (".", f":(exclude,glob)**/{folder}/**")       # everything but the backtest files
+    code = (".", f":(exclude,glob)**/{folder}/*.json")   # everything but the backtest files
 
     def git(*args, at=None):
         return subprocess.run(("git", "-C", at or here) + args, check=True, capture_output=True,

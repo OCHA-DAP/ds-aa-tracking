@@ -106,7 +106,7 @@ listed twice, a day that does not exist, a gap year outside the analysis), so th
 also run through the command in step 2, which needs only Python. The schema file is printed
 from the Python module, and the pull request check fails if the two differ.
 
-Whole numbers are written with no decimal point (`2015`, never `2015.0`).
+Whole numbers are written with no decimal point: `2015.0` is refused.
 
 A backtest copied from a framework document, with no code behind it, uses
 `"source": {"kind": "document", "document": "<the document and page>"}`.
@@ -140,7 +140,9 @@ the problem is.
 - A reported return period more than a tenth from the one the events give.
 - A met event in a year recorded as not assessed.
 - A window whose chance to activate is per event, with an event that has no name, or with
-  no event listed. The record holds such rows today, so the file can carry them.
+  no event listed. The record holds such rows today, so the file can carry them. Where the
+  source names no event, the events of a year are entered as `unnamed 1`, `unnamed 2`
+  (D214).
 - A value with no unit, a trigger with no events, no note on which analysis this is (asked
   for in every file).
 

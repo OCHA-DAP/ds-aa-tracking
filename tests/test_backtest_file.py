@@ -111,6 +111,7 @@ class Refused(unittest.TestCase):
         self.refused(lambda d: w(d)["events"][0].update(label="Alba "), "does not match")
         self.refused(lambda d: w(d)["events"][1].update(value=math.nan, unit="mm"), "must be number")
         self.refused(lambda d: w(d)["events"][1].update(value=math.inf, unit="mm"), "must be number")
+        self.refused(lambda d: w(d)["events"][1].update(year=10 ** 400), "must be 2200 or less")
         self.refused(lambda d: w(d)["reported"].update(return_period=math.nan), "must be number")
         self.refused(lambda d: w(d)["triggers"][0].update(source={"kind": "code"}),
                      "repository is missing (source of kind code)")
@@ -393,6 +394,25 @@ class SourceFromGit(unittest.TestCase):
         with open(out, "a") as f:
             f.write("\n")                                              # written again, not committed
         self.assertEqual(bf.source_from_git(self.script), first)
+
+    def test_a_script_kept_in_the_backtest_folder(self):
+        os.mkdir(os.path.join(self.repo, "backtest"))
+        script = os.path.join(self.repo, "backtest", "export.py")
+        with open(script, "w") as f:
+            f.write("# made up\n")
+        self.git("add", "analysis/backtest.py")
+        self.git("commit", "-q", "-m", "an older commit")
+        self.git("add", "backtest/export.py")
+        self.git("commit", "-q", "-m", "the script")
+        source = bf.source_from_git(script)
+        self.assertEqual(source["path"], "backtest/export.py")
+        head = subprocess.run(("git", "-C", self.repo, "rev-parse", "HEAD"), check=True,
+                              capture_output=True, text=True).stdout.strip()
+        self.assertEqual(source["commit"], head)                # the commit that holds it
+        with open(script, "a") as f:
+            f.write("# changed\n")
+        with self.assertRaises(bf.BacktestFileError):
+            bf.source_from_git(script)
 
     def test_other_origins_need_the_repository_named(self):
         self.git("add", "analysis/backtest.py")
