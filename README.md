@@ -320,6 +320,16 @@ backtest is a `"replace"` scoped to the version, or to one window with `window_c
 scope; once the record is filled, a file that writes `simulated_activation` or `backtest_event`
 fails, because those two are regenerated from it every night.
 
+**The backtest file** (D277, proposed). One file per framework version,
+`backtest/<ISO3>-<hazard>-<version>.json`, committed in the repository that holds the
+analysis: the version's simulated record in the shape of the event record. The format is
+`reference/backtest_file/schema-v1.json`; `scripts/backtest_file.py` (one file, standard
+library only) checks a file and writes it
+(`python scripts/backtest_file.py validate FILE`); `docs/backtest-record-sop.md` has the
+steps, and what is not built yet (the loader into the record, the registry of where each
+backtest came from, the nightly check). Tests: `python -m unittest discover tests`, run by
+the pull request check.
+
 **Money released before OneGMS shows it, and money refunded.** A CERF amount that went out
 before OneGMS records the allocation is an `aa.activation_funding` row with
 `match_method: "provisional"` and no `allocation_code` (the activation's key, `fund_code`
