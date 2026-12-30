@@ -11,7 +11,7 @@ function that writes the file.
 ONE file, standard library only, Python 3.9 or later, so it can be copied into an analysis
 repo as it is, or imported from a checkout of this one. An analyst working in R writes the
 JSON directly. reference/backtest_file/schema-v1.json (printed from SCHEMA below) checks its
-shape with any JSON Schema library; the rules a schema cannot state (something listed twice,
+shape with a draft 2020-12 validator; the rules a schema cannot state (something listed twice,
 impossible dates, a gap year outside the analysis) are checked only by this module's
 `validate` command, which needs nothing but Python.
 
@@ -47,7 +47,6 @@ Usage:
 """
 
 import datetime
-import decimal
 import json
 import math
 import os
@@ -62,8 +61,10 @@ DATE = "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
 # One written form for a time, so a file is read the same by every Python and by R: date, T,
 # hours and minutes, optional seconds, then Z or an offset.
 TIME = ("^[0-9]{4}-[0-9]{2}-[0-9]{2}T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?"
-        "(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$")
-LABEL = "^(\\S(.*\\S)?)?$"          # no space at either end: 'Alba' and 'Alba ' are one event
+        "(Z|[+-](0[0-9]|1[0-4]):[0-5][0-9])$")
+# No space or tab at either end ('Alba' and 'Alba ' are one event) and no line break. Plain
+# character classes, which Python and JavaScript read the same way.
+LABEL = "^([^ \\t\\r\\n]([^\\r\\n]*[^ \\t\\r\\n])?)?$"
 
 
 def _obj(required, properties, **more):
@@ -209,7 +210,9 @@ SCHEMA = {
 
 # Where each field goes in the record (aa schema). tests/test_backtest_file.py checks every
 # column's name against src/ds_aa_tracking/schema.py (the pull request check runs it), so a
-# column added to or dropped from the tables fails there.
+# column added to or dropped from the tables fails there. triggers[].source is where a
+# trigger's events came from (the registry, later); aa.window_trigger.source is another
+# thing, free text on where the trigger's definition came from.
 # D254 renames trigger_event and version_performance_reported later; only this map changes.
 FIELDS = {
     "framework.country_iso3": "framework_version.country_iso3",
@@ -495,8 +498,8 @@ def check(doc, name=None):
 def _rp(n_years, n_met):
     """Return period (Weibull plotting position) and yearly probability, as the views compute them."""
     def rounded(top, bottom, places):       # halves round up, as Postgres numeric does
-        q = decimal.Decimal(top) / decimal.Decimal(bottom)
-        return float(q.quantize(decimal.Decimal(1).scaleb(-places), decimal.ROUND_HALF_UP))
+        scale = 10 ** places                # whole numbers only: no rounding setting applies
+        return ((2 * top * scale + bottom) // (2 * bottom)) / scale
 
     return (rounded(n_years + 1, n_met, 2) if n_met else None,
             rounded(n_met, n_years, 3) if n_years else None)
@@ -543,7 +546,8 @@ def add_events(doc, rows):
     event, where None is "not assessed"."""
     windows = {w["window_code"]: w for w in doc["windows"]}
     for n, row in enumerate(rows):
-        row = {k: None if isinstance(v, float) and math.isnan(v) else v for k, v in row.items()}
+        row = {k: None if k != "met" and isinstance(v, float) and math.isnan(v) else v
+               for k, v in row.items()}          # a missing `met` is refused, never guessed
         name = row.pop("window_code", None)
         if name not in windows:
             raise BacktestFileError(["row %d: no window %r in the file" % (n, name)])
@@ -595,17 +599,20 @@ def write(doc, folder="backtest"):
 
 def source_from_git(script, variant=None, repository=None, folder="backtest"):
     """The file's `source` for a backtest produced by `script`: its repository, its path and
-    the commit of the code. Refuses when the repository has changes that are not committed
-    (the script or anything it imports), since the file would then name a commit that does
-    not hold the code that made it. The .json files in `folder`, where the backtest files
-    are written, are left out of both: the commit is the last one that changed anything
-    else, so writing the file again after committing it changes no line.
+    the commit of the code. Refuses when a tracked file of the repository has changes that
+    are not committed, since the file would then name a commit that does not hold the code
+    that made it. A file that git does not track is not seen. The backtest files in `folder`
+    (named <ISO3>-….json) are left out of both: the commit is the last one that changed
+    anything else, so writing the file again after committing it changes no line. Give
+    `folder` the folder `write` is given, as a path from the repository's root or its last
+    part.
 
     The repository is read from a github.com `origin`; give `repository="owner/name"` for
     any other, or when origin is a personal fork."""
     script = os.path.abspath(script)
     here = os.path.dirname(script)
-    code = (".", f":(exclude,glob)**/{folder}/*.json")   # everything but the backtest files
+    # everything but the backtest files themselves: a .json the analysis reads is code
+    code = (".", f":(exclude,glob)**/{folder}/[A-Z][A-Z][A-Z]-*.json")
 
     def git(*args, at=None):
         return subprocess.run(("git", "-C", at or here) + args, check=True, capture_output=True,
@@ -626,10 +633,11 @@ def source_from_git(script, variant=None, repository=None, folder="backtest"):
     if dirty:
         raise BacktestFileError(["the repository has changes that are not committed: commit "
                                  "them, then write the file\n" + dirty])
-    if "." not in os.path.basename(path):
-        raise BacktestFileError([f"{path} has no file extension: the source names a file"])
+    if not _matches(SCHEMA["$defs"]["source"]["properties"]["path"]["pattern"], path):
+        raise BacktestFileError([f"{path} does not name a file with an extension"])
     m = re.search(r"^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)$" if repository else
-                  r"github\.com[:/]([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(\.git)?/?$", remote)
+                  r"(?:^|[/@])github\.com[:/]([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(\.git)?/?$",
+                  str(remote))
     if not m:
         raise BacktestFileError([f"{remote!r} does not name a github.com owner/repository: "
                                  'give repository="owner/name"'])

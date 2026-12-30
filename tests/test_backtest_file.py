@@ -74,6 +74,17 @@ class Numbers(unittest.TestCase):
         self.assertEqual(bf._rp(20, 8), (2.63, 0.4))             # 21 / 8 = 2.625
         self.assertEqual(bf._rp(16, 1), (17.0, 0.063))           # 1 / 16 = 0.0625
         self.assertEqual(bf._rp(10, 0), (None, 0.0))
+        import decimal                                           # an analysis script's setting
+        with decimal.localcontext() as ctx:
+            ctx.prec = 3
+            self.assertEqual(bf._rp(20, 8), (2.63, 0.4))
+            self.assertEqual(bf._rp(16, 1), (17.0, 0.063))
+        for n in range(1, 60):                                   # against exact fractions
+            for k in range(1, n + 1):
+                from fractions import Fraction
+                want = Fraction(n + 1, k) * 100
+                self.assertEqual(bf._rp(n, k)[0], (want.numerator * 2 + want.denominator)
+                                 // (2 * want.denominator) / 100, (n, k))
 
     def test_windows_with_different_spans(self):
         doc = example("ZZZ-storm-2026-01-15.json")
@@ -108,7 +119,9 @@ class Refused(unittest.TestCase):
         self.refused(lambda d: d.update(schema_version=True), "schema_version: must be 1")
         self.refused(lambda d: w(d)["triggers"][0].update(trigger_code="forecast\n"), "does not match")
         self.refused(lambda d: w(d)["triggers"][0].update(consecutive=100000), "must be 32767 or less")
-        self.refused(lambda d: w(d)["events"][0].update(label="Alba "), "does not match")
+        for label in ("Alba ", " Alba", "Alba\t", "Al\nba", "Al\rba", "\n"):
+            self.refused(lambda d: w(d)["events"][0].update(label=label), "does not match")
+        self.refused(lambda d: w(d)["events"][1].update(time="2015-07-01T06:00:00+15:00"), "does not match")
         self.refused(lambda d: w(d)["events"][1].update(value=math.nan, unit="mm"), "must be number")
         self.refused(lambda d: w(d)["events"][1].update(value=math.inf, unit="mm"), "must be number")
         self.refused(lambda d: w(d)["events"][1].update(year=10 ** 400), "must be 2200 or less")
@@ -316,6 +329,11 @@ class Writing(unittest.TestCase):
                 self.assertEqual(run.returncode, 1, bad)
                 self.assertIn("REFUSED", run.stdout)
 
+    def test_a_missing_met_is_not_read_as_not_assessed(self):
+        doc = example("ZZZ-storm-2026-01-15.json")
+        bf.add_events(doc, [{"window_code": "action", "year": 2018, "label": "Hera", "met": math.nan}])
+        self.assertTrue(any("must be boolean or null" in e for e in bf.check(doc)[0]))
+
     def test_a_field_given_twice_is_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "ZZZ-storm-2026-01-15.json")
@@ -414,11 +432,29 @@ class SourceFromGit(unittest.TestCase):
         with self.assertRaises(bf.BacktestFileError):
             bf.source_from_git(script)
 
+    def test_a_json_the_analysis_reads_is_code(self):
+        os.mkdir(os.path.join(self.repo, "backtest"))
+        script = os.path.join(self.repo, "backtest", "export.py")
+        inputs = os.path.join(self.repo, "backtest", "thresholds.json")
+        for path in (script, inputs):
+            with open(path, "w") as f:
+                f.write("{}\n")
+        self.git("add", "backtest")
+        self.git("commit", "-q", "-m", "the script and its thresholds")
+        first = bf.source_from_git(script)
+        with open(inputs, "a") as f:
+            f.write("\n")
+        with self.assertRaises(bf.BacktestFileError) as raised:      # changed, not committed
+            bf.source_from_git(script)
+        self.assertIn("backtest/thresholds.json", str(raised.exception))
+        self.git("commit", "-q", "-a", "-m", "new thresholds")
+        self.assertNotEqual(bf.source_from_git(script)["commit"], first["commit"])
+
     def test_other_origins_need_the_repository_named(self):
         self.git("add", "analysis/backtest.py")
         self.git("commit", "-q", "-m", "backtest")
         for origin in ("https://dev.azure.com/org/project/_git/repo", "https://gitlab.com/group/sub/repo.git",
-                       "/some/folder/ds-aa-zzz"):
+                       "/some/folder/ds-aa-zzz", "https://notgithub.com/OCHA-DAP/ds-aa-zzz.git"):
             self.git("remote", "set-url", "origin", origin)
             with self.assertRaises(bf.BacktestFileError, msg=origin):
                 bf.source_from_git(self.script)

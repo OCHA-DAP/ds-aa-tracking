@@ -96,14 +96,19 @@ frame (NaN) is left out by `add_events`.
   or in anything beside it, since the file would then name a commit that does not hold the
   code that made it.
 - The commit is the last one that changed anything other than the backtest files, so
-  committing the file and writing it again changes no line.
+  committing the file and writing it again changes no line. Give it the same `folder` as
+  `write` when that is not `backtest`.
+- A file that git does not track is not seen, so new helper code is added to git first.
 - The repository is read from a github.com `origin`. Give `repository="owner/name"` for any
   other host, or when `origin` is a personal fork.
 
 In R, or anywhere else, write the JSON directly. `reference/backtest_file/schema-v1.json`
-checks its shape with any JSON Schema library. The schema cannot state every rule (something
-listed twice, a day that does not exist, a gap year outside the analysis), so the file is
-also run through the command in step 2, which needs only Python. The schema file is printed
+checks its shape with a validator that reads JSON Schema draft 2020-12. An older one reads
+the schema without complaint and skips some of its rules. In R, the `jsonvalidate` package's
+default engine is an older one, and its other engine has not been tried on this schema. The
+schema also cannot state every rule (something listed twice, a day that does not exist, a
+gap year outside the analysis). So the check that counts is the command in step 2, which
+needs only Python. The schema file is printed
 from the Python module, and the pull request check fails if the two differ.
 
 Whole numbers are written with no decimal point: `2015.0` is refused.
@@ -124,14 +129,14 @@ the problem is.
 - A file not named `<ISO3>-<hazard>-<version>.json`.
 - A source with no repository, file and full commit hash (code), or no document reference
   (document). A branch name is refused, and so is a path with no file extension.
-- A window, a trigger or an event (year and label) listed twice. A label with a space at
-  either end.
+- A window, a trigger or an event (year and label) listed twice. A label with a space or
+  tab at either end, or a line break in it.
 - An analysis that ends before it starts, or a gap year outside it.
 - A date or a time whose day does not exist, or that is more than a year from the event's
   year.
-- A time in any form but one: `2011-07-05T06:00:00+00:00` or `2011-07-05T06:00Z`, always
-  with `Z` or a UTC offset. One form, so every Python version and R read a file the same
-  way.
+- A time written any other way than `2011-07-05T06:00:00+00:00` or `2011-07-05T06:00Z`:
+  seconds are optional, and `Z` or a UTC offset is always there. Every Python version and R
+  then read a file the same way.
 
 **It reports what a person has to judge.** These do not stop the file.
 
@@ -140,7 +145,7 @@ the problem is.
 - A reported return period more than a tenth from the one the events give.
 - A met event in a year recorded as not assessed.
 - A window whose chance to activate is per event, with an event that has no name, or with
-  no event listed. The record holds such rows today, so the file can carry them. Where the
+  no event listed. The record can hold such rows, so the file can carry them. Where the
   source names no event, the events of a year are entered as `unnamed 1`, `unnamed 2`
   (D214).
 - A value with no unit, a trigger with no events, no note on which analysis this is (asked
