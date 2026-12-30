@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "framework": {"country_iso3": "ZZZ", "hazard": "storm", "version": "2026-01-15"},
+  "source": {
+    "kind": "document",
+    "document": "Made-up example: the framework document's annex 2, table 3 (page 31).",
+    "variant": "The table in the endorsed document."
+  },
+  "windows": [
+    {
+      "window_code": "readiness",
+      "analysis": {"start": 2000, "end": 2023},
+      "chance_unit": "event",
+      "reported": {"return_period": 6.25},
+      "events": [
+        {"year": 2004, "label": "Alba", "sid": "2004247N10332", "date": "2004-09-12", "time": "2004-09-12T06:00:00+00:00", "time_precision": "hour", "met": true, "value": 105, "unit": "kt"},
+        {"year": 2008, "label": "Brisa", "date": "2008-08-30", "time_precision": "day", "met": false, "value": 60, "unit": "kt"},
+        {"year": 2008, "label": "Ciro", "date": "2008-10-04", "time_precision": "day", "met": true, "value": 120, "unit": "kt"},
+        {"year": 2012, "label": "Dalia", "date": "2012-09-21", "time_precision": "day", "met": null, "note": "No forecast record for this storm."},
+        {"year": 2016, "label": "Elio", "date": "2016-10-02", "time_precision": "day", "met": true, "value": 130, "unit": "kt"},
+        {"year": 2016, "label": "Fara", "date": "2016-11-14", "time_precision": "day", "met": true, "value": 100, "unit": "kt"},
+        {"year": 2021, "label": "Gil", "date": "2021-08-19", "time_precision": "day", "met": true, "value": 115, "unit": "kt"}
+      ]
+    },
+    {
+      "window_code": "action",
+      "analysis": {"start": 2000, "end": 2023},
+      "chance_unit": "event",
+      "events": [
+        {"year": 2004, "label": "Alba", "sid": "2004247N10332", "date": "2004-09-13", "time_precision": "day", "met": true, "value": 105, "unit": "kt"},
+        {"year": 2008, "label": "Brisa", "date": "2008-08-31", "time_precision": "day", "met": false, "value": 60, "unit": "kt"},
+        {"year": 2008, "label": "Ciro", "date": "2008-10-05", "time_precision": "day", "met": true, "value": 120, "unit": "kt"},
+        {"year": 2016, "label": "Elio", "date": "2016-10-03", "time_precision": "day", "met": true, "value": 130, "unit": "kt"},
+        {"year": 2016, "label": "Fara", "date": "2016-11-15", "time_precision": "day", "met": false, "value": 100, "unit": "kt"},
+        {"year": 2021, "label": "Gil", "date": "2021-08-20", "time_precision": "day", "met": false, "value": 115, "unit": "kt"}
+      ]
+    }
+  ]
+}

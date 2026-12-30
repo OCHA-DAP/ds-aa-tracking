@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "framework": {"country_iso3": "ZZZ", "hazard": "drought", "version": "2026-01-15"},
+  "source": {
+    "kind": "code",
+    "repository": "OCHA-DAP/ds-aa-zzz-drought",
+    "path": "analysis/backtest.py",
+    "commit": "0123456789abcdef0123456789abcdef01234567",
+    "variant": "Made-up example: seasonal forecast below the 1-in-4 level in two forecasts in a row, or observed rainfall below the 1-in-5 level."
+  },
+  "reported": {"overall_return_period": 3.67, "overall_probability": 0.3},
+  "windows": [
+    {
+      "window_code": "action",
+      "analysis": {"start": 2014, "end": 2024, "gap_years": [2017]},
+      "chance_unit": "year",
+      "reported": {"return_period": 3.67, "probability": 0.3},
+      "events": [
+        {"year": 2011, "met": true, "note": "Before the reference years: kept, not counted."},
+        {"year": 2015, "met": true, "date": "2015-07-01", "time_precision": "month"},
+        {"year": 2019, "met": true, "date": "2019-09-20", "time_precision": "day"},
+        {"year": 2022, "met": true, "date": "2022-07-01", "time_precision": "month"},
+        {"year": 2025, "met": false, "note": "After the reference years: kept, not counted."}
+      ],
+      "triggers": [
+        {
+          "trigger_code": "forecast",
+          "name": "Seasonal rainfall forecast, July issue",
+          "basis": "forecast",
+          "indicator": "Forecast July to September rainfall, area average",
+          "threshold": "At or below the 1-in-4 level",
+          "lead_time": "One to three months",
+          "consecutive": 2,
+          "cadence": "monthly",
+          "analysis": {"start": 2011, "end": 2025, "gap_years": [2012, 2013, 2017]},
+          "events": [
+            {"year": 2011, "met": true, "value": 290.2, "unit": "mm", "time": "2011-07-05T00:00:00+00:00"},
+            {"year": 2014, "met": false, "value": 412.0, "unit": "mm"},
+            {"year": 2015, "met": true, "value": 301.5, "unit": "mm"},
+            {"year": 2016, "met": false, "value": 455.2, "unit": "mm"},
+            {"year": 2018, "met": false, "value": 398.0, "unit": "mm"},
+            {"year": 2019, "met": false, "value": 377.4, "unit": "mm"},
+            {"year": 2020, "met": false, "value": 430.9, "unit": "mm"},
+            {"year": 2021, "met": false, "value": 389.1, "unit": "mm"},
+            {"year": 2022, "met": true, "value": 296.8, "unit": "mm"},
+            {"year": 2023, "met": false, "value": 441.3, "unit": "mm"},
+            {"year": 2024, "met": false, "value": 402.6, "unit": "mm"},
+            {"year": 2025, "met": false, "value": 418.0, "unit": "mm"}
+          ]
+        },
+        {
+          "trigger_code": "observational",
+          "name": "Observed rainfall, end of season",
+          "basis": "observational",
+          "indicator": "Observed July to September rainfall, area average",
+          "threshold": "At or below the 1-in-5 level",
+          "cadence": "dekadal",
+          "analysis": {"start": 2011, "end": 2025, "gap_years": [2012, 2013, 2017]},
+          "events": [
+            {"year": 2011, "met": false, "value": 388.6, "unit": "mm"},
+            {"year": 2014, "met": false, "value": 420.4, "unit": "mm"},
+            {"year": 2015, "met": false, "value": 352.0, "unit": "mm"},
+            {"year": 2016, "met": false, "value": 470.1, "unit": "mm"},
+            {"year": 2018, "met": false, "value": 405.7, "unit": "mm"},
+            {"year": 2019, "met": true, "value": 288.3, "unit": "mm"},
+            {"year": 2020, "met": false, "value": 436.0, "unit": "mm"},
+            {"year": 2021, "met": false, "value": 391.2, "unit": "mm"},
+            {"year": 2022, "met": true, "value": 279.9, "unit": "mm"},
+            {"year": 2023, "met": false, "value": 447.5, "unit": "mm"},
+            {"year": 2024, "met": false, "value": 410.8, "unit": "mm"},
+            {"year": 2025, "met": false, "value": 422.7, "unit": "mm"}
+          ]
+        }
+      ]
+    }
+  ]
+}

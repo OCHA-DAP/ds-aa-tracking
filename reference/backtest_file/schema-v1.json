@@ -1,0 +1,384 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/OCHA-DAP/ds-aa-tracking/blob/main/reference/backtest_file/schema-v1.json",
+  "title": "Backtest file, version 1",
+  "description": "One framework version's simulated record: what its triggers would have done, from the data. Never a real activation.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "framework",
+    "source",
+    "windows"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "framework": {
+      "$ref": "#/$defs/framework"
+    },
+    "source": {
+      "$ref": "#/$defs/source"
+    },
+    "reported": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "overall_return_period": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "overall_probability": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "description": "The version's headline figures as published, not computed."
+    },
+    "windows": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/window"
+      }
+    }
+  },
+  "$defs": {
+    "framework": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "country_iso3",
+        "hazard",
+        "version"
+      ],
+      "properties": {
+        "country_iso3": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "hazard": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^[0-9]{4}(-[0-9]{2}(-[0-9]{2})?)?$",
+          "description": "The version's label in the tracker: YYYY[-MM[-DD]]."
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "code",
+            "document"
+          ]
+        },
+        "repository": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$",
+          "description": "owner/name of the repository the code is in."
+        },
+        "path": {
+          "type": "string",
+          "pattern": "^[^/].*\\.[A-Za-z0-9]+$",
+          "description": "The script or notebook, from the repository's root: a file, never a folder."
+        },
+        "commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$",
+          "description": "The commit of the code that produced the events: a full hash, never a branch name."
+        },
+        "document": {
+          "type": "string",
+          "minLength": 1,
+          "description": "kind 'document': the document and the page the backtest was copied from."
+        },
+        "variant": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Which analysis this is, where there are several: the one the framework team designated."
+        }
+      },
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "code"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "repository",
+          "path",
+          "commit"
+        ]
+      },
+      "else": {
+        "required": [
+          "document"
+        ]
+      }
+    },
+    "analysis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "start",
+        "end"
+      ],
+      "properties": {
+        "start": {
+          "type": "integer",
+          "minimum": 1800,
+          "maximum": 2200
+        },
+        "end": {
+          "type": "integer",
+          "minimum": 1800,
+          "maximum": 2200
+        },
+        "gap_years": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1800,
+            "maximum": 2200
+          },
+          "description": "Years inside the span that were not assessed."
+        }
+      },
+      "description": "The years analysed. A window's are its reference years: what the return periods count. A trigger's own, where they differ from its window's."
+    },
+    "window": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "window_code",
+        "analysis",
+        "chance_unit",
+        "events"
+      ],
+      "properties": {
+        "window_code": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "description": "The window's code in the tracker's registry."
+        },
+        "analysis": {
+          "$ref": "#/$defs/analysis"
+        },
+        "chance_unit": {
+          "enum": [
+            "year",
+            "event"
+          ],
+          "description": "One chance to activate per year or season (a year with no event did not activate), or per event (only the listed events were assessed)."
+        },
+        "reported": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [],
+          "properties": {
+            "return_period": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "probability": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          },
+          "description": "The window's figures as published, not computed."
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/window_event"
+          },
+          "description": "Every event the window was assessed on, met or not, at any date."
+        },
+        "triggers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/trigger"
+          }
+        }
+      }
+    },
+    "window_event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "year",
+        "met"
+      ],
+      "properties": {
+        "year": {
+          "type": "integer",
+          "minimum": 1800,
+          "maximum": 2200
+        },
+        "label": {
+          "type": "string",
+          "description": "The event's name (a storm). Left out or '' for the year or season itself."
+        },
+        "sid": {
+          "type": "string",
+          "pattern": "^[0-9]{7}[NS][0-9]{5}$",
+          "description": "A storm's IBTrACS id."
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "time": {
+          "type": "string",
+          "description": "ISO 8601 with a UTC offset, where the hour is known."
+        },
+        "time_precision": {
+          "enum": [
+            "year",
+            "month",
+            "day",
+            "hour"
+          ]
+        },
+        "met": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "The window would have activated. null: it could not be assessed."
+        },
+        "value": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "trigger": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "trigger_code",
+        "name",
+        "events"
+      ],
+      "properties": {
+        "trigger_code": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "basis": {
+          "enum": [
+            "forecast",
+            "observational",
+            "mixed"
+          ]
+        },
+        "indicator": {
+          "type": "string",
+          "minLength": 1
+        },
+        "threshold": {
+          "type": "string",
+          "minLength": 1
+        },
+        "lead_time": {
+          "type": "string",
+          "minLength": 1
+        },
+        "required": {
+          "type": "boolean",
+          "description": "A window activates when every required trigger is met and, if it has optional ones, at least one of them. Left out: optional."
+        },
+        "consecutive": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Forecasts in a row that must meet the threshold. Left out: 1."
+        },
+        "cadence": {
+          "type": "string",
+          "minLength": 1,
+          "description": "How often it is checked: monthly, dekadal, daily …"
+        },
+        "analysis": {
+          "$ref": "#/$defs/analysis"
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/trigger_event"
+          }
+        }
+      }
+    },
+    "trigger_event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "year",
+        "met"
+      ],
+      "properties": {
+        "year": {
+          "type": "integer",
+          "minimum": 1800,
+          "maximum": 2200
+        },
+        "label": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "time": {
+          "type": "string",
+          "description": "ISO 8601 with a UTC offset, where the hour is known."
+        },
+        "met": {
+          "type": "boolean"
+        },
+        "value": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}
